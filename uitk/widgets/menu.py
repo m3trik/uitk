@@ -1548,6 +1548,25 @@ class Menu(QtWidgets.QWidget, AttributesMixin, ptk.LoggingMixin):
             x, data=data, row=row, col=col, rowSpan=rowSpan, colSpan=colSpan, **kwargs
         )
 
+    def add_filter(
+        self,
+        placeholder: str = "Search",
+        tooltip: str = "Type to find an entry by its name or what it does; Return picks the first.",
+    ) -> QtWidgets.QLineEdit:
+        """Add a search field as the next item: typing shows only the items added
+        after it whose text or tooltip holds every word typed (any case), each
+        separator (a titled one is a section's heading) over one shown; Return
+        clicks the first one shown. What is above it, a title, always shows.
+
+        Parameters:
+            placeholder: What the empty field says.
+            tooltip: What a hover on it says.
+
+        Returns:
+            The field (a ``QLineEdit``); setting its text filters as typing does.
+        """
+        return self._items.add_text_filter(placeholder, tooltip)
+
     def add_row(
         self,
         items: list,

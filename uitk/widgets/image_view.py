@@ -200,6 +200,8 @@ class ImageView(QtWidgets.QGraphicsView, AttributesMixin, _ImageViewInternal):
         view_changed(): The user zoomed or panned (not :meth:`set_view_state`).
         wipe_moved(float): The wipe line dragged to this position (0..1).
         shape_drawn(str, list): A draw tool's shape: its name and points.
+        files_dropped(list): Local files dropped on the view, as paths: only while
+            :meth:`set_file_drops` is on (an image panel opens the file).
     """
 
     designer_spec = {"icon": "image", "object_name": "image_view", "size": (320, 200)}
@@ -209,6 +211,7 @@ class ImageView(QtWidgets.QGraphicsView, AttributesMixin, _ImageViewInternal):
     view_changed = QtCore.Signal()
     wipe_moved = QtCore.Signal(float)
     shape_drawn = QtCore.Signal(str, list)
+    files_dropped = QtCore.Signal(list)
 
     #: Draw tools by name (:meth:`register_tool` adds one).
     TOOLS: Dict[str, Type[ImageTool]] = {
@@ -275,7 +278,42 @@ class ImageView(QtWidgets.QGraphicsView, AttributesMixin, _ImageViewInternal):
         self.setFocusPolicy(QtCore.Qt.StrongFocus)
         self.setRenderHint(QtGui.QPainter.Antialiasing, True)
         self.setBackgroundBrush(self.palette().color(QtGui.QPalette.Dark))
+        self.set_file_drops(False)  # a graphics view accepts drags by default: off is off
         self.set_attributes(**kwargs)
+
+    # ------------------------------------------------------------------ files dropped on it
+    def set_file_drops(self, on: bool) -> None:
+        """Take local files dropped on the view (:attr:`files_dropped`); off by default, so a view that opens no file
+        never shows a drop it would ignore."""
+        self._file_drops = bool(on)
+        self.setAcceptDrops(self._file_drops)
+        self.viewport().setAcceptDrops(self._file_drops)
+
+    def _dropped_files(self, event) -> List[str]:
+        mime = event.mimeData()
+        if not self._file_drops or mime is None or not mime.hasUrls():
+            return []
+        return [url.toLocalFile() for url in mime.urls() if url.isLocalFile()]
+
+    def dragEnterEvent(self, event) -> None:
+        if self._dropped_files(event):
+            event.acceptProposedAction()
+        else:
+            super().dragEnterEvent(event)
+
+    def dragMoveEvent(self, event) -> None:
+        if self._dropped_files(event):
+            event.acceptProposedAction()
+        else:
+            super().dragMoveEvent(event)
+
+    def dropEvent(self, event) -> None:
+        files = self._dropped_files(event)
+        if files:
+            event.acceptProposedAction()
+            self.files_dropped.emit(files)
+        else:
+            super().dropEvent(event)
 
     # ------------------------------------------------------------------ the image
     def set_image(self, image: Any) -> None:

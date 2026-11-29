@@ -6,13 +6,16 @@
 row each unless told otherwise), expose each as ``menu.<objectName>`` and queue
 its registration with the owning window; the lookups (``get_items``,
 ``get_item``...) read the grid back. Also here: the transient "No options"
-placeholder a menu shows when opened empty, and the filter that hides items
-whose action already has a keyboard shortcut.
+placeholder a menu shows when opened empty, the filter that hides items
+whose action already has a keyboard shortcut, and the search field that shows
+only the items holding what is typed.
 
 One part of :class:`~uitk.widgets.menu.Menu` (see ``menu_parts``).
 """
 
+import html
 import inspect
+import re
 from typing import TYPE_CHECKING, Any, Dict, Optional, Tuple, Union
 
 from qtpy import QtCore, QtWidgets
@@ -96,6 +99,10 @@ class _MenuItems:
         # Items this menu hid because their action already has a shortcut —
         # tracked so only those are restored when the preference goes off.
         self.shortcut_hidden_items: list = []
+        # What the search field hid: restored by it alone (a row hidden for another reason is left alone).
+        self.text_hidden_items: list = []
+        # The search field add_text_filter placed (None: none).
+        self.text_filter: Optional[QtWidgets.QLineEdit] = None
 
     @staticmethod
     def resolve_widget_class(name: str):
@@ -241,20 +248,96 @@ class _MenuItems:
             except RuntimeError:  # deleted between shows
                 pass
 
-        if not ShortcutManager.hide_bound_menu_items():
-            return
+        if ShortcutManager.hide_bound_menu_items():
+            menu = self._menu
+            candidates = menu._shortcut_filter_candidates()
+            for item in candidates:
+                # A row the search hid is still this filter's to take: hidden for any other reason, it is left alone.
+                searched_out = item in self.text_hidden_items
+                if (item.isHidden() and not searched_out) or not self.item_has_shortcut(item):
+                    continue
+                item.setVisible(False)
+                if searched_out:
+                    self.text_hidden_items.remove(item)
+                self.shortcut_hidden_items.append(item)
 
-        menu = self._menu
-        candidates = menu._shortcut_filter_candidates()
-        for item in candidates:
-            if item.isHidden() or not self.item_has_shortcut(item):
+            # Filtering everything away would otherwise open a bare empty popup.
+            if self.shortcut_hidden_items and all(item.isHidden() for item in candidates):
+                menu._shortcut_filter_emptied()
+
+        # What this pass restored is the search's to hide again, where it still says so.
+        if self.text_filter is not None and self.text_filter.text():
+            self.filter_text(self.text_filter.text())
+
+    # ------------------------------------------------------------------
+    # Text filter
+    # ------------------------------------------------------------------
+
+    def add_text_filter(self, placeholder: str, tooltip: str) -> QtWidgets.QLineEdit:
+        """A search field as the menu's next item; see :meth:`Menu.add_filter`."""
+        edit = QtWidgets.QLineEdit()
+        edit.setObjectName("menu_text_filter")
+        edit.setPlaceholderText(placeholder)
+        edit.setToolTip(tooltip)
+        edit.setClearButtonEnabled(True)
+        # Never saved: a search is of the moment, and every menu's field shares this one name.
+        edit.restore_state = False
+        self._menu.add(edit)
+        edit.textChanged.connect(self.filter_text)
+        edit.returnPressed.connect(self.click_first_shown)
+        self.text_filter = edit
+        return edit
+
+    def _filtered(self) -> list:
+        """The items after the search field, which it filters (what is above it -- a title -- stays)."""
+        items = self.get_items()
+        edit = self.text_filter
+        return items[items.index(edit) + 1 :] if edit in items else items
+
+    @staticmethod
+    def _plain(text: str) -> str:
+        """*text* without its markup: what a tooltip says, as words."""
+        return html.unescape(re.sub(r"<[^>]+>", " ", text or ""))
+
+    def filter_text(self, words: str) -> None:
+        """Show the items after the search field whose text or tooltip holds every
+        word of *words* (any case), each separator over one shown; every item
+        where *words* is empty. It hides and shows only its own: an item the
+        shortcut filter hid, or one hidden for any other reason (a field
+        switched off, a plain ``hide()``), stays hidden."""
+        wanted = [w.casefold() for w in (words or "").split()]
+        mine, self.text_hidden_items = self.text_hidden_items, []
+
+        def show(item, shown: bool) -> bool:
+            """Show or hide *item* as the search says, where that is the search's to say; whether it shows."""
+            if item.isHidden() and item not in mine:
+                return False  # hidden by something else
+            item.setVisible(shown)
+            if not shown:
+                self.text_hidden_items.append(item)
+            return shown
+
+        heading, any_shown = None, False
+        for item in self._filtered():
+            if isinstance(item, Separator):
+                if heading is not None:
+                    show(heading, not wanted or any_shown)
+                heading, any_shown = item, False
                 continue
-            item.setVisible(False)
-            self.shortcut_hidden_items.append(item)
+            if item in self.shortcut_hidden_items:
+                continue
+            said = f"{self.get_item_text(item) or ''} {self._plain(item.toolTip())}".casefold()
+            any_shown = show(item, all(w in said for w in wanted)) or any_shown
+        if heading is not None:
+            show(heading, not wanted or any_shown)
+        self._menu.adjustSize()
 
-        # Filtering everything away would otherwise open a bare empty popup.
-        if self.shortcut_hidden_items and all(item.isHidden() for item in candidates):
-            menu._shortcut_filter_emptied()
+    def click_first_shown(self) -> None:
+        """Click the first button the search shows (a checkbox ticks)."""
+        for item in self._filtered():
+            if isinstance(item, QtWidgets.QAbstractButton) and not item.isHidden() and item.isEnabled():
+                item.click()
+                return
 
     # ------------------------------------------------------------------
     # Lookups

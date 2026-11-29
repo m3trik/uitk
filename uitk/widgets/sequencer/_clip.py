@@ -929,7 +929,8 @@ class ClipItem(DraggableItemMixin, QtWidgets.QGraphicsRectItem):
         clear the user did not drag, clicking one clip of a group means "just
         this one", the same as it does in every NLE.
         """
-        if moved or modifiers & (QtCore.Qt.ControlModifier | QtCore.Qt.ShiftModifier):
+        modified = QtCore.Qt.ControlModifier | QtCore.Qt.ShiftModifier | QtCore.Qt.AltModifier
+        if moved or modifiers & modified:  # the press already added or removed: nothing to collapse
             return
         if not (self.flags() & QtWidgets.QGraphicsItem.ItemIsSelectable):
             return
@@ -1406,6 +1407,14 @@ class ClipItem(DraggableItemMixin, QtWidgets.QGraphicsRectItem):
                     widget.clip_resized.emit(
                         self._data.clip_id, self._data.start, self._data.duration
                     )
+            event.accept()
+        elif event.button() == QtCore.Qt.LeftButton and not (
+            self._data.locked or self._data.sub_row
+        ):
+            # A click this item pressed itself: its selection is done above
+            # (:meth:`_release_selection`). Qt's own release would keep only this
+            # clip unless Ctrl is held -- Qt's extend modifier, not Shift -- and
+            # undo a Shift+click's add.
             event.accept()
         else:
             super().mouseReleaseEvent(event)

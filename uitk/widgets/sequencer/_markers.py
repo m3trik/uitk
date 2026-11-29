@@ -26,6 +26,8 @@ from uitk.widgets.sequencer._draggable import (
 from uitk.managers.cursor_manager import CursorManager
 
 _MARKER_TRI_SIZE = 8  # size of the triangle pennant in pixels
+_NOTE_PAD = 48  # the rect's room for the note label beside the head
+_NOTE_X = _MARKER_TRI_SIZE / 2 + 2  # where the note label starts, from the marker's x
 
 
 class MarkerItem(HeldGeometryMixin, DraggableItemMixin, QtWidgets.QGraphicsItem):
@@ -60,8 +62,8 @@ class MarkerItem(HeldGeometryMixin, DraggableItemMixin, QtWidgets.QGraphicsItem)
         x = self._timeline.time_to_x(self._data.time)
         # The note label paints to the right of the head glyph — the
         # rect must cover it or drags leave stale label pixels behind
-        # (paint() draws up to 8 chars at 7pt; 48px covers that).
-        note_pad = 48 if self._data.note else 0
+        # (_note_label cuts the note to the room this leaves).
+        note_pad = _NOTE_PAD if self._data.note else 0
         bounds = QtCore.QRectF(
             x - _MARKER_TRI_SIZE,
             0,
@@ -165,11 +167,17 @@ class MarkerItem(HeldGeometryMixin, DraggableItemMixin, QtWidgets.QGraphicsItem)
             font = painter.font()
             font.setPointSize(7)
             painter.setFont(font)
-            label = self._data.note[:8]
             painter.drawText(
-                QtCore.QPointF(x + _MARKER_TRI_SIZE / 2 + 2, _RULER_HEIGHT - 2),
-                label,
+                QtCore.QPointF(x + _NOTE_X, _RULER_HEIGHT - 2),
+                self._note_label(painter.fontMetrics()),
             )
+
+    def _note_label(self, metrics: QtGui.QFontMetrics) -> str:
+        """The note as painted beside the head: whole when it fits the room
+        the rect leaves, else cut there with an ellipsis (the full note is
+        the tooltip)."""
+        room = _MARKER_TRI_SIZE + _NOTE_PAD - _NOTE_X
+        return metrics.elidedText(self._data.note, QtCore.Qt.ElideRight, int(room))
 
     # -- hover --------------------------------------------------------------
 
@@ -328,8 +336,10 @@ class MarkerItem(HeldGeometryMixin, DraggableItemMixin, QtWidgets.QGraphicsItem)
 
         menu.addSeparator()
 
-        # Color picker
-        color_action = menu.addAction(f"Color: {self._data.color}")
+        # Color picker: the colour shown as its swatch (a person reads a colour, not its hex).
+        swatch = QtGui.QPixmap(14, 14)
+        swatch.fill(QtGui.QColor(self._data.color))
+        color_action = menu.addAction(QtGui.QIcon(swatch), "Color...")
 
         # Style submenu
         style_menu = menu.addMenu("Style")

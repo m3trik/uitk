@@ -1,5 +1,6 @@
 # !/usr/bin/python
 # coding=utf-8
+import copy
 import json
 import weakref
 from pathlib import Path
@@ -188,6 +189,7 @@ class PresetManager(_PresetWidgetScope, _PresetRootMigration, ptk.LoggingMixin):
         self._active_snapshot: Optional[Dict[str, Any]] = None
         self._modified: Optional[bool] = None
         self._on_modified_callbacks: List[Callable[[bool], None]] = []
+        self._on_loaded_callbacks: List[Callable[[str, Dict[str, Any]], None]] = []
         self._value_change_widgets: Set[int] = set()
 
         # Capture scope + name-based allow/deny lists (see ``scope``, ``include``,
@@ -504,6 +506,30 @@ class PresetManager(_PresetWidgetScope, _PresetRootMigration, ptk.LoggingMixin):
         """Register *callback(bool)* invoked when the modified state flips."""
         self._on_modified_callbacks.append(callback)
 
+    def on_preset_loaded(self, callback: Callable[[str, Dict[str, Any]], None]) -> None:
+        """Register *callback(name, stored)* run after every load that applies a
+        preset -- a pick in the combo, its Refresh, a direct :meth:`load` --
+        with its own copy of what the preset stores (``_meta`` aside, keys no
+        widget takes included). A load that finds nothing calls none, and
+        neither does a Save: what follows a load belongs here, not on the
+        combo's ``activated`` (an inline Save's Enter fired that).
+
+        The two older hooks do not serve: ``wire_combo(on_loaded=)`` also
+        blocks the widgets' signals during the load (a panel whose rows follow
+        each other through those signals passes none), and
+        :attr:`on_metadata_loaded` runs before the values apply, and only for
+        a preset that stores metadata. A listener that raises costs the load
+        nothing and is logged at WARNING.
+        """
+        self._on_loaded_callbacks.append(callback)
+
+    def _notify_loaded(self, name: str, stored: Dict[str, Any]) -> None:
+        for cb in self._on_loaded_callbacks:
+            try:
+                cb(name, copy.deepcopy(stored))
+            except Exception as e:
+                self.logger.warning(f"Preset '{name}': a load listener failed: {e}")
+
     def refresh_modified_state(self) -> bool:
         """Recompute the modified state; notify observers on a transition.
 
@@ -717,6 +743,7 @@ class PresetManager(_PresetWidgetScope, _PresetRootMigration, ptk.LoggingMixin):
             applied = applied if isinstance(applied, int) else len(data)
             self.logger.debug(f"Loaded preset '{name}': {applied} keys applied.")
             self.refresh_modified_state()
+            self._notify_loaded(name, data)
             return applied
 
         widgets = self._get_widgets(scope)
@@ -864,6 +891,7 @@ class PresetManager(_PresetWidgetScope, _PresetRootMigration, ptk.LoggingMixin):
             f"Loaded preset '{name}': {applied}/{len(data)} widgets applied."
         )
         self.refresh_modified_state()
+        self._notify_loaded(name, data)
         return applied
 
     def list(self) -> List[str]:

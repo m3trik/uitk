@@ -2,7 +2,7 @@
 [![PyPI](https://img.shields.io/pypi/v/uitk.svg)](https://pypi.org/project/uitk/)
 [![Python](https://img.shields.io/badge/Python-3.9+-blue.svg)](https://www.python.org/)
 [![Qt](https://img.shields.io/badge/Qt-PySide6%20via%20qtpy-green.svg)](https://doc.qt.io/)
-[![Tests](https://img.shields.io/badge/Tests-5935%20passed-brightgreen.svg)](tests/)
+[![Tests](https://img.shields.io/badge/Tests-5958%20passed-brightgreen.svg)](tests/)
 ![Platform](https://img.shields.io/badge/Platform-Windows%2C%20Linux-lightgrey.svg)
 
 # uitk
@@ -26,7 +26,7 @@ UITK comes from years of building artist tooling for DCC pipelines (Maya, Blende
 UITK drives the marginal cost of a **well-behaved** tool toward zero:
 
 - **The convention is the wiring.** `btn_save` in Designer connects to `def btn_save(self)` because the names match; UI files map to slot classes, filename tags map to UI hierarchy. What remains in a slot class is only the code that does something.
-- **Good behavior is the default.** Every widget persists state, every window remembers geometry, theming and positioning just work — no opt-in. Fifty tools wired one way feel like a single application.
+- **Good behavior is the default.** Every widget persists its state, every window remembers its geometry, and the theme and window placement are applied with no opt-in. Fifty tools wired one way feel like a single application.
 - **DCC-agnostic core, host-aware edges.** Built on `qtpy` over PySide6; runs standalone or hosted in an application such as Maya or Blender via pluggable handlers. Extending UITK — handlers, widgets, mixins — never requires editing it.
 - **Escape hatches everywhere.** `@Signals(...)` overrides wiring, handlers override host behavior, every enhancement is opt-out per widget or per UI.
 
@@ -107,9 +107,7 @@ No `.connect()` calls. No `findChild()`. No manual state restore.
 python -m pytest tests/ -v
 ```
 
-Bug fixes require a failing test in `tests/test_*.py` before the fix (issue-driven TDD — see [AGENTS.md](../AGENTS.md) at the monorepo root).
-
-Doc changes follow the ledgered workflow in [docs/MAINTAINING.md](docs/MAINTAINING.md); the sweep (`python ../m3trik/scripts/check_docs.py --root .`) must exit 0.
+A bug fix arrives with the test that failed before it. Conventions for contributors and agents are in [AGENTS.md](AGENTS.md); doc changes follow [docs/MAINTAINING.md](docs/MAINTAINING.md).
 
 ## License
 

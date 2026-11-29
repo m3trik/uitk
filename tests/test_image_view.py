@@ -176,6 +176,39 @@ class TestImageView(QtBaseTestCase):
         self.assertFalse(b.fitting())
 
 
+class TestFileDrops(QtBaseTestCase):
+    """Local files dropped on the view arrive as paths, only once a panel turns drops on."""
+
+    def _drop(self, view, paths):
+        mime = QtCore.QMimeData()
+        mime.setUrls([QtCore.QUrl.fromLocalFile(p) for p in paths])
+        target = view.viewport()
+        pos = QtCore.QPointF(10, 10)
+        for kind in (QtCore.QEvent.DragEnter, QtCore.QEvent.Drop):
+            cls = QtGui.QDragEnterEvent if kind == QtCore.QEvent.DragEnter else QtGui.QDropEvent
+            event = cls(pos.toPoint() if cls is QtGui.QDragEnterEvent else pos, QtCore.Qt.CopyAction, mime,
+                        QtCore.Qt.LeftButton, QtCore.Qt.NoModifier)
+            QtWidgets.QApplication.sendEvent(target, event)
+
+    def test_a_dropped_file_arrives_only_while_drops_are_on(self):
+        view = self.track_widget(ImageView())
+        view.resize(160, 80)
+        view.show()
+        QtWait.pump()
+        dropped = []
+        view.files_dropped.connect(dropped.append)
+        self._drop(view, ["C:/maps/wood_BaseColor.png"])
+        self.assertEqual(dropped, [], "off by default: a view that opens no file takes none")
+        # Bug: a fresh view still accepted drags at Qt's level (a graphics view's default), so whether it
+        # showed a drop it would ignore was Qt's to say. Fixed: 2026-11-29 -- off is off.
+        self.assertFalse(view.acceptDrops() or view.viewport().acceptDrops())
+        view.set_file_drops(True)
+        self.assertTrue(view.acceptDrops() and view.viewport().acceptDrops())
+        self._drop(view, ["C:/maps/wood_BaseColor.png"])
+        self.assertEqual(len(dropped), 1)
+        self.assertTrue(dropped[0][0].endswith("wood_BaseColor.png"))
+
+
 class TestDrawTools(QtBaseTestCase):
     """A draw tool turns the left button into drawing; the shape arrives in image pixels."""
 
