@@ -1055,6 +1055,31 @@ class TestMenuRemoveWidget(QtBaseTestCase):
         self.assertNotIn(label, menu.widget_data)
 
 
+class TestMenuFilter(QtBaseTestCase):
+    """Menu.add_filter: a search field over the items added after it."""
+
+    def test_a_search_shows_the_items_holding_what_is_typed_under_their_headings(self):
+        menu = self.track_widget(Menu())
+        menu.add("Separator", setTitle="Add to LID")
+        field = menu.add_filter()
+        menu.add("Separator", setTitle="Placard")
+        button = menu.add("QCheckBox", setText="Button", setToolTip="A choice that goes to a step.")
+        menu.add("Separator", setTitle="Hints")
+        arrow = menu.add("QCheckBox", setText="Arrow", setToolTip="<b>Points</b> at what to use.")
+        glow = menu.add("QCheckBox", setText="Highlight", setToolTip="Glows while the step waits.")
+        title, placard, hints = [s for s in menu.get_items() if s.__class__.__name__ == "Separator"]
+
+        field.setText("points")
+        self.assertEqual([not w.isHidden() for w in (button, arrow, glow)], [False, True, False], "its tooltip's words, markup aside")
+        self.assertEqual([not s.isHidden() for s in (title, placard, hints)], [True, False, True], "a heading over one shown; the title above it always")
+        field.setText("GLOWS step")
+        self.assertEqual([not w.isHidden() for w in (button, arrow, glow)], [False, False, True], "every word typed, any case")
+        field.returnPressed.emit()
+        self.assertTrue(glow.isChecked(), "Return ticks the first one shown")
+        field.setText("")
+        self.assertTrue(all(not w.isHidden() for w in (button, arrow, glow, placard, hints)), "nothing typed: every item")
+
+
 class TestMenuAddMultipleItems(QtBaseTestCase):
     """Tests for Menu add with collections."""
 

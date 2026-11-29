@@ -1,6 +1,8 @@
 # uitk — Changelog
 
 ## 2026
+- **2026-11-27 -- New: `Menu.add_filter`, a search field over a menu's items (`widgets/menu.py`; `widgets/menu_parts/_items.py` new `add_text_filter`, `filter_text`, `click_first_shown`).** Typing shows only the items added after it whose text or tooltip (its markup aside) holds every word typed, any case; a separator, a titled one a section's heading, shows over one shown; what is above the field, a title, always shows; Return clicks the first one shown (a checkbox ticks). An item the shortcut filter hid stays hidden. The field takes focus when clicked: one focused as the menu opens would hold a hide-on-leave menu open.
+  - Test(s): `tests/test_menu.py` new `TestMenuFilter.test_a_search_shows_the_items_holding_what_is_typed_under_their_headings`; the menu suite 238 passed (offscreen).
 - **2026-11-27 -- Removed: `Switchboard.UI_NAME_DELIMITER`, `Switchboard.ui_name_delimiters` and the `Switchboard(ui_name_delimiters=)` keyword (`switchboard/_core.py`).** Retired 2026-10-28 (nothing ever read them: no UI name is split on a delimiter), due in 1.10.0; their window closed and `check_api_surface.py --check` read them as expired; the maintainer's call: delete every expired alias. Nothing in the ecosystem passes or reads them. A removal: the release is 1.12.0.
   - Test(s): `test_switchboard.py` `TestUiNameDelimitersRetired` goes with the aliases; `check_api_surface.py uitk --check`: on time.
 - **2026-11-26 -- Tests: a run's start ages out `tests/temp_tests` (`tests/conftest.py`; tentacle also `tests/run_tests.py`, a guarded step of its own).** Through `ptk.TestSandbox.sweep_scratch`: an entry untouched for `SCRATCH_DAYS` goes unless the folder's `.keep` names it.
