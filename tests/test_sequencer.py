@@ -766,6 +766,27 @@ class TestMarkerSystem(BaseTestCase):
         item = self.w._marker_items[mid]
         self.assertAlmostEqual(item.opacity(), 0.5, places=2)
 
+    def test_a_long_note_is_cut_with_an_ellipsis(self):
+        """The note beside a marker's head is cut to the room its rect leaves,
+        with an ellipsis so it reads as cut (the full note is the tooltip),
+        never mid-word without one; a short note shows whole."""
+        from qtpy import QtGui
+        from uitk.widgets.sequencer._markers import _MARKER_TRI_SIZE
+
+        font = QtGui.QFont()
+        font.setPointSize(7)
+        metrics = QtGui.QFontMetrics(font)
+        mid = self.w.add_marker(time=10.0, note="Check the seal before closing")
+        item = self.w._marker_items[mid]
+        label = item._note_label(metrics)
+        self.assertTrue(label.endswith("…"), label)
+        self.assertTrue("Check the seal before closing".startswith(label[:-1]))
+        x, rect = item._geometry()
+        room = rect.right() - (x + _MARKER_TRI_SIZE / 2 + 2)
+        self.assertLessEqual(metrics.horizontalAdvance(label), room)
+        short = self.w.add_marker(time=20.0, note="m")
+        self.assertEqual(self.w._marker_items[short]._note_label(metrics), "m")
+
     # -- the context menu ----------------------------------------------------
 
     def _open_menu(self, mid, entry=None):
@@ -822,6 +843,31 @@ class TestMarkerSystem(BaseTestCase):
             self._open_menu(mid)
         self.assertEqual(moved, [12.5])
 
+    def test_the_menu_shows_the_markers_colour_as_a_swatch_not_its_hex(self):
+        """Bug: its row read "Color: #E8A84A" (scripts-6a's review of the demo, 11-28): a person reads a colour, not
+        its hex. The row is "Color...", the colour its swatch (Fixed: 2026-11-28)."""
+        from unittest.mock import patch
+        from qtpy import QtCore, QtGui, QtWidgets
+
+        mid = self.w.add_marker(time=10.0, color="#E8A84A")
+        item = self.w._marker_items[mid]
+        ev = QtWidgets.QGraphicsSceneContextMenuEvent(QtCore.QEvent.GraphicsSceneContextMenu)
+        ev.setScenePos(item.scenePos())
+        ev.setScreenPos(QtCore.QPoint(100, 100))
+        rows = []
+
+        def look(menu, *_args, **_kwargs):
+            rows.extend((a.text(), a.icon()) for a in menu.actions())
+            return None
+
+        with patch.object(QtWidgets.QMenu, "exec_", look):
+            item.contextMenuEvent(ev)
+        colour = next(((text, icon) for text, icon in rows if text.startswith("Color")), None)
+        self.assertIsNotNone(colour)
+        self.assertEqual(colour[0], "Color...")
+        swatch = colour[1].pixmap(14, 14).toImage()
+        self.assertEqual(QtGui.QColor(swatch.pixel(7, 7)).name().upper(), "#E8A84A")
+
     def test_an_escaped_colour_pick_leaves_the_marker_alone(self):
         """Escape reverts the picker, so nothing may be written: the marker was
         rewritten and ``marker_changed`` emitted, which dirties a DCC's shot
@@ -844,7 +890,7 @@ class TestMarkerSystem(BaseTestCase):
             return 0
 
         with patch.object(ColorEditorPopup, "exec_", edit_then_escape, create=True):
-            self._open_menu(mid, "Color:")
+            self._open_menu(mid, "Color")
         self.assertEqual(changed, [])
         self.assertEqual(self.w.get_marker(mid).color, "#E8A84A")
 
@@ -860,7 +906,7 @@ class TestMarkerSystem(BaseTestCase):
         self.w.marker_changed.connect(changed.append)
         same = QtGui.QColor("#e8a84a")
         with patch.object(ColorEditorPopup, "get_color", return_value=same):
-            self._open_menu(mid, "Color:")
+            self._open_menu(mid, "Color")
         self.assertEqual(changed, [])
 
     def test_a_new_colour_pick_is_written(self):
@@ -873,7 +919,7 @@ class TestMarkerSystem(BaseTestCase):
         self.w.marker_changed.connect(changed.append)
         picked = QtGui.QColor("#336699")
         with patch.object(ColorEditorPopup, "get_color", return_value=picked):
-            self._open_menu(mid, "Color:")
+            self._open_menu(mid, "Color")
         self.assertEqual(changed, [mid])
         self.assertEqual(self.w.get_marker(mid).color, "#336699")
 
@@ -7442,6 +7488,28 @@ class TestClipClickSelection(BaseTestCase):
         self._click(self.c1, QtCore.Qt.ShiftModifier)
         self._click(self.c2, QtCore.Qt.ShiftModifier)
         self.assertEqual(self._selected(), sorted([self.c0, self.c1, self.c2]))
+
+    def test_shift_click_through_the_view_adds_to_the_selection(self):
+        """Bug: through the view, as a person clicks, the release handed a click to Qt's own release, which keeps only
+        the clicked item unless Ctrl is held: a Shift+click added on press and collapsed on release (the demo could not
+        select two clips: scripts-6a's review, 11-28). The item-level clicks above never set a button-down position, so
+        Qt's "it did not move" path never ran (Fixed: 2026-11-28)."""
+        from qtpy import QtCore, QtTest, QtWidgets
+
+        self.w.resize(900, 300)
+        self.w.show()
+        QtWidgets.QApplication.processEvents()
+        view = self.w._timeline
+
+        def at(cid):
+            item = self.w._clip_items[cid]
+            return view.mapFromScene(item.mapToScene(item.rect().center()))
+
+        QtTest.QTest.mouseClick(view.viewport(), QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, at(self.c0))
+        QtTest.QTest.mouseClick(view.viewport(), QtCore.Qt.LeftButton, QtCore.Qt.ShiftModifier, at(self.c2))
+        self.assertEqual(self._selected(), sorted([self.c0, self.c2]))
+        QtTest.QTest.mouseClick(view.viewport(), QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, at(self.c1))
+        self.assertEqual(self._selected(), [self.c1], "a plain click still replaces")
 
     def test_shift_click_on_a_selected_clip_keeps_it_selected(self):
         """Shift is "add", not "toggle" -- it must never subtract."""

@@ -1407,6 +1407,14 @@ class ClipItem(DraggableItemMixin, QtWidgets.QGraphicsRectItem):
                         self._data.clip_id, self._data.start, self._data.duration
                     )
             event.accept()
+        elif event.button() == QtCore.Qt.LeftButton and not (
+            self._data.locked or self._data.sub_row
+        ):
+            # A click this item pressed itself: its selection is done above
+            # (:meth:`_release_selection`). Qt's own release would keep only this
+            # clip unless Ctrl is held -- Qt's extend modifier, not Shift -- and
+            # undo a Shift+click's add.
+            event.accept()
         else:
             super().mouseReleaseEvent(event)
 

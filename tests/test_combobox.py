@@ -1290,6 +1290,125 @@ class EditCommitPersistsTypedText(QtBaseTestCase):
 
         self.assertEqual(fired, ["mat_new"])
 
+    def _record_enter(self, combo):
+        """Press a real Enter in *combo*'s line edit; return what it emitted."""
+        from qtpy import QtCore
+        from qtpy.QtTest import QTest
+
+        seen = []
+        combo.activated[int].connect(lambda i: seen.append(("activated", i)))
+        combo.on_editing_finished.connect(lambda t: seen.append(("finished", t)))
+        QTest.keyClick(combo.lineEdit(), QtCore.Qt.Key_Return)
+        return seen
+
+    def test_a_real_enter_in_a_rename_session_commits_and_picks_nothing(self):
+        """REGRESSION (2026-11-27, demo recording): a real Enter reached Qt's
+        own line-edit handling first, which appended the typed text as a NEW
+        item, made it current and emitted ``activated`` -- a pick nobody made,
+        ahead of the commit (a preset combo loaded the unsaved name and warned
+        "Preset not found"). In a rename session (``commit_on_enter``) Enter is
+        the commit, and only the commit."""
+        from qtpy import QtCore
+        from qtpy.QtTest import QTest
+        from uitk.widgets.comboBox import ComboBox
+
+        combo = self.track_widget(ComboBox())
+        combo.addItem("mat_old", object())
+        combo.addItem("other", "other_data")
+        combo.setCurrentIndex(0)
+        combo.setEditable(True, commit_on_enter=True)
+        combo.lineEdit().setText("mat_new")
+        seen = []
+        combo.activated[int].connect(lambda i: seen.append(("activated", i)))
+        combo.currentIndexChanged.connect(lambda i: seen.append(("index", i)))
+        combo.on_editing_finished.connect(lambda t: seen.append(("finished", t)))
+        QTest.keyClick(combo.lineEdit(), QtCore.Qt.Key_Return)
+
+        self.assertEqual(seen, [("finished", "mat_new")])
+        self.assertEqual(combo.count(), 2, "no item appended")
+        self.assertEqual(combo.itemText(0), "mat_new")
+        self.assertEqual(combo.currentIndex(), 0)
+        self.assertFalse(combo.isEditable())
+
+    def test_a_plain_editable_combo_keeps_qts_enter(self):
+        """Without the opt-in, Enter is Qt's (review 2026-11-27): the typed
+        text is appended and picked, as a combo made editable through Qt's
+        ``editable`` property (a ``.ui`` loader) behaves too."""
+        from uitk.widgets.comboBox import ComboBox
+
+        for route in ("setEditable", "property"):
+            with self.subTest(route=route):
+                combo = self.track_widget(ComboBox())
+                combo.addItems(["a", "b", "c"])
+                combo.setCurrentIndex(0)
+                if route == "property":
+                    combo.setProperty("editable", True)
+                else:
+                    combo.setEditable(True)
+                combo.lineEdit().setText("xyz")
+                seen = self._record_enter(combo)
+                self.assertEqual(seen[0], ("activated", 3), seen)
+                self.assertEqual(
+                    [combo.itemText(i) for i in range(combo.count())],
+                    ["a", "b", "c", "xyz"],
+                )
+
+    def test_a_rename_session_keeps_its_text_through_the_keys_that_step(self):
+        """Up, Down, PageUp, PageDown and the wheel step a combo's item -- in
+        a rename session that replaced the typed name with the next item's and
+        emitted ``activated`` (review 2026-11-27, measured): a preset combo
+        loaded that preset and dropped the Save. A session's text is edited,
+        never stepped; the wheel goes to the parent, as over a line edit."""
+        from qtpy import QtCore, QtGui, QtWidgets
+        from qtpy.QtTest import QTest
+        from uitk.widgets.comboBox import ComboBox
+
+        def session():
+            combo = self.track_widget(ComboBox())
+            combo.addItems(["a", "b", "c"])
+            combo.setCurrentIndex(0)
+            combo.setEditable(True, commit_on_enter=True)
+            combo.lineEdit().setText("typed")
+            seen = []
+            combo.activated[int].connect(seen.append)
+            return combo, seen
+
+        for key in ("Key_Down", "Key_Up", "Key_PageDown", "Key_PageUp"):
+            with self.subTest(key=key):
+                combo, seen = session()
+                QTest.keyClick(combo.lineEdit(), getattr(QtCore.Qt, key))
+                self.assertEqual((seen, combo.lineEdit().text()), ([], "typed"))
+                self.assertEqual(combo.currentIndex(), 0)
+        combo, seen = session()
+        center = QtCore.QPointF(combo.rect().center())
+        wheel = QtGui.QWheelEvent(
+            center,
+            QtCore.QPointF(combo.mapToGlobal(combo.rect().center())),
+            QtCore.QPoint(0, 0),
+            QtCore.QPoint(0, -120),
+            QtCore.Qt.NoButton,
+            QtCore.Qt.NoModifier,
+            QtCore.Qt.NoScrollPhase,
+            False,
+        )
+        QtWidgets.QApplication.sendEvent(combo, wheel)
+        self.assertEqual((seen, combo.lineEdit().text()), ([], "typed"))
+        self.assertFalse(wheel.isAccepted(), "the wheel goes on to the parent")
+
+    def test_begin_rename_is_a_rename_session(self):
+        """The double-click rename's Enter commits into the current item."""
+        from qtpy import QtWidgets
+        from uitk.widgets.comboBox import ComboBox
+
+        combo = self.track_widget(ComboBox())
+        combo.addItems(["a", "b"])
+        combo.setCurrentIndex(0)
+        combo.begin_rename()
+        QtWidgets.QApplication.processEvents()
+        combo.lineEdit().setText("renamed")
+        self.assertEqual(self._record_enter(combo), [("finished", "renamed")])
+        self.assertEqual([combo.itemText(i) for i in range(2)], ["renamed", "b"])
+
     def test_signal_less_exit_cancels_instead_of_committing(self):
         """``emit_signal=False`` is the focus-out / programmatic exit path —
         the typed text is discarded and the item keeps its name."""

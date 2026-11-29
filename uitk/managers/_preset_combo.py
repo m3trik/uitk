@@ -164,10 +164,21 @@ class _PresetComboWiring:
 
             Wired to ``activated`` (user-only), never ``currentIndexChanged``,
             so programmatic selection during ``refresh`` / inline-edit commit
-            never triggers a (potentially clobbering) reload.
+            never triggers a (potentially clobbering) reload. The inline
+            edit is a rename session (``setEditable(..., commit_on_enter=
+            True)``): its Enter commits and its arrows and wheel step nothing,
+            so an activation that arrives while Save / Rename is open is a pick
+            from the list -- the user chose that preset instead, so the edit
+            ends uncommitted and the pick loads. (Whether the popup is open
+            cannot tell a pick apart: both uitk's item click and Qt's popup
+            Enter hide it before ``activated``, measured.)
             """
-            if idx >= 0:
-                apply_preset(combo.itemText(idx))
+            if idx < 0:
+                return
+            if combo.isEditable():
+                mgr._pending_preset_action = None
+                combo.setEditable(False, emit_signal=False)
+            apply_preset(combo.itemText(idx))
 
         def on_refresh():
             """Re-scan the preset dir, then reload the **active** preset's values.
@@ -200,7 +211,7 @@ class _PresetComboWiring:
             commit (``ComboBox.focusOutEvent`` exits edit mode silently).
             """
             mgr._pending_preset_action = (mode, subject)
-            combo.setEditable(True)
+            combo.setEditable(True, commit_on_enter=True)
             line_edit = combo.lineEdit()
             if line_edit is not None:
                 line_edit.setText(seed or "")

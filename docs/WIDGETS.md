@@ -262,6 +262,8 @@ def cmb_preset_init(self, widget):
 
 **Methods**: `add(x, data=None, header=None, header_alignment="left", clear=True, restore_index=False, ascending=False, …)`, `add_header(text)`, `add_single(item, data, ascending)`.
 
+**Renaming the current item**: `setEditable(True, commit_on_enter=True)` opens a rename session, and so do `begin_rename()` and `rename_on_double_click`. Enter commits the typed text into the current item (`on_editing_finished`) and does nothing else; Up, Down, PageUp, PageDown and the wheel never step to another item. A plain `setEditable(True)`, or the `.ui` `editable` property, keeps Qt's Enter: the typed text is appended or selected, made current and `activated`.
+
 ## LineEdit
 
 Adds semantic "action colors" that tint the field based on validation state.

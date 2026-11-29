@@ -1614,6 +1614,116 @@ class TestBuiltinTier(QtBaseTestCase):
         self.assertEqual(combo.currentText(), "fresh")
         self.assertFalse(self.mgr.is_modified(), "marker clean right after save")
 
+    def _press_enter(self, combo, text):
+        """Type *text* and press a real Enter: the line edit's ``returnPressed``
+        makes Qt insert or select the text and emit ``activated`` before the
+        combo's own key handler commits the edit."""
+        from qtpy import QtCore
+        from qtpy.QtTest import QTest
+
+        combo.lineEdit().setText(text)
+        QTest.keyClick(combo.lineEdit(), QtCore.Qt.Key_Return)
+
+    def test_enter_saves_a_new_preset_without_a_false_not_found(self):
+        """REGRESSION (2026-11-27, demo recording): Save, a new name, Enter
+        logged ``Preset not found: <name>`` and then saved -- Enter in the
+        editable combo also fires ``activated``, which loaded the unsaved name.
+        Activation during an inline edit is the edit's Enter, never a pick."""
+        combo = self._wire_combo()
+        self.spn.setValue(9)
+        self._save_button(combo).click()
+        with self.assertNoLogs(self.mgr.logger, level="WARNING"):
+            self._press_enter(combo, "fresh")
+        self.assertEqual(self.mgr.source("fresh"), "user")
+        self.assertEqual(self.mgr.active_preset, "fresh")
+        self.assertEqual(combo.currentText(), "fresh")
+
+    def test_enter_over_the_active_preset_saves_the_live_values(self):
+        """The same activation, for a name already listed, LOADED the stored
+        preset before the save wrote it: an overwrite-Save by Enter threw the
+        user's edits away."""
+        combo = self._wire_combo()  # user "custom" + builtin "studio"
+        self.spn.setValue(5)
+        self.mgr.save("custom")
+        self._pick(combo, "custom")
+        self.spn.setValue(77)  # the edit the Save is for
+        self._save_button(combo).click()  # seeded with "custom"
+        self._press_enter(combo, "custom")
+        stored = json.loads((self.user / "custom.json").read_text(encoding="utf-8"))
+        self.assertEqual(stored.get("spn_b"), 77)
+        self.assertEqual(self.spn.value(), 77)
+
+    def test_a_load_listener_hears_every_load_and_nothing_else(self):
+        """``on_preset_loaded`` runs after a pick and a Refresh load, with the
+        preset's stored values (keys no widget takes included); a Save by
+        Enter and a failed load are no load (review 2026-11-27: a panel's
+        ``activated`` listener warned about a preset the Save overwrote)."""
+        combo = self._wire_combo()  # user "custom" + builtin "studio"
+        heard = []
+        self.mgr.on_preset_loaded(lambda name, stored: heard.append((name, stored)))
+        self._pick(combo, "studio")
+        self.assertEqual(heard, [("studio", {"chk_a": True, "spn_b": 5})])
+        self._refresh_button(combo).click()
+        self.assertEqual([name for name, _ in heard], ["studio", "studio"])
+        self._save_button(combo).click()
+        self._press_enter(combo, "custom")
+        self.mgr.load("missing")
+        self.assertEqual(len(heard), 2)
+
+    def test_a_list_pick_during_an_inline_save_ends_it_and_loads_the_pick(self):
+        """A preset picked from the list while Save's name field is open is
+        the user choosing that preset instead: the edit ends uncommitted and
+        the pick loads, as any pick does (review 2026-11-27: the guard that
+        kept Enter from loading dropped this pick too, leaving the field on a
+        preset never loaded)."""
+        combo = self._wire_combo()  # user "custom" + builtin "studio"
+        self.spn.setValue(1)
+        self._save_button(combo).click()
+        self._pick(combo, "studio")
+        self.assertFalse(combo.isEditable(), "the pick ends the edit")
+        self.assertIsNone(getattr(self.mgr, "_pending_preset_action", None))
+        self.assertEqual(self.spn.value(), 5, "the pick loaded")
+        self.assertEqual(self.mgr.active_preset, "studio")
+        self.assertEqual(combo.currentText(), "studio")
+        self.assertEqual(self.mgr.list(), ["custom", "studio"], "nothing saved")
+
+    def test_an_arrow_key_in_the_save_field_keeps_the_typed_name(self):
+        """Review 2026-11-27 (measured): Down in the open Save field made Qt
+        step to the next preset and emit ``activated``, which loaded it and
+        dropped the name being typed. The field's arrows step nothing; Enter
+        then saves the typed name."""
+        from qtpy import QtCore
+        from qtpy.QtTest import QTest
+
+        combo = self._wire_combo()  # user "custom" + builtin "studio"
+        self.spn.setValue(3)
+        self._save_button(combo).click()
+        combo.lineEdit().setText("typed")
+        QTest.keyClick(combo.lineEdit(), QtCore.Qt.Key_Down)
+        self.assertTrue(combo.isEditable(), "the Save is still open")
+        self.assertEqual(combo.lineEdit().text(), "typed")
+        self.assertEqual(self.spn.value(), 3, "nothing loaded")
+        QTest.keyClick(combo.lineEdit(), QtCore.Qt.Key_Return)
+        self.assertEqual(self.mgr.source("typed"), "user")
+
+    def test_a_list_pick_during_an_inline_rename_renames_nothing(self):
+        combo = self._wire_combo()
+        self._pick(combo, "custom")
+        self._menu_callback(combo, "Rename")()
+        self._pick(combo, "studio")
+        self.assertFalse(combo.isEditable())
+        self.assertTrue(self.mgr.exists("custom"), "the rename never ran")
+        self.assertEqual(self.mgr.active_preset, "studio")
+
+    def test_enter_renames_without_a_false_not_found(self):
+        combo = self._wire_combo()
+        self._pick(combo, "custom")
+        self._menu_callback(combo, "Rename")()
+        with self.assertNoLogs(self.mgr.logger, level="WARNING"):
+            self._press_enter(combo, "renamed")
+        self.assertTrue(self.mgr.exists("renamed"))
+        self.assertFalse(self.mgr.exists("custom"))
+
     def test_wire_combo_inline_rename_moves_user_preset(self):
         combo = self._wire_combo()  # has user "custom" + builtin "studio"
         self._pick(combo, "custom")
@@ -1860,6 +1970,39 @@ class TestSemanticPresetMode(QtBaseTestCase):
             self.applied, {"align_downscale": 2, "depth_filter": "moderate"}
         )
         self.assertNotIn("_meta", self.applied)
+
+    def test_a_load_listener_hears_a_semantic_load(self):
+        """``on_preset_loaded`` from the ``value_applier`` exit, once."""
+        heard = []
+        self.mgr.on_preset_loaded(lambda name, stored: heard.append((name, stored)))
+        self.mgr.load("specular")
+        self.assertEqual(
+            heard, [("specular", {"align_downscale": 2, "depth_filter": "moderate"})]
+        )
+
+    def test_a_raising_load_listener_breaks_no_load_and_is_said(self):
+        """A broken listener costs the load nothing and says so at WARNING
+        (review 2026-11-27: at DEBUG a panel's broken listener was invisible)."""
+
+        def broken(name, stored):
+            raise RuntimeError("listener boom")
+
+        self.mgr.on_preset_loaded(broken)
+        with self.assertLogs(self.mgr.logger, level="WARNING") as caught:
+            self.assertEqual(self.mgr.load("specular"), 2)
+        self.assertIn("listener boom", "\n".join(caught.output))
+        self.assertEqual(self.mgr.active_preset, "specular")
+
+    def test_a_load_listener_cannot_change_the_loaded_baseline(self):
+        """A listener gets its own copy, nested values included: appending to
+        a stored list changed the active snapshot, and the modified marker
+        read against it (review 2026-11-27)."""
+        self.live["paths"] = ["a"]
+        self.mgr.save("nested")
+        self.mgr.on_preset_loaded(lambda name, stored: stored["paths"].append("z"))
+        self.mgr.load("nested")
+        self.assertEqual(self.mgr._active_snapshot["paths"], ["a"])
+        self.assertFalse(self.mgr.is_modified())
 
     def test_save_writes_provider_payload_to_user_tier(self):
         path = self.mgr.save("custom")

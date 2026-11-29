@@ -658,6 +658,8 @@ class ComboBox(
         # replay (see _is_replayed_second_click) is recognised and dropped.
         self._consumed_click_ts = None
         self._replay_guard = None  # EventFactoryFilter on the rename's line edit
+        self._enter_commit_filter = None  # ... and on a rename session's, for Enter
+        self._rename_session = False  # setEditable(..., commit_on_enter=True) open
         # Multi-cell rows: the cell spec (see set_cells), the row format that
         # joins a row's cells into its display text, the live inline editor.
         self._cell_spec = []
@@ -1016,9 +1018,11 @@ class ComboBox(
         self.setFocusPolicy(QtCore.Qt.FocusPolicy(value(policy) & ~wheel))
 
     def wheelEvent(self, event):
-        """Step the current item (Qt's), unless :attr:`wheel_selects` is off:
-        the wheel is then left unaccepted, for the parent."""
-        if not self.wheel_selects:
+        """Step the current item (Qt's), unless :attr:`wheel_selects` is off
+        or a rename session is open (``setEditable(..., commit_on_enter=True)``:
+        stepping replaced its typed name): the wheel is then left unaccepted,
+        for the parent."""
+        if not self.wheel_selects or (self._rename_session and self.isEditable()):
             event.ignore()
             return
         super().wheelEvent(event)
@@ -1060,6 +1064,37 @@ class ComboBox(
         return self._is_replayed_second_click(event)
 
     _line_edit_mouseButtonDblClickEvent = _line_edit_mouseButtonPressEvent
+
+    def _inline_edit_keyPressEvent(self, line_edit, event):
+        """Enter in a rename session commits it, and does nothing else.
+
+        Handler for the :class:`EventFactoryFilter` ``setEditable(...,
+        commit_on_enter=True)`` installs on the session's line edit. Left to
+        the line edit, Qt's own Enter handling (``returnPressed``) first
+        appends the typed text as a new item, makes it current and emits
+        ``activated`` -- a pick nobody made, ahead of
+        :attr:`on_editing_finished` (measured, PySide 6.10.1). Ending the edit
+        from inside the line edit's own event is safe: Qt disposes of the line
+        edit with ``deleteLater``. The keys with which Qt steps the item
+        (:attr:`_STEP_KEYS`) are kept from it too: they replaced the typed
+        name with the next item's and emitted ``activated`` (measured); the
+        wheel is :meth:`wheelEvent`'s.
+        """
+        if event.key() in self._STEP_KEYS:
+            return True
+        if event.key() not in (QtCore.Qt.Key_Return, QtCore.Qt.Key_Enter):
+            return False
+        if self.isEditable():
+            self.setEditable(False)
+        return True
+
+    #: The keys with which Qt steps a combo's current item while it is edited.
+    _STEP_KEYS = (
+        QtCore.Qt.Key_Up,
+        QtCore.Qt.Key_Down,
+        QtCore.Qt.Key_PageUp,
+        QtCore.Qt.Key_PageDown,
+    )
 
     def mouseDoubleClickEvent(self, event):
         # Reached only when no popup was open to swallow the gesture — e.g. the
@@ -1371,7 +1406,7 @@ class ComboBox(
             if self.isEditable():  # already editing — don't restart / reselect
                 return
             self.hidePopup()
-            self.setEditable(True)
+            self.setEditable(True, commit_on_enter=True)
             line_edit = self.lineEdit()
             if line_edit is not None:
                 # The replayed second click (see _is_replayed_second_click)
@@ -1414,13 +1449,44 @@ class ComboBox(
     def editable(self, value):
         self.setEditable(bool(value))
 
-    def setEditable(self, editable, emit_signal=True):
+    def setEditable(self, editable, emit_signal=True, commit_on_enter=False):
+        """Enter or leave edit mode.
+
+        Leaving it with *emit_signal* commits the typed text into the current
+        item and emits :attr:`on_editing_finished`; without it, it cancels.
+
+        Parameters:
+            editable: Enter (True) or leave (False) edit mode.
+            emit_signal: On leaving, commit and emit (True) or cancel.
+            commit_on_enter: On entering, open a rename session: Enter
+                commits the typed text into the current item and does nothing
+                else (:meth:`_inline_edit_keyPressEvent`). Without it Enter is
+                Qt's: the typed text is appended or selected, made current and
+                activated before the edit ends -- what a combo made editable
+                through Qt's ``editable`` property (a ``.ui``) does too.
+                ``setInsertPolicy(NoInsert)`` is no substitute: it stops the
+                append, but Enter on an existing item's name still selects
+                that item and emits ``activated`` (measured, PySide 6.10.1).
+        """
         if editable:
             current_text = self.currentText()
             super().setEditable(True)
             lineEdit = self.lineEdit()
             lineEdit.setText(current_text)
             lineEdit.deselect()
+            self._rename_session = bool(commit_on_enter)
+            if commit_on_enter:
+                # Qt makes a new line edit per edit session, so only this
+                # session's Enter is caught (_inline_edit_keyPressEvent).
+                if self._enter_commit_filter is None:
+                    self._enter_commit_filter = EventFactoryFilter(
+                        self,
+                        forward_events_to=self,
+                        event_name_prefix="_inline_edit_",
+                        event_types={"KeyPress"},
+                        propagate_to_children=True,
+                    )
+                self._enter_commit_filter.install(lineEdit)
         else:
             lineEdit = self.lineEdit()
             # QComboBox.lineEdit() returns None when the combo is not editable.
@@ -1430,6 +1496,7 @@ class ComboBox(
             was_editing = lineEdit is not None
             new_text = lineEdit.text() if was_editing else self.currentText()
             index = self.currentIndex()
+            self._rename_session = False
             super().setEditable(False)
             # Only a real editing session commits/emits. setEditable(False) on
             # an already-non-editable combo has no edit to finish — that call
