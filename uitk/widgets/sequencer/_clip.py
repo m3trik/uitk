@@ -929,7 +929,8 @@ class ClipItem(DraggableItemMixin, QtWidgets.QGraphicsRectItem):
         clear the user did not drag, clicking one clip of a group means "just
         this one", the same as it does in every NLE.
         """
-        if moved or modifiers & (QtCore.Qt.ControlModifier | QtCore.Qt.ShiftModifier):
+        modified = QtCore.Qt.ControlModifier | QtCore.Qt.ShiftModifier | QtCore.Qt.AltModifier
+        if moved or modifiers & modified:  # the press already added or removed: nothing to collapse
             return
         if not (self.flags() & QtWidgets.QGraphicsItem.ItemIsSelectable):
             return

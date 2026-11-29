@@ -7511,6 +7511,34 @@ class TestClipClickSelection(BaseTestCase):
         QtTest.QTest.mouseClick(view.viewport(), QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, at(self.c1))
         self.assertEqual(self._selected(), [self.c1], "a plain click still replaces")
 
+    def test_alt_click_through_the_view_removes_one_of_a_group_and_leaves_the_rest(self):
+        """Bug: Alt is "remove" on the press, as Ctrl is, but the release exempted only Ctrl and Shift from its
+        collapse, so an Alt+click on one clip of a group removed it and then made it the whole selection.
+        Fixed: 2026-11-29. A locked clip is never selectable, so a modifier click on one leaves the selection be."""
+        from qtpy import QtCore, QtTest, QtWidgets
+
+        self.w.resize(900, 300)
+        self.w.show()
+        QtWidgets.QApplication.processEvents()
+        view = self.w._timeline
+
+        def click(cid, mods=QtCore.Qt.NoModifier):
+            item = self.w._clip_items[cid]
+            QtTest.QTest.mouseClick(
+                view.viewport(), QtCore.Qt.LeftButton, mods, view.mapFromScene(item.mapToScene(item.rect().center()))
+            )
+
+        click(self.c0)
+        click(self.c1, QtCore.Qt.ShiftModifier)
+        click(self.c2, QtCore.Qt.ShiftModifier)
+        click(self.c2, QtCore.Qt.AltModifier)
+        self.assertEqual(self._selected(), sorted([self.c0, self.c1]), "Alt removes one of a group and leaves the rest")
+        click(self.c1, QtCore.Qt.ControlModifier)
+        self.assertEqual(self._selected(), [self.c0], "Ctrl removes one too, through the view")
+        self.w.set_clip_locked(self.c2, True)
+        click(self.c2, QtCore.Qt.ShiftModifier)
+        self.assertEqual(self._selected(), [self.c0], "a locked clip is not selectable: the selection stays")
+
     def test_shift_click_on_a_selected_clip_keeps_it_selected(self):
         """Shift is "add", not "toggle" -- it must never subtract."""
         from qtpy import QtCore

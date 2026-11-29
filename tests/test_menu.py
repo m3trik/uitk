@@ -1079,6 +1079,56 @@ class TestMenuFilter(QtBaseTestCase):
         field.setText("")
         self.assertTrue(all(not w.isHidden() for w in (button, arrow, glow, placard, hints)), "nothing typed: every item")
 
+    def test_a_search_shows_only_what_it_hid_itself(self):
+        """Bug: text that matched a row, and clearing the text, showed rows something else had hidden (a field
+        switched off, a plain ``hide()``). Fixed: 2026-11-29 -- the search restores only what it hid."""
+        menu = self.track_widget(Menu())
+        field = menu.add_filter()
+        menu.add("Separator", setTitle="Off")
+        off = menu.add("QCheckBox", setText="Alpine")
+        heading = [s for s in menu.get_items() if s.__class__.__name__ == "Separator"][0]
+        heading.hide()
+        off.hide()
+        menu.add("Separator", setTitle="On")
+        alpha = menu.add("QCheckBox", setText="Alpha")
+        beta = menu.add("QCheckBox", setText="Beta")
+        field.setText("al")
+        self.assertEqual([w.isHidden() for w in (heading, off, alpha, beta)], [True, True, False, True])
+        field.setText("")
+        self.assertEqual([w.isHidden() for w in (heading, off, alpha, beta)], [True, True, False, False],
+                         "cleared: what the search hid comes back, and nothing else")
+
+    def test_the_search_field_is_not_kept_between_sessions(self):
+        """Bug: the field was registered for state restore under one shared name, so last session's text, or
+        another menu's, came back into it. Fixed: 2026-11-29."""
+        menu = self.track_widget(Menu())
+        self.assertIs(menu.add_filter().restore_state, False)
+
+    def test_the_search_and_the_shortcut_filter_agree_in_either_order(self):
+        """Bug: a row on a key that the search had hidden first came back when the search cleared, and a re-show
+        of the menu brought back rows the search still hid. Fixed: 2026-11-29."""
+        from unittest import mock
+
+        from uitk.widgets.menu_parts import _items
+
+        menu = self.track_widget(Menu())
+        field = menu.add_filter()
+        bound = menu.add("QCheckBox", setText="Bound action")
+        free = menu.add("QCheckBox", setText="Free action")
+        other = menu.add("QCheckBox", setText="Other")
+        items = menu._items
+        with mock.patch.object(_items.ShortcutManager, "hide_bound_menu_items", return_value=True), \
+                mock.patch.object(items, "item_has_shortcut", side_effect=lambda item: item is bound):
+            field.setText("free")  # the search hides the bound row first
+            items.apply_shortcut_item_filter()  # then the menu shows again
+            field.setText("")
+            self.assertEqual([w.isHidden() for w in (bound, free, other)], [True, False, False],
+                             "a row on a key stays hidden when the search clears")
+            field.setText("other")
+            items.apply_shortcut_item_filter()  # a re-show restores the shortcut filter's own, then hides them again
+            self.assertEqual([w.isHidden() for w in (bound, free, other)], [True, True, False],
+                             "what the search hides stays hidden through a re-show")
+
 
 class TestMenuAddMultipleItems(QtBaseTestCase):
     """Tests for Menu add with collections."""

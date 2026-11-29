@@ -278,7 +278,7 @@ class ImageView(QtWidgets.QGraphicsView, AttributesMixin, _ImageViewInternal):
         self.setFocusPolicy(QtCore.Qt.StrongFocus)
         self.setRenderHint(QtGui.QPainter.Antialiasing, True)
         self.setBackgroundBrush(self.palette().color(QtGui.QPalette.Dark))
-        self._file_drops = False
+        self.set_file_drops(False)  # a graphics view accepts drags by default: off is off
         self.set_attributes(**kwargs)
 
     # ------------------------------------------------------------------ files dropped on it

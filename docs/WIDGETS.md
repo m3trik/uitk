@@ -451,6 +451,13 @@ A tag is a palette *slot* (`tag1`..`tag8`, `ptk.Palette.tags()` unless `defaults
 
 The workhorse — a full standalone widget, not just a `QMenu`. See [uitk/widgets/menu.py](../uitk/widgets/menu.py) for the facade (construction, the show / hide lifecycle, placement); the rest is one collaborator per concept in [`widgets/menu_parts/`](../uitk/widgets/menu_parts/__init__.py) — layout and chrome, items, the trigger hook and `hide_on_trigger`, `hide_on_leave` and the transient family, the popup window and input grab, the Menu Actions section, persistent mode, item registration — each owning its state and holding the menu, so `Menu.<member>` stays the one surface. A subclass overrides the menu's real methods (the public surface, the Qt virtuals and slots, `add` and the private hooks the class comment lists); a forwarded private name reads, writes and instance-patches its part's member. Its popup mechanics — the screen clamp, the promotion to a frameless popup window, and the dismiss-on-host-move watcher — come from the popup kit [`widgets/popup/`](../uitk/widgets/popup/__init__.py), shared with `ExpandableList` flyouts, `MainWindow` and the option-box value popups.
 
+### A search field
+
+`menu.add_filter()` adds a search field as the next item: typing shows only the items added after it whose
+text or tooltip holds every word typed, each section heading over one shown, and Return clicks the first.
+It hides and shows only its own rows (one hidden for another reason stays hidden), and its text is never
+saved between sessions.
+
 ### `.add()` is the universal entry
 
 ```python
@@ -764,6 +771,8 @@ over it are plain values in image pixels -- `set_overlays([{"key", "points", "cl
 the image). `hovered(x, y)` reports the image pixel under the cursor; `set_wipe(image, position)`
 shows a second image past a vertical line the user drags (`wipe_moved`). Two views lock together
 through `view_state()` / `set_view_state()` and `view_changed` (user zoom or pan only).
+`set_file_drops(True)` takes local files dropped on the view and hands their paths to
+`files_dropped(list)`; it is off by default, so a view that opens no file shows no drop.
 `set_tool("rect" | "ellipse" | "polygon" | "line")` turns the left button into drawing one shape
 (the middle button still pans; Esc drops the tool; a polygon closes on a double-click or Enter):
 it arrives as `shape_drawn(name, points)` in image pixels -- a box's corners, a line's ends, a

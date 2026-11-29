@@ -1487,6 +1487,10 @@ class ComboBox(
                         propagate_to_children=True,
                     )
                 self._enter_commit_filter.install(lineEdit)
+            elif self._enter_commit_filter is not None:
+                # Re-entered as Qt's own edit while a rename session's field is
+                # still up (Qt keeps the one line edit): Enter is Qt's again.
+                self._enter_commit_filter.uninstall(lineEdit)
         else:
             lineEdit = self.lineEdit()
             # QComboBox.lineEdit() returns None when the combo is not editable.

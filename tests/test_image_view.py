@@ -199,7 +199,11 @@ class TestFileDrops(QtBaseTestCase):
         view.files_dropped.connect(dropped.append)
         self._drop(view, ["C:/maps/wood_BaseColor.png"])
         self.assertEqual(dropped, [], "off by default: a view that opens no file takes none")
+        # Bug: a fresh view still accepted drags at Qt's level (a graphics view's default), so whether it
+        # showed a drop it would ignore was Qt's to say. Fixed: 2026-11-29 -- off is off.
+        self.assertFalse(view.acceptDrops() or view.viewport().acceptDrops())
         view.set_file_drops(True)
+        self.assertTrue(view.acceptDrops() and view.viewport().acceptDrops())
         self._drop(view, ["C:/maps/wood_BaseColor.png"])
         self.assertEqual(len(dropped), 1)
         self.assertTrue(dropped[0][0].endswith("wood_BaseColor.png"))
