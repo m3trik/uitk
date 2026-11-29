@@ -140,9 +140,8 @@ class CustomHeaderMenuTest(unittest.TestCase):
         header = _FakeHeader()
         slot.header_init(header)
         self.assertEqual(_labels(header), ["Do X", "Clear Log"])
-        # Help button populated (fmt produced a non-empty rich-text string).
-        self.assertTrue(header.help_text)
-        self.assertIn("Title", header.help_text)
+        # The help spec itself reaches the header, which draws it when the card is first read.
+        self.assertEqual(header.help_text, _Custom.HELP_SPEC)
         header.menu._buttons["btn_x"].clicked.emit()
         self.assertEqual(slot.fired, ["x"])
         self.assertEqual(header.help_url, "", "no DOCS_URL: no link")

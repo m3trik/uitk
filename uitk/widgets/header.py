@@ -345,6 +345,8 @@ class Header(
         # Persisted help text — survives config_buttons rebuilds so the help
         # button is re-added automatically if the layout is rebuilt later.
         self._help_text = ""
+        self._help_spec = None  # a declared help (HELP_SPEC), drawn into _help_text when first read
+        self._help_terms = None
         self._help_url = ""
         self._help_card = None  # built on first show
 
@@ -635,7 +637,7 @@ class Header(
         # discoverable across config_buttons rebuilds.
         if "help" in self.buttons:
             self.buttons["help"].installEventFilter(self)  # hover shows the card
-        elif self._help_text or self._help_url:
+        elif self._help_text or self._help_spec or self._help_url:
             self._install_help_button()
 
         self.container_layout.invalidate()
@@ -1091,7 +1093,7 @@ class Header(
         """
         self.refresh_requested.emit()
 
-    def set_help_text(self, text, url=None):
+    def set_help_text(self, text, url=None, terms=None):
         """Set the tool's help/instruction text and ensure the help button is shown.
 
         Auto-adds the help button to the header if not already present (inserted
@@ -1108,12 +1110,19 @@ class Header(
         re-added automatically so the help text never silently disappears.
 
         Parameters:
-            text (str): Help / instruction text. Plain text or rich-text HTML
-                (e.g. built with :meth:`pythontk.TooltipFormat.fmt`).
+            text (str | dict): Help / instruction text, plain or rich-text
+                HTML; or a help spec (a panel's ``HELP_SPEC``: the keywords of
+                :meth:`pythontk.TooltipFormat.fmt`), drawn when the card is
+                first read, never while the panel is built.
             url (str, optional): The tool's full documentation, linked at the
                 card's foot. ``None`` keeps the current link; ``""`` clears it.
+            terms (dict, optional): A spec's ``{name}`` words for this host
+                (:meth:`pythontk.TooltipFormat.fill`).
         """
-        self._help_text = text or ""
+        if isinstance(text, dict):
+            self._help_spec, self._help_terms, self._help_text = dict(text), dict(terms or {}), ""
+        else:
+            self._help_spec, self._help_terms, self._help_text = None, None, text or ""
         if url is not None:
             self._help_url = url
         if "help" not in self.buttons:
@@ -1132,7 +1141,10 @@ class Header(
         self.trigger_resize_event()
 
     def help_text(self):
-        """Return the current help text, or ``""``."""
+        """Return the current help text, or ``""``: a help spec drawn the first time it is asked for."""
+        if self._help_spec is not None and not self._help_text:
+            spec = ptk.TooltipFormat.fill(self._help_spec, self._help_terms)
+            self._help_text = ptk.TooltipFormat.fmt(**spec)
         return self._help_text
 
     def help_url(self):
@@ -1145,7 +1157,7 @@ class Header(
         Laid out as a tooltip lays the same text out
         (:meth:`TooltipFormat.wrap`), so hover and click read alike.
         """
-        text, url = self._help_text, self._help_url
+        text, url = self.help_text(), self._help_url
         if text and not ptk.TooltipFormat.is_rich(text):
             text = escape(text).replace("\n", "<br>")
         if url:

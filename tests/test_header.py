@@ -996,6 +996,31 @@ class TestHeaderHelpButton(QtBaseTestCase):
         self.assertTrue(header._help_card.isVisible())
         header._help_card.hide()
 
+    def test_a_help_spec_is_drawn_when_its_card_is_first_read(self):
+        """A panel's help is declared once as data (``HELP_SPEC``, ``TooltipFormat.fmt``'s keywords): the header keeps
+        the spec and draws it only when the card is first read, never while the panel is built."""
+        from pythontk import TooltipFormat
+
+        spec = {"title": "Light Rigs", "body": "Saves a <b>rig</b>.", "steps": ["Press <kbd>A</kbd>."]}
+        header = self.track_widget(Header(config_buttons=["menu", "hide"]))
+        header.set_help_text(spec, url="https://example.com/light_rig.md")
+        self.assertIn("help", header.buttons)
+        self.assertEqual(header._help_text, "", "nothing drawn at build")
+        self.assertEqual(header.help_text(), TooltipFormat.fmt(**spec))
+        self.assertIn("Full documentation", header.help_html())
+
+    def test_a_help_spec_takes_the_hosts_terms(self):
+        header = self.track_widget(Header(config_buttons=["menu", "hide"]))
+        header.set_help_text({"body": "Repacks the {uv} set as {name}_v{n:02d}."}, terms={"uv": "map1"})
+        self.assertIn("Repacks the map1 set as {name}_v{n:02d}.", header.help_text())
+
+    def test_a_help_spec_survives_config_buttons_rebuild(self):
+        header = self.track_widget(Header(config_buttons=["menu", "hide"]))
+        header.set_help_text({"body": "Help me"})
+        header.config_buttons("refresh", "menu", "hide")
+        self.assertIn("help", header.buttons)
+        self.assertIn("Help me", header.help_text())
+
     def _shown_header(self, text, url=None):
         # Frameless: beside an OS title bar the header hides itself.
         window = self.track_widget(QtWidgets.QWidget())

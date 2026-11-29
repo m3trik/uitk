@@ -36,14 +36,12 @@ class _HeaderMenu(object):
             getattr(widget.menu, name).clicked.connect(getattr(panel, handler))
 
         # The help card ends in the panel's docs link (``docs_url``), the
-        # same one the log pane shows at startup.
+        # same one the log pane shows at startup. The spec is drawn when the
+        # card is first read (``Header.set_help_text``), never at build.
         spec, url = panel.help_spec(), panel.docs_url()
         if spec or url:
             try:
-                from pythontk import TooltipFormat
-
-                text = TooltipFormat.fmt(**spec) if spec else ""
-                widget.set_help_text(text, url=url)
+                widget.set_help_text(spec or "", url=url)
             except Exception:  # noqa: BLE001 - help is non-essential chrome
                 pass
 
