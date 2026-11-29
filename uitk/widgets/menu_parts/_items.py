@@ -6,13 +6,16 @@
 row each unless told otherwise), expose each as ``menu.<objectName>`` and queue
 its registration with the owning window; the lookups (``get_items``,
 ``get_item``...) read the grid back. Also here: the transient "No options"
-placeholder a menu shows when opened empty, and the filter that hides items
-whose action already has a keyboard shortcut.
+placeholder a menu shows when opened empty, the filter that hides items
+whose action already has a keyboard shortcut, and the search field that shows
+only the items holding what is typed.
 
 One part of :class:`~uitk.widgets.menu.Menu` (see ``menu_parts``).
 """
 
+import html
 import inspect
+import re
 from typing import TYPE_CHECKING, Any, Dict, Optional, Tuple, Union
 
 from qtpy import QtCore, QtWidgets
@@ -96,6 +99,8 @@ class _MenuItems:
         # Items this menu hid because their action already has a shortcut —
         # tracked so only those are restored when the preference goes off.
         self.shortcut_hidden_items: list = []
+        # The search field add_text_filter placed (None: none).
+        self.text_filter: Optional[QtWidgets.QLineEdit] = None
 
     @staticmethod
     def resolve_widget_class(name: str):
@@ -255,6 +260,63 @@ class _MenuItems:
         # Filtering everything away would otherwise open a bare empty popup.
         if self.shortcut_hidden_items and all(item.isHidden() for item in candidates):
             menu._shortcut_filter_emptied()
+
+    # ------------------------------------------------------------------
+    # Text filter
+    # ------------------------------------------------------------------
+
+    def add_text_filter(self, placeholder: str, tooltip: str) -> QtWidgets.QLineEdit:
+        """A search field as the menu's next item; see :meth:`Menu.add_filter`."""
+        edit = QtWidgets.QLineEdit()
+        edit.setObjectName("menu_text_filter")
+        edit.setPlaceholderText(placeholder)
+        edit.setToolTip(tooltip)
+        edit.setClearButtonEnabled(True)
+        self._menu.add(edit)
+        edit.textChanged.connect(self.filter_text)
+        edit.returnPressed.connect(self.click_first_shown)
+        self.text_filter = edit
+        return edit
+
+    def _filtered(self) -> list:
+        """The items after the search field, which it filters (what is above it -- a title -- stays)."""
+        items = self.get_items()
+        edit = self.text_filter
+        return items[items.index(edit) + 1 :] if edit in items else items
+
+    @staticmethod
+    def _plain(text: str) -> str:
+        """*text* without its markup: what a tooltip says, as words."""
+        return html.unescape(re.sub(r"<[^>]+>", " ", text or ""))
+
+    def filter_text(self, words: str) -> None:
+        """Show the items after the search field whose text or tooltip holds every
+        word of *words* (any case), each separator over one shown; every item
+        where *words* is empty. An item the shortcut filter hid stays hidden."""
+        wanted = [w.casefold() for w in (words or "").split()]
+        heading, any_shown = None, False
+        for item in self._filtered():
+            if isinstance(item, Separator):
+                if heading is not None:
+                    heading.setVisible(not wanted or any_shown)
+                heading, any_shown = item, False
+                continue
+            if item in self.shortcut_hidden_items:
+                continue
+            said = f"{self.get_item_text(item) or ''} {self._plain(item.toolTip())}".casefold()
+            shown = all(w in said for w in wanted)
+            item.setVisible(shown)
+            any_shown = any_shown or shown
+        if heading is not None:
+            heading.setVisible(not wanted or any_shown)
+        self._menu.adjustSize()
+
+    def click_first_shown(self) -> None:
+        """Click the first button the search shows (a checkbox ticks)."""
+        for item in self._filtered():
+            if isinstance(item, QtWidgets.QAbstractButton) and not item.isHidden() and item.isEnabled():
+                item.click()
+                return
 
     # ------------------------------------------------------------------
     # Lookups
