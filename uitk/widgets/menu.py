@@ -250,9 +250,10 @@ class MenuPositioner:
 
         width_from_anchor = anchor_width + horizontal_padding
 
-        # Never past the width a popup may take (PopupPlacement.max_width): a long
-        # label opened it past its screen.
-        content_width = min(content_width, PopupPlacement.max_width(menu))
+        # Never past the width a popup may take on the anchor's screen
+        # (PopupPlacement.max_width): a long label opened it past its screen.
+        anchor_at = anchor_widget.mapToGlobal(anchor_widget.rect().center())
+        content_width = min(content_width, PopupPlacement.max_width(menu, anchor_at))
         target_width = max(width_from_anchor, content_width)
 
         if menu.width() != target_width:
@@ -964,18 +965,35 @@ class Menu(QtWidgets.QWidget, AttributesMixin, ptk.LoggingMixin):
         self._fit_width_to_content()
         self._resize_height_to_content()
 
+    def _opening_point(self) -> Optional[QtCore.QPoint]:
+        """Where the menu is about to open, as a global point, when known: its
+        position, the cursor for ``"cursorPos"``, else its anchor's center."""
+        if isinstance(self.position, QtCore.QPoint):
+            return self.position
+        if self.position == "cursorPos":
+            return QtGui.QCursor.pos()
+        anchor = self.parentWidget()
+        if anchor is not None and anchor.isVisible():
+            return anchor.mapToGlobal(anchor.rect().center())
+        return None
+
     def _fit_width_to_content(self) -> None:
         """As wide as its content, within the width a popup may take
         (:meth:`PopupPlacement.max_width`).
 
         A menu shown plainly (a table's right-click, which never runs
         ``adjustSize``) kept its minimum and cut its longest labels at both
-        ends. A width this pass set is its own to revise as the content
-        changes; a width set for it (an anchor's) is only ever widened.
+        ends. A width this pass set, or Qt's default for a menu never resized,
+        is its own to revise as the content changes; a width set for it (an
+        anchor's) is only ever widened.
         """
-        content = min(self.sizeHint().width(), PopupPlacement.max_width(self))
+        bound = PopupPlacement.max_width(self, self._opening_point())
+        content = min(self.sizeHint().width(), self.maximumWidth(), bound)
         target = max(self.minimumWidth(), content)
-        ours = self.width() == self._fitted_width
+        # Its own: a width this pass set, or Qt's default (never resized).
+        ours = self.width() == self._fitted_width or not self.testAttribute(
+            QtCore.Qt.WA_Resized
+        )
         if self.width() < target or (ours and self.width() != target):
             self.resize(target, self.height())
             self._fitted_width = target

@@ -344,6 +344,53 @@ class TestOnTheScreens(_PopupCase):
                 self.assertLessEqual(menu.width(), 800 * 2 // 3)
                 menu.hide()
 
+    def test_an_anchored_menu_grows_again_when_its_content_does(self):
+        """Bug: an anchored menu matches its anchor's width with a fixed width, and the cap read that width as its
+        ceiling, so an item lengthened after its first show was cut again. Fixed: 2026-11-30."""
+        from uitk.widgets.popup.placement import PopupPlacement
+
+        self._two_screens()
+        host, anchor, menu = self._menu_on_host()
+        label = QtWidgets.QLabel("short")
+        menu.add(label)
+        menu.show_as_popup(anchor_widget=anchor, position="bottom")
+        menu.hide()
+        label.setText("a much longer item than the anchor is wide")
+        menu.show_as_popup(anchor_widget=anchor, position="bottom")
+        self.assertGreaterEqual(
+            menu.width(), min(menu.sizeHint().width(), PopupPlacement.max_width(menu))
+        )
+
+    def test_a_menu_is_capped_by_the_screen_it_opens_on(self):
+        """A wide screen and a narrow one: the cap is the narrow one's when the menu opens there, not the screen it
+        last stood on (a never-shown menu's frame sits at the origin)."""
+        wide = _FakeScreen(QtCore.QRect(0, 0, 1200, 800))
+        narrow = _FakeScreen(QtCore.QRect(1200, 0, 400, 800))
+
+        def screen_at(point):
+            return next((s for s in (wide, narrow) if s.geometry().contains(point)), None)
+
+        for p in (
+            mock.patch.object(QtWidgets.QApplication, "screenAt", side_effect=screen_at),
+            mock.patch.object(QtWidgets.QApplication, "screens", return_value=[wide, narrow]),
+            mock.patch.object(QtWidgets.QApplication, "primaryScreen", return_value=wide),
+        ):
+            p.start()
+            self.addCleanup(p.stop)
+        menu = self.track_widget(
+            Menu(trigger_button="none", add_header=False, add_footer=False, position=QtCore.QPoint(1250, 100))
+        )
+        menu.add(QtWidgets.QLabel("X" * 400))
+        menu.show()
+        self.assertLessEqual(menu.width(), 400 * 2 // 3)
+
+    def test_a_window_panel_keeps_the_on_screen_contract_its_header_calls(self):
+        """The header's expand and the UI handler clamp a window that has ``ensure_on_screen`` and
+        ``_ensure_on_screen``: a window panel answers both."""
+        panel = self._panel()
+        self.assertTrue(panel.ensure_on_screen)
+        self.assertTrue(callable(getattr(panel, "_ensure_on_screen", None)))
+
     def test_a_menu_narrows_again_when_its_content_does(self):
         """A width the show set is its own to revise: it held the widest content it ever had."""
         self._two_screens()

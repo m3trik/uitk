@@ -74,8 +74,9 @@ class WindowPanel(QtWidgets.QWidget, AttributesMixin):
     # as their own MainWindow.
     designer_spec = {"visible": False}
 
-    #: Slide onto a screen when shown, if any of it lies off every screen
-    #: (``Menu`` and ``MainWindow`` keep the same switch).
+    #: Slide onto a screen when shown, if any of it lies off every screen: the
+    #: switch and the ``_ensure_on_screen`` method ``Menu`` and ``MainWindow``
+    #: share, which the header's expand and the UI handler call.
     ensure_on_screen: bool = True
 
     def __init__(
@@ -268,21 +269,22 @@ class WindowPanel(QtWidgets.QWidget, AttributesMixin):
 
     def _settle_first_show(self) -> None:
         """The first show's geometry, a tick after it: fitted to the content and
-        kept on the screens (:meth:`_keep_on_screen`).
+        kept on the screens (:meth:`_ensure_on_screen`).
 
         Qt centers a new window over its parent, so a form opened from a short
         panel near the screen's top stood half above it. A restored geometry is
         the person's, left as Qt restored it.
         """
+        try:
+            self.objectName()  # a panel deleted before the tick has nothing to place
+        except (RuntimeError, AttributeError):
+            return
         if self._fit_pending:
             self._fit_pending = False
-            try:
-                self._fit_to_content()
-                self._keep_on_screen()
-            except RuntimeError:  # the panel was deleted before the tick: nothing to place
-                return
+            self._fit_to_content()
+            self._ensure_on_screen()
 
-    def _keep_on_screen(self) -> None:
+    def _ensure_on_screen(self) -> None:
         """Slide the window onto a screen when part of it lies off every screen
         (:attr:`ensure_on_screen`): one parked across two monitors is on screen,
         and stays where it was put."""
@@ -454,7 +456,7 @@ class WindowPanel(QtWidgets.QWidget, AttributesMixin):
         shown_before = self._size_initialized
         self.show()
         if shown_before:  # a first show is placed once fitted (_settle_first_show)
-            self._keep_on_screen()
+            self._ensure_on_screen()
         if raise_window:
             self.raise_()
             self.activateWindow()

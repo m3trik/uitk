@@ -48,21 +48,30 @@ class PopupPlacement:
         return screen
 
     @classmethod
-    def max_width(cls, widget: QtWidgets.QWidget) -> int:
+    def max_width(
+        cls, widget: QtWidgets.QWidget, at: Optional[QtCore.QPoint] = None
+    ) -> int:
         """The widest a top-level *widget* may grow to fit its content: two
-        thirds of its screen's available width, the bound Qt's ``adjustSize``
-        puts on a window (a menu holding a long label opened past its screen).
+        thirds of the available width of the screen it opens on, the bound Qt's
+        ``adjustSize`` puts on a window (a menu holding a long label opened past
+        its screen). A bound of the screen alone: the widget's own maximum is
+        its caller's to apply (a width it was pinned to is no ceiling).
 
         Parameters:
             widget: A top-level widget; its frame geometry is global.
+            at: Where it is about to stand, a global point: the screen under it.
+                ``None``: the screen it stands on now.
 
         Returns:
-            int: The width in pixels; the widget's own maximum when no screen is found.
+            int: The width in pixels; Qt's widget maximum when no screen is found.
         """
-        screen = cls.screen_for(widget.frameGeometry())
+        screen = None
+        if at is not None and hasattr(QtWidgets.QApplication, "screenAt"):
+            screen = QtWidgets.QApplication.screenAt(at)
+        screen = screen or cls.screen_for(widget.frameGeometry())
         if not screen:
-            return widget.maximumWidth()
-        return min(widget.maximumWidth(), screen.availableGeometry().width() * 2 // 3)
+            return 16777215  # QWIDGETSIZE_MAX
+        return screen.availableGeometry().width() * 2 // 3
 
     @classmethod
     def clamp_to_screen(cls, widget: QtWidgets.QWidget) -> None:
