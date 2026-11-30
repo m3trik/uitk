@@ -1,6 +1,8 @@
 # uitk — Changelog
 
 ## 2026
+- **2026-11-30 -- Fixed: a menu opens as wide as its longest item (`widgets/menu.py` `Menu._prepare_for_show`).** A menu shown plainly, as a table's right-click menu is, kept its 147 px minimum and cut its longest labels at both ends (Emissive Groups' "Key Weights @ Current Frame", seen recording its demo); only a popup show fit the width. Every show now grows the menu to its content's width, never shrinking it, so a width set for it (an anchor's) stands.
+  - Test(s): `tests/test_table_widget.py` new `test_the_right_click_menu_is_as_wide_as_its_longest_item` (red first); affected, 1,204 passed.
 - **2026-11-30 -- Fixed: a window panel opens on its screen (`widgets/windowPanel.py` `WindowPanel.present`, its first show).** Qt centers a new window over its parent, so a form opened from a short panel near the screen's top stood half above it (Light Rigs' Save form, seen recording its demo); a window panel now slides onto its screen's available area once its first fit is done and at every present, with the clamp menus, flyouts and `MainWindow` share (`PopupPlacement.clamp_to_screen`).
   - Test(s): `tests/test_window_panel.py` new `test_a_panel_presented_past_its_screens_edge_slides_onto_it` (red first); affected, 651 passed.
 - **2026-11-29 -- An icon name with no file says so, once; a bridge panel's refused help card is logged (`managers/icon_manager.py` `IconManager.get`; `bridge/_header_menu.py`).** 41 names left the set without aliases, and a script or an older package asking for one got a blank button and no clue; the log names it the first time. A help spec the header refuses (a key `fmt` lacks) left a bridge panel with no help button and said nothing.

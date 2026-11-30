@@ -954,6 +954,11 @@ class Menu(QtWidgets.QWidget, AttributesMixin, ptk.LoggingMixin):
         # Before the height pass — it has to measure what will actually show.
         self._apply_shortcut_item_filter()
 
+        # As wide as its content, never narrower: a menu shown plainly (a table's right-click) kept its minimum
+        # width and cut its longest labels at both ends. Grows only, so a width set for it (an anchor's) stands.
+        hint = self.sizeHint().width()
+        if self.width() < hint <= self.maximumWidth():
+            self.resize(hint, self.height())
         self._resize_height_to_content()
 
     def show(self) -> None:
