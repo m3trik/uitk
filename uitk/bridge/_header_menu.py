@@ -8,6 +8,7 @@ menu items (data, not code), and the rich-text help button.
 
 from __future__ import annotations
 
+import logging
 import os
 from typing import TYPE_CHECKING
 
@@ -42,8 +43,8 @@ class _HeaderMenu(object):
         if spec or url:
             try:
                 widget.set_help_text(spec or "", url=url)
-            except Exception:  # noqa: BLE001 - help is non-essential chrome
-                pass
+            except Exception as error:  # noqa: BLE001 - help is chrome: the panel builds without it, and says why
+                logging.getLogger(__name__).warning("The help card is not drawn: %s", error)
 
     @staticmethod
     def reveal_folder(panel: "ParamPanelSlots", path) -> bool:

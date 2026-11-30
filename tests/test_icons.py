@@ -34,6 +34,34 @@ from uitk.managers.icon_manager import IconManager  # noqa: E402
 
 ICON_DIR = Path(__file__).resolve().parent.parent / "uitk" / "icons"
 
+
+class TheNamesAskedForExist(unittest.TestCase):
+    """A name a widget asks for is a file in the set, and a name that is not one says so (2026-11-29: 41 names
+    left the set with no alias, and a blank button was the only sign)."""
+
+    def test_uitk_asks_only_for_icons_it_ships(self):
+        import inspect
+
+        from uitk.switchboard.control_groups import _ControlGroups
+        from uitk.widgets.header import Header
+        from uitk.widgets.optionBox.options.pin_values import PinValuesOption
+        from uitk.widgets.separator import Separator
+
+        names = {file.split(".svg")[0] for file, _handler in Header.button_definitions.values()}
+        names |= {PinValuesOption.ICON, Separator.designer_spec["icon"]}
+        defaults = inspect.signature(_ControlGroups.link_spinboxes).parameters
+        names |= {defaults[key].default for key in ("icon", "icon_off")}
+        missing = sorted(name for name in names if not (ICON_DIR / f"{name}.svg").is_file())
+        self.assertEqual(missing, [])
+
+    def test_a_name_with_no_file_is_logged_once(self):
+        IconManager._warned_names.discard("no_such_icon_name")
+        with self.assertLogs("uitk.managers.icon_manager", "WARNING") as logged:
+            IconManager.get("no_such_icon_name", size=(16, 16))
+            IconManager.get("no_such_icon_name", size=(20, 20))
+        self.assertEqual(len(logged.output), 1, logged.output)
+        self.assertIn("no_such_icon_name", logged.output[0])
+
 PLACEHOLDER = "#888888"
 #: The second tone: the one opacity an icon's context draws at.
 SECOND_TONE = "0.45"
@@ -141,10 +169,13 @@ class TestIconAssets(QtBaseTestCase):
         self.assertIn(f'opacity="{SECOND_TONE}"', IconManager._colorize_svg(text, "#12ab34"))
 
     def test_a_state_is_named_off_filled_or_open(self):
-        """``_empty`` and an ``un`` prefix said what ``_off`` and ``_open`` say."""
+        """``_empty`` and an ``un`` prefix said what ``_off`` and ``_open`` say; so would any other state word."""
         names = set(self.svgs)
+        other_states = {"empty", "on", "closed", "full", "solid", "outline", "active", "inactive", "enabled", "disabled"}
         bad = sorted(
-            n for n in names if n.endswith("_empty") or (n.startswith("un") and n[2:] in names)
+            n
+            for n in names
+            if n.rsplit("_", 1)[-1] in other_states and "_" in n or (n.startswith("un") and n[2:] in names)
         )
         self.assertEqual(bad, [], f"state names outside _off / _filled / _open: {bad}")
 

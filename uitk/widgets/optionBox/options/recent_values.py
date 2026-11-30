@@ -430,11 +430,14 @@ class RecentValuesPopup(QtCore.QObject):
         return container
 
     def _pin_toggle(self, value, pinned):
-        # The glyph carries the state (filled / hollow) in the theme colour,
+        # The glyph carries the state (filled / hollow) in the theme color,
         # as on the option button itself: a muted tint vanished on light themes.
         if pinned:
             return self._icon_button(
-                "valuePinButton", "pin_filled", "Unpin", lambda: self._on_unpin_clicked(value)
+                "valuePinButton",
+                "pin_filled",
+                "Unpin",
+                lambda: self._on_unpin_clicked(value),
             )
         return self._icon_button(
             "valuePinButton", "pin", "Pin", lambda: self._on_pin_clicked(value)
