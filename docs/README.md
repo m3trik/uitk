@@ -92,7 +92,7 @@ Widget `btn_save` in `editor.ui` is connected to `EditorSlots.btn_save` because 
 
 No `.connect()` calls. No `findChild()`. No manual state restore.
 
-See also: [changelog](https://github.com/m3trik/uitk/blob/main/CHANGELOG.md) · [tests](https://github.com/m3trik/uitk/tree/main/tests) · [contributing](https://github.com/m3trik/uitk/blob/main/AGENTS.md) · [docs ledger](DOCMAP.md).
+See also: [changelog](https://github.com/m3trik/uitk/blob/main/CHANGELOG.md) · [tests](https://github.com/m3trik/uitk/tree/main/tests) · [contributing](https://github.com/m3trik/uitk/blob/main/AGENTS.md) · [docs ledger](https://github.com/m3trik/uitk/blob/main/docs/DOCMAP.md).
 
 ## License
 
