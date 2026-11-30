@@ -169,21 +169,21 @@ class TestHeaderCreateButton(QtBaseTestCase):
     def test_create_button_returns_push_button(self):
         """Should create QPushButton."""
         header = self.track_widget(Header())
-        button = header.create_button("radio_empty.svg", lambda: None)
+        button = header.create_button("radio_off.svg", lambda: None)
         self.assertIsInstance(button, QtWidgets.QPushButton)
 
     def test_create_button_sets_object_name(self):
         """Should set object name when provided."""
         header = self.track_widget(Header())
         button = header.create_button(
-            "radio_empty.svg", lambda: None, button_type="test_button"
+            "radio_off.svg", lambda: None, button_type="test_button"
         )
         self.assertEqual(button.objectName(), "hdr_test_button")
 
     def test_create_button_has_arrow_cursor(self):
         """Should have arrow cursor on button."""
         header = self.track_widget(Header())
-        button = header.create_button("radio_empty.svg", lambda: None)
+        button = header.create_button("radio_off.svg", lambda: None)
         self.assertEqual(button.cursor().shape(), QtCore.Qt.ArrowCursor)
 
     def test_create_button_connects_callback(self):
@@ -191,7 +191,7 @@ class TestHeaderCreateButton(QtBaseTestCase):
         header = self.track_widget(Header())
         callback_called = []
         button = header.create_button(
-            "radio_empty.svg", lambda: callback_called.append(True)
+            "radio_off.svg", lambda: callback_called.append(True)
         )
         button.click()
         self.assertTrue(callback_called)
@@ -368,7 +368,7 @@ class TestHeaderPinClickHides(QtBaseTestCase):
         QtWidgets.QApplication.sendEvent(button, _enter_event())
         self.assertEqual(self._icon_name(button), "close")
         QtWidgets.QApplication.sendEvent(button, QtCore.QEvent(QtCore.QEvent.Leave))
-        self.assertEqual(self._icon_name(button), "radio_empty")
+        self.assertEqual(self._icon_name(button), "radio_off")
 
     def test_hover_keeps_pin_icon_while_pinned(self):
         """Pinned state stays readable — only the background turns red."""
@@ -382,7 +382,7 @@ class TestHeaderPinClickHides(QtBaseTestCase):
         window, header = self._window(pin_on_drag_only=False)
         button = header.buttons["pin"]
         QtWidgets.QApplication.sendEvent(button, _enter_event())
-        self.assertEqual(self._icon_name(button), "radio_empty")
+        self.assertEqual(self._icon_name(button), "radio_off")
 
     # ── QSS hook / mode plumbing ──────────────────────────────────────────
 
@@ -400,7 +400,7 @@ class TestHeaderPinClickHides(QtBaseTestCase):
         button = header.buttons["pin"]
         QtWidgets.QApplication.sendEvent(button, _enter_event())
         header.pin_on_drag_only = False
-        self.assertEqual(self._icon_name(button), "radio_empty")
+        self.assertEqual(self._icon_name(button), "radio_off")
 
     def test_mode_survives_config_buttons_rebuild(self):
         """A rebuilt pin button is a new QPushButton — it must re-adopt the mode."""
@@ -1934,19 +1934,19 @@ class TestHeaderIconMethods(QtBaseTestCase):
     def test_get_icon_path_returns_string(self):
         """Should return string path."""
         header = self.track_widget(Header())
-        path = header.get_icon_path("radio_empty.svg")
+        path = header.get_icon_path("radio_off.svg")
         self.assertIsInstance(path, str)
 
     def test_get_icon_path_includes_filename(self):
         """Should include filename in path."""
         header = self.track_widget(Header())
-        path = header.get_icon_path("radio_empty.svg")
-        self.assertIn("radio_empty.svg", path)
+        path = header.get_icon_path("radio_off.svg")
+        self.assertIn("radio_off.svg", path)
 
     def test_create_svg_icon_returns_qicon(self):
         """Should return QIcon."""
         header = self.track_widget(Header())
-        icon = header.create_svg_icon("radio_empty.svg")
+        icon = header.create_svg_icon("radio_off.svg")
         self.assertIsInstance(icon, QtGui.QIcon)
 
 
@@ -2162,7 +2162,7 @@ class TestHeaderPinOnTap(QtBaseTestCase):
         for drag_only in (True, False):
             with self.subTest(pin_on_drag_only=drag_only):
                 _, header = self._pin_header(pin_on_tap=True, pin_on_drag_only=drag_only)
-                self.assertEqual(self._icon_name(header), "radio_empty")
+                self.assertEqual(self._icon_name(header), "radio_off")
                 self.assertTrue(header.claim_hide_as_tap(0))
                 self.assertEqual(self._icon_name(header), "close")
                 self.assertEqual(header.buttons["pin"].toolTip(), "Hide the window.")
@@ -2174,7 +2174,7 @@ class TestHeaderPinOnTap(QtBaseTestCase):
         header.buttons["pin"].click()  # classic toggle mode: still just hides
         self.assertFalse(window.isVisible())
         self.assertFalse(header.pinned)
-        self.assertEqual(self._icon_name(header), "radio_empty", "pin chrome again")
+        self.assertEqual(self._icon_name(header), "radio_off", "pin chrome again")
 
     def test_a_drag_pin_after_a_tap_is_a_real_pin(self):
         _, header = self._pin_header(pin_on_tap=True)

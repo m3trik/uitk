@@ -20,7 +20,7 @@ class Separator(QtWidgets.QFrame, AttributesMixin):
     """
 
     # Qt Designer widget-box entry.
-    designer_spec = {"icon": "tree_horizontal", "object_name": "separator"}
+    designer_spec = {"icon": "remove", "object_name": "separator"}
 
     #: Emitted with the new state when a checkable separator is toggled.
     toggled = QtCore.Signal(bool)

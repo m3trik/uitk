@@ -262,7 +262,7 @@ class Header(
         "maximize": ("maximize.svg", "toggle_maximize"),
         "fullscreen": ("screen.svg", "toggle_fullscreen"),
         "hide": ("close.svg", "hide_window"),
-        "pin": ("radio_empty.svg", "toggle_pin"),
+        "pin": ("radio_off.svg", "toggle_pin"),
     }
 
     def __init__(
@@ -1515,7 +1515,7 @@ class Header(
         if self._tap_held or (hides_on_click and self._pin_hovered and not self.pinned):
             icon_name = "close"
         else:
-            icon_name = "radio" if self.pinned else "radio_empty"
+            icon_name = "radio" if self.pinned else "radio_off"
         # Sync runs on every Enter/Leave/show — skip the SVG re-raster when
         # the glyph is already current (IconManager tracks the name).
         info = IconManager.registered_info(button)

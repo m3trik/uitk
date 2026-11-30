@@ -2,11 +2,20 @@
 # coding=utf-8
 """Invariants for the shipped SVG icon set (uitk/icons).
 
-Pins the 2026 icon-set regularization: every icon is a 16x16 SVG drawn in a
-single visual grammar (stroke #888888 / width 1.5 for themeable glyphs) so
-IconManager's colorize pipeline can retint the whole set. ``tree_horizontal``,
-the last of the old tree-guide family (``Separator``'s Designer icon, never
-colorized), keeps its hardcoded dark-theme palette and full-bleed guide.
+The set is drawn in one grammar, and these tests hold it:
+
+- a 16x16 grid, a 1.5 px stroke with round ends, one placeholder color
+  (#888888) that IconManager's colorize pipeline retints;
+- two tones from that one tint: what carries the meaning draws at full
+  strength, context (a table's rules, a document's lines, an off state's
+  glyph under its slash) at ``opacity="0.45"``, the only opacity used;
+- a name says the thing, then its state, and the state words are ``_off``,
+  ``_filled`` and ``_open``: never ``_empty``, never an ``un`` prefix;
+- one glyph, one name: no two files draw the same thing, but for the pairs
+  ``SAME_GLYPH`` declares.
+
+A product's own domain icons live with the product, in a folder it registers
+(``IconManager.register_icon_dir``): uitk's set names no domain.
 
 Run standalone: python -m tests.test_icons
 """
@@ -25,12 +34,11 @@ from uitk.managers.icon_manager import IconManager  # noqa: E402
 
 ICON_DIR = Path(__file__).resolve().parent.parent / "uitk" / "icons"
 
-# The last of the tree-guide family (the tree paints its own guides now):
-# ``Separator``'s Designer icon, drawn edge-to-edge by design and allowed a
-# hardcoded dark-theme palette.
-TREE_FAMILY = {"tree_horizontal"}
-
 PLACEHOLDER = "#888888"
+#: The second tone: the one opacity an icon's context draws at.
+SECOND_TONE = "0.45"
+#: Names that draw one glyph on purpose: a family keeps its prefix whole.
+SAME_GLYPH = [{"play", "transport_play_forward"}]
 
 
 def _render(svg_text: str, scale: int = 4):
@@ -85,36 +93,30 @@ class TestIconAssets(QtBaseTestCase):
                 blank.append(name)
         self.assertEqual(blank, [], f"icons that render blank/invalid: {blank}")
 
-    def test_themeable_icons_use_only_the_placeholder_color(self):
+    def test_icons_use_only_the_placeholder_color(self):
         """Colorize replaces fill/stroke wholesale; a stray literal color would
         survive some paths and break dark/light retinting."""
         bad = []
         for name, text in self.svgs.items():
-            if name in TREE_FAMILY:
-                continue
             colors = {c.lower() for c in re.findall(r"#[0-9a-fA-F]{3,8}", text)}
             if colors - {PLACEHOLDER}:
                 bad.append((name, sorted(colors - {PLACEHOLDER})))
         self.assertEqual(bad, [], f"non-placeholder colors found: {bad}")
 
-    def test_colorize_pipeline_retints_every_themeable_icon(self):
+    def test_colorize_pipeline_retints_every_icon(self):
         target = "#12ab34"
         stubborn = []
         for name, text in self.svgs.items():
-            if name in TREE_FAMILY:
-                continue
             recolored = IconManager._colorize_svg(text, target)
             if PLACEHOLDER in recolored or target not in recolored:
                 stubborn.append(name)
         self.assertEqual(stubborn, [], f"icons the theme pipeline can't retint: {stubborn}")
 
-    def test_themeable_ink_stays_inside_safe_margins(self):
+    def test_ink_stays_inside_safe_margins(self):
         """Out-of-viewBox geometry clips silently (the old redo.svg bug)."""
         scale = 4
         bad = []
         for name, text in self.svgs.items():
-            if name in TREE_FAMILY:
-                continue
             _, bbox = _render(text, scale)
             if bbox is None:
                 continue  # covered by the non-blank test
@@ -123,6 +125,40 @@ class TestIconAssets(QtBaseTestCase):
             if lo < 0.2 or hi > 15.8:
                 bad.append(f"{name} [{lo:.2f}..{hi:.2f}]")
         self.assertEqual(bad, [], f"ink outside safe margins: {bad}")
+
+    def test_the_second_tone_is_one_opacity(self):
+        """Two tones, never three: every opacity an icon states is the one."""
+        bad = []
+        for name, text in self.svgs.items():
+            values = set(re.findall(r'opacity="([^"]*)"', text))
+            if values - {SECOND_TONE}:
+                bad.append((name, sorted(values)))
+        self.assertEqual(bad, [], f"opacities other than {SECOND_TONE}: {bad}")
+
+    def test_the_second_tone_survives_the_colorize_pipeline(self):
+        text = self.svgs["eye_off"]
+        self.assertIn(f'opacity="{SECOND_TONE}"', text)
+        self.assertIn(f'opacity="{SECOND_TONE}"', IconManager._colorize_svg(text, "#12ab34"))
+
+    def test_a_state_is_named_off_filled_or_open(self):
+        """``_empty`` and an ``un`` prefix said what ``_off`` and ``_open`` say."""
+        names = set(self.svgs)
+        bad = sorted(
+            n for n in names if n.endswith("_empty") or (n.startswith("un") and n[2:] in names)
+        )
+        self.assertEqual(bad, [], f"state names outside _off / _filled / _open: {bad}")
+
+    def test_no_two_names_draw_one_glyph(self):
+        by_drawing = {}
+        for name, text in self.svgs.items():
+            by_drawing.setdefault(re.sub(r"\s+", " ", text).strip(), set()).add(name)
+        twice = [names for names in by_drawing.values() if len(names) > 1 and names not in SAME_GLYPH]
+        self.assertEqual(twice, [], f"one glyph under two names: {twice}")
+
+    def test_the_set_names_no_domain(self):
+        """A product's domain icons live in the folder the product registers."""
+        mesh = {"angle", "border", "edge_loop", "edge_ring", "shell", "uv_edge_loop"}
+        self.assertEqual(sorted(mesh & set(self.svgs)), [])
 
 
 if __name__ == "__main__":

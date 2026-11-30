@@ -20,7 +20,7 @@ Usage::
                 "background": "#2a2518",
             },
             "unlocked": {
-                "icon": "unlock",
+                "icon": "lock_open",
                 "color": "#555555",
                 "tooltip": "Unlocked — click to lock",
                 "action": toggle_lock,

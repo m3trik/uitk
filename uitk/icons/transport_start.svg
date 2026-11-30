@@ -1,7 +1,6 @@
 <svg width="16" height="16" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg">
-  <g fill="#888888" stroke="none">
-    <rect x="1.75" y="3" width="1.8" height="10" rx="0.7"/>
-    <path d="M9.3 3v10L4.05 8z"/>
-    <path d="M14.25 3v10L9 8z"/>
+  <g fill="#888888" stroke="#888888" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M2.75 4.25v7.5" fill="none"/>
+    <path d="M14 4.25v7.5L10.25 8zM9.5 4.25v7.5L5.75 8z"/>
   </g>
 </svg>

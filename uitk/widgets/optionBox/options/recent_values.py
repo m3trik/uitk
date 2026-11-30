@@ -434,10 +434,10 @@ class RecentValuesPopup(QtCore.QObject):
         # as on the option button itself: a muted tint vanished on light themes.
         if pinned:
             return self._icon_button(
-                "valuePinButton", "pin", "Unpin", lambda: self._on_unpin_clicked(value)
+                "valuePinButton", "pin_filled", "Unpin", lambda: self._on_unpin_clicked(value)
             )
         return self._icon_button(
-            "valuePinButton", "pin_empty", "Pin", lambda: self._on_pin_clicked(value)
+            "valuePinButton", "pin", "Pin", lambda: self._on_pin_clicked(value)
         )
 
     def _slot_placeholder(self):
