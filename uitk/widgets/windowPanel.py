@@ -28,7 +28,7 @@ surfaces without dragging in editor-specific machinery.
 import logging
 from typing import TYPE_CHECKING, Dict, Optional, Union
 
-from qtpy import QtWidgets, QtCore
+from qtpy import QtWidgets, QtCore, QtGui
 from uitk._bootstrap import Bootstrap
 from uitk.widgets._layout_items import _LayoutItems
 from uitk.widgets.header import Header
@@ -74,6 +74,10 @@ class WindowPanel(QtWidgets.QWidget, AttributesMixin):
     # as their own MainWindow.
     designer_spec = {"visible": False}
 
+    #: Slide onto a screen when shown, if any of it lies off every screen
+    #: (``Menu`` and ``MainWindow`` keep the same switch).
+    ensure_on_screen: bool = True
+
     def __init__(
         self,
         title="",
@@ -96,6 +100,7 @@ class WindowPanel(QtWidgets.QWidget, AttributesMixin):
         # the same behaviour here without coupling the base to a Switchboard
         # (the settings store is injected).
         self._size_initialized = False
+        self._fit_pending = False  # the first show's fit, still to run
         self._restoring = False
         self._geometry_settings = None
         self._geometry_key = "window_geometry"
@@ -262,12 +267,32 @@ class WindowPanel(QtWidgets.QWidget, AttributesMixin):
             QtCore.QTimer.singleShot(0, self._settle_first_show)
 
     def _settle_first_show(self) -> None:
-        """The first show's geometry, a tick after it: fitted to the content (unless a saved size was restored), then
-        slid onto its screen (:meth:`PopupPlacement.clamp_to_screen`). Qt centers a new window over its parent, so
-        a form opened from a short panel near the screen's top stood half above it."""
+        """The first show's geometry, a tick after it: fitted to the content and
+        kept on the screens (:meth:`_keep_on_screen`).
+
+        Qt centers a new window over its parent, so a form opened from a short
+        panel near the screen's top stood half above it. A restored geometry is
+        the person's, left as Qt restored it.
+        """
         if self._fit_pending:
-            self._fit_to_content()
-        PopupPlacement.clamp_to_screen(self)
+            self._fit_pending = False
+            try:
+                self._fit_to_content()
+                self._keep_on_screen()
+            except RuntimeError:  # the panel was deleted before the tick: nothing to place
+                return
+
+    def _keep_on_screen(self) -> None:
+        """Slide the window onto a screen when part of it lies off every screen
+        (:attr:`ensure_on_screen`): one parked across two monitors is on screen,
+        and stays where it was put."""
+        if not self.ensure_on_screen or not self.isWindow():
+            return
+        desktop = QtGui.QRegion()
+        for screen in QtWidgets.QApplication.screens():
+            desktop = desktop.united(QtGui.QRegion(screen.availableGeometry()))
+        if not QtGui.QRegion(self.frameGeometry()).subtracted(desktop).isEmpty():
+            PopupPlacement.clamp_to_screen(self)
 
     def _fit_to_content(self):
         """Resize the window to snugly fit its primary content.
@@ -426,8 +451,10 @@ class WindowPanel(QtWidgets.QWidget, AttributesMixin):
         Returns:
             ``self`` — so a caller can cache what it just presented.
         """
+        shown_before = self._size_initialized
         self.show()
-        PopupPlacement.clamp_to_screen(self)  # on its screen at every show (the first is settled again once fitted)
+        if shown_before:  # a first show is placed once fitted (_settle_first_show)
+            self._keep_on_screen()
         if raise_window:
             self.raise_()
             self.activateWindow()

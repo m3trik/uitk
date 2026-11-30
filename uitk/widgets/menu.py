@@ -24,6 +24,7 @@ from uitk.widgets.footer import Footer
 from uitk.themes.style_sheet import StyleSheet
 from uitk.managers.reset_gesture import ResetGesture
 from uitk.widgets.mixins.attributes import AttributesMixin
+from uitk.widgets.popup.placement import PopupPlacement
 
 # The concept parts. The underscore names re-exported here were module
 # attributes of this file before the split.
@@ -249,6 +250,9 @@ class MenuPositioner:
 
         width_from_anchor = anchor_width + horizontal_padding
 
+        # Never past the width a popup may take (PopupPlacement.max_width): a long
+        # label opened it past its screen.
+        content_width = min(content_width, PopupPlacement.max_width(menu))
         target_width = max(width_from_anchor, content_width)
 
         if menu.width() != target_width:
@@ -310,6 +314,9 @@ class Menu(QtWidgets.QWidget, AttributesMixin, ptk.LoggingMixin):
         on_item_interacted (QtCore.Signal): Signal emitted when an item in the menu is interacted with.
         on_hidden (QtCore.Signal): Signal emitted when the menu is hidden.
     """
+
+    #: The width :meth:`_fit_width_to_content` last set: its own to revise.
+    _fitted_width = None
 
     # A facade: each concept is a collaborator in ``menu_parts`` that owns its
     # state and holds the menu -- ``_scaffold`` (_MenuFrame), ``_items``,
@@ -954,12 +961,24 @@ class Menu(QtWidgets.QWidget, AttributesMixin, ptk.LoggingMixin):
         # Before the height pass — it has to measure what will actually show.
         self._apply_shortcut_item_filter()
 
-        # As wide as its content, never narrower: a menu shown plainly (a table's right-click) kept its minimum
-        # width and cut its longest labels at both ends. Grows only, so a width set for it (an anchor's) stands.
-        hint = self.sizeHint().width()
-        if self.width() < hint <= self.maximumWidth():
-            self.resize(hint, self.height())
+        self._fit_width_to_content()
         self._resize_height_to_content()
+
+    def _fit_width_to_content(self) -> None:
+        """As wide as its content, within the width a popup may take
+        (:meth:`PopupPlacement.max_width`).
+
+        A menu shown plainly (a table's right-click, which never runs
+        ``adjustSize``) kept its minimum and cut its longest labels at both
+        ends. A width this pass set is its own to revise as the content
+        changes; a width set for it (an anchor's) is only ever widened.
+        """
+        content = min(self.sizeHint().width(), PopupPlacement.max_width(self))
+        target = max(self.minimumWidth(), content)
+        ours = self.width() == self._fitted_width
+        if self.width() < target or (ours and self.width() != target):
+            self.resize(target, self.height())
+            self._fitted_width = target
 
     def show(self) -> None:
         """Show the menu.

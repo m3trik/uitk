@@ -83,6 +83,24 @@ def _window_type(widget):
 
 
 class _PopupCase(QtBaseTestCase):
+    def _two_screens(self):
+        """Two 800 x 800 monitors side by side, the primary on the left: ``(left, right)``."""
+        left = _FakeScreen(QtCore.QRect(0, 0, 800, 800))
+        right = _FakeScreen(QtCore.QRect(800, 0, 800, 800))
+        patches = (
+            mock.patch.object(QtWidgets.QApplication, "screenAt", return_value=None),
+            mock.patch.object(
+                QtWidgets.QApplication, "screens", return_value=[left, right]
+            ),
+            mock.patch.object(
+                QtWidgets.QApplication, "primaryScreen", return_value=left
+            ),
+        )
+        for p in patches:
+            p.start()
+            self.addCleanup(p.stop)
+        return left, right
+
     def _menu_on_host(self, **kwargs):
         host = self.track_widget(QtWidgets.QWidget())
         host.resize(300, 200)
@@ -141,7 +159,8 @@ class TestScreenClamp(_PopupCase):
         self.assertEqual(
             frame.topLeft(),
             QtCore.QPoint(
-                avail.right() - frame.width(), avail.bottom() - frame.height()
+                avail.x() + avail.width() - frame.width(),
+                avail.y() + avail.height() - frame.height(),
             ),
         )
 
@@ -181,7 +200,8 @@ class TestScreenClamp(_PopupCase):
         self.assertEqual(
             frame.topLeft(),
             QtCore.QPoint(
-                avail.right() - frame.width(), avail.bottom() - frame.height()
+                avail.x() + avail.width() - frame.width(),
+                avail.y() + avail.height() - frame.height(),
             ),
         )
 
@@ -199,7 +219,8 @@ class TestScreenClamp(_PopupCase):
         self.assertEqual(
             frame.topLeft(),
             QtCore.QPoint(
-                avail.right() - frame.width(), avail.bottom() - frame.height()
+                avail.x() + avail.width() - frame.width(),
+                avail.y() + avail.height() - frame.height(),
             ),
         )
 
@@ -217,6 +238,12 @@ class _FakeScreen:
         return QtCore.QRect(self._rect)
 
 
+def _far_x(screen):
+    """The first column past *screen*'s available area: a surface flush with its right edge ends there."""
+    area = screen.availableGeometry()
+    return area.x() + area.width()
+
+
 class TestClampPicksTheOverlappedScreen(_PopupCase):
     """Two monitors side by side, the primary on the LEFT.
 
@@ -227,21 +254,7 @@ class TestClampPicksTheOverlappedScreen(_PopupCase):
     """
 
     def _screens(self):
-        left = _FakeScreen(QtCore.QRect(0, 0, 800, 800))
-        right = _FakeScreen(QtCore.QRect(800, 0, 800, 800))
-        patches = (
-            mock.patch.object(QtWidgets.QApplication, "screenAt", return_value=None),
-            mock.patch.object(
-                QtWidgets.QApplication, "screens", return_value=[left, right]
-            ),
-            mock.patch.object(
-                QtWidgets.QApplication, "primaryScreen", return_value=left
-            ),
-        )
-        for p in patches:
-            p.start()
-            self.addCleanup(p.stop)
-        return left, right
+        return self._two_screens()
 
     def test_click_flyout_off_the_right_monitor_stays_on_it(self):
         window = self._host_window()
@@ -252,14 +265,97 @@ class TestClampPicksTheOverlappedScreen(_PopupCase):
         _left, right = self._screens()
         QTest.mouseClick(root_item, QtCore.Qt.LeftButton)
         frame = root_item.sublist.frameGeometry()
-        self.assertEqual(frame.x(), right.availableGeometry().right() - frame.width())
+        self.assertEqual(frame.x() + frame.width(), _far_x(right))
 
     def test_menu_off_the_right_monitor_stays_on_it(self):
         _host, anchor, menu = self._menu_on_host()
         _left, right = self._screens()
         menu.show_as_popup(anchor_widget=anchor, position=QtCore.QPoint(1590, 100))
         frame = menu.frameGeometry()
-        self.assertEqual(frame.x(), right.availableGeometry().right() - frame.width())
+        self.assertEqual(frame.x() + frame.width(), _far_x(right))
+
+
+class TestOnTheScreens(_PopupCase):
+    """Where a surface stands against the screens it may use (2026-11-30, the review of the on-screen fixes)."""
+
+    def test_a_surface_flush_with_its_screens_corner_stays_put(self):
+        """Bug: the clamp read QRect.right() and bottom() (the last pixel, inclusive) as the edge, so a surface flush
+        with a corner moved 1 px up and left at every check. Fixed: 2026-11-30."""
+        from uitk.widgets.popup.placement import PopupPlacement
+
+        _left, right = self._two_screens()
+        widget = self.track_widget(QtWidgets.QWidget())
+        widget.setWindowFlags(QtCore.Qt.FramelessWindowHint)
+        widget.resize(200, 100)
+        widget.move(_far_x(right) - 200, 800 - 100)
+        PopupPlacement.clamp_to_screen(widget)
+        self.assertEqual((widget.x(), widget.y()), (_far_x(right) - 200, 700))
+
+    def _panel(self, **kwargs):
+        from uitk.widgets.windowPanel import WindowPanel
+
+        panel = self.track_widget(WindowPanel(title="Probe", **kwargs))
+        panel.add("QLineEdit")
+        return panel
+
+    def test_a_panel_across_two_monitors_stays_where_it_was_put(self):
+        """Every part of it is on a screen: present() leaves it (it pulled it onto one and saved that)."""
+        self._two_screens()
+        panel = self._panel()
+        panel.present()
+        _process(60)
+        panel.move(700, 200)
+        panel.present()
+        self.assertEqual(panel.pos(), QtCore.QPoint(700, 200))
+
+    def test_a_shown_panel_past_every_screen_is_slid_back_when_presented_again(self):
+        _left, right = self._two_screens()
+        panel = self._panel()
+        panel.present()
+        _process(60)
+        panel.move(_far_x(right) - 50, 200)
+        panel.present()
+        self.assertEqual(panel.frameGeometry().x() + panel.frameGeometry().width(), _far_x(right))
+
+    def test_a_first_show_is_placed_once_it_is_fitted(self):
+        """Clamped before its fit, a panel sized tall for a short form was moved up by its old height and stayed
+        there once it shrank."""
+        self._two_screens()
+        panel = self._panel()
+        panel.resize(400, 700)
+        panel.move(100, 500)
+        panel.present()
+        _process(60)
+        self.assertLessEqual(panel.frameGeometry().bottom(), 800)
+        self.assertEqual(panel.y(), 500)
+
+    def test_a_menu_is_no_wider_than_two_thirds_of_its_screen(self):
+        """Grown to its content on every show, a menu holding a long label opened as wide as the label, past its
+        screen (Qt's adjustSize caps a window at two thirds of it). Fixed: 2026-11-30."""
+        self._two_screens()
+        for popup in (False, True):
+            with self.subTest(show_as_popup=popup):
+                host, anchor, menu = self._menu_on_host()
+                menu.add(QtWidgets.QLabel("X" * 600))
+                if popup:
+                    menu.show_as_popup(anchor_widget=anchor, position="bottom")
+                else:
+                    menu.show()
+                self.assertLessEqual(menu.width(), 800 * 2 // 3)
+                menu.hide()
+
+    def test_a_menu_narrows_again_when_its_content_does(self):
+        """A width the show set is its own to revise: it held the widest content it ever had."""
+        self._two_screens()
+        host, anchor, menu = self._menu_on_host()
+        label = QtWidgets.QLabel("X" * 60)
+        menu.add(label)
+        menu.show()
+        wide = menu.width()
+        menu.hide()
+        label.setText("x")
+        menu.show()
+        self.assertLess(menu.width(), wide)
 
 
 class TestPopupWindowPromotion(_PopupCase):

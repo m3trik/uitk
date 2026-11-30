@@ -48,6 +48,23 @@ class PopupPlacement:
         return screen
 
     @classmethod
+    def max_width(cls, widget: QtWidgets.QWidget) -> int:
+        """The widest a top-level *widget* may grow to fit its content: two
+        thirds of its screen's available width, the bound Qt's ``adjustSize``
+        puts on a window (a menu holding a long label opened past its screen).
+
+        Parameters:
+            widget: A top-level widget; its frame geometry is global.
+
+        Returns:
+            int: The width in pixels; the widget's own maximum when no screen is found.
+        """
+        screen = cls.screen_for(widget.frameGeometry())
+        if not screen:
+            return widget.maximumWidth()
+        return min(widget.maximumWidth(), screen.availableGeometry().width() * 2 // 3)
+
+    @classmethod
     def clamp_to_screen(cls, widget: QtWidgets.QWidget) -> None:
         """Slide a top-level *widget* fully into its screen's available area.
 
@@ -71,13 +88,18 @@ class PopupPlacement:
         width = frame_geo.width()
         height = frame_geo.height()
 
-        if x + width > screen_geo.right():
-            x = screen_geo.right() - width
+        # The first column and row past the area: QRect's right() and bottom()
+        # are its last pixel, inclusive, and measured against them a surface
+        # flush with a corner moved 1 px at every check.
+        right = screen_geo.x() + screen_geo.width()
+        bottom = screen_geo.y() + screen_geo.height()
+        if x + width > right:
+            x = right - width
         if x < screen_geo.left():
             x = screen_geo.left()
 
-        if y + height > screen_geo.bottom():
-            y = screen_geo.bottom() - height
+        if y + height > bottom:
+            y = bottom - height
         if y < screen_geo.top():
             y = screen_geo.top()
 
