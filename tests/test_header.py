@@ -1014,6 +1014,15 @@ class TestHeaderHelpButton(QtBaseTestCase):
         header.set_help_text({"body": "Repacks the {uv} set as {name}_v{n:02d}."}, terms={"uv": "map1"})
         self.assertIn("Repacks the map1 set as {name}_v{n:02d}.", header.help_text())
 
+    def test_a_help_spec_with_a_keyword_fmt_lacks_is_refused_when_set(self):
+        """Bug: a spec ``fmt`` cannot take was kept, then raised from every hover and click of the help button (the
+        panel's build had swallowed a bad spec before the card was drawn lazily). Fixed: 2026-11-29."""
+        header = self.track_widget(Header(config_buttons=["menu", "hide"]))
+        with self.assertRaises(TypeError) as refused:
+            header.set_help_text({"title": "Tool", "bogus": "x"})
+        self.assertIn("bogus", str(refused.exception))
+        self.assertNotIn("help", header.buttons)
+
     def test_a_help_spec_survives_config_buttons_rebuild(self):
         header = self.track_widget(Header(config_buttons=["menu", "hide"]))
         header.set_help_text({"body": "Help me"})

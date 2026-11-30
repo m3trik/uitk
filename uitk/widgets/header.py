@@ -1,5 +1,6 @@
 # !/usr/bin/python
 # coding=utf-8
+import inspect
 import math
 import os
 import re
@@ -1118,8 +1119,15 @@ class Header(
                 card's foot. ``None`` keeps the current link; ``""`` clears it.
             terms (dict, optional): A spec's ``{name}`` words for this host
                 (:meth:`pythontk.TooltipFormat.fill`).
+
+        Raises:
+            TypeError: A spec key :meth:`pythontk.TooltipFormat.fmt` does not
+                take, refused here rather than on each read of the card.
         """
         if isinstance(text, dict):
+            unknown = sorted(set(text) - set(inspect.signature(ptk.TooltipFormat.fmt).parameters))
+            if unknown:
+                raise TypeError(f"a help spec takes TooltipFormat.fmt's keywords, not {', '.join(unknown)}")
             self._help_spec, self._help_terms, self._help_text = dict(text), dict(terms or {}), ""
         else:
             self._help_spec, self._help_terms, self._help_text = None, None, text or ""
