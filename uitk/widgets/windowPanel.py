@@ -36,6 +36,7 @@ from uitk.widgets.footer import Footer
 from uitk.widgets.form_rows import FormRows
 from uitk.widgets.mixins.attributes import AttributesMixin
 from uitk.widgets.mixins.tooltip_mixin import TooltipPresenter
+from uitk.widgets.popup.placement import PopupPlacement
 
 if TYPE_CHECKING:  # pragma: no cover
     from uitk.themes.style_sheet import StyleSheet
@@ -257,8 +258,16 @@ class WindowPanel(QtWidgets.QWidget, AttributesMixin):
                 restored = self.restore_window_geometry()
             finally:
                 self._restoring = False
-            if not restored:
-                QtCore.QTimer.singleShot(0, self._fit_to_content)
+            self._fit_pending = not restored
+            QtCore.QTimer.singleShot(0, self._settle_first_show)
+
+    def _settle_first_show(self) -> None:
+        """The first show's geometry, a tick after it: fitted to the content (unless a saved size was restored), then
+        slid onto its screen (:meth:`PopupPlacement.clamp_to_screen`). Qt centers a new window over its parent, so
+        a form opened from a short panel near the screen's top stood half above it."""
+        if self._fit_pending:
+            self._fit_to_content()
+        PopupPlacement.clamp_to_screen(self)
 
     def _fit_to_content(self):
         """Resize the window to snugly fit its primary content.
@@ -418,6 +427,7 @@ class WindowPanel(QtWidgets.QWidget, AttributesMixin):
             ``self`` — so a caller can cache what it just presented.
         """
         self.show()
+        PopupPlacement.clamp_to_screen(self)  # on its screen at every show (the first is settled again once fitted)
         if raise_window:
             self.raise_()
             self.activateWindow()
