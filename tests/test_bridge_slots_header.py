@@ -140,9 +140,8 @@ class CustomHeaderMenuTest(unittest.TestCase):
         header = _FakeHeader()
         slot.header_init(header)
         self.assertEqual(_labels(header), ["Do X", "Clear Log"])
-        # Help button populated (fmt produced a non-empty rich-text string).
-        self.assertTrue(header.help_text)
-        self.assertIn("Title", header.help_text)
+        # The help spec itself reaches the header, which draws it when the card is first read.
+        self.assertEqual(header.help_text, _Custom.HELP_SPEC)
         header.menu._buttons["btn_x"].clicked.emit()
         self.assertEqual(slot.fired, ["x"])
         self.assertEqual(header.help_url, "", "no DOCS_URL: no link")
@@ -161,6 +160,21 @@ class CustomHeaderMenuTest(unittest.TestCase):
             _Docs.__new__(_Docs).header_init(header)
             self.assertEqual(header.help_url, url, spec)
             self.assertEqual(bool(header.help_text), bool(spec), spec)
+
+    def test_a_spec_the_header_refuses_is_logged_never_silent(self):
+        """Bug: a help spec the header refuses (a key ``fmt`` lacks raises TypeError) left the panel with no help
+        button and said nothing. Fixed: 2026-11-29: the panel still builds, and the log names why."""
+
+        class _Refusing(_FakeHeader):
+            def set_help_text(self, text, url=None):
+                raise TypeError("fmt() got an unexpected keyword argument 'bogus'")
+
+        class _Bad(ParamPanelSlots):
+            HELP_SPEC = {"title": "Title", "bogus": "y"}
+
+        with self.assertLogs("uitk.bridge._header_menu", "WARNING") as logged:
+            _Bad.__new__(_Bad).header_init(_Refusing())
+        self.assertIn("bogus", "\n".join(logged.output))
 
     def test_dynamic_items_via_method_override(self):
         class _Dynamic(ParamPanelSlots):

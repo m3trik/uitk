@@ -38,7 +38,7 @@ class PinValuesOption(_ValueListOption):
     """Emitted with the value a click restored (alias of ``value_selected``)."""
 
     SETTINGS_APP = "PinValues"
-    ICON = "pin_empty"
+    ICON = "pin"
     TOOLTIP = "Pinned values"
     BUTTON_NAME = "pinButton"
     BUTTON_CLASS = "PinButton"
@@ -129,13 +129,13 @@ class PinValuesOption(_ValueListOption):
             return
         count = len(self._store.pinned)
         if self._store.is_pinned(self._current_widget_record()):
-            icon_name = "pin"
+            icon_name = "pin_filled"
             tooltip = f"Pinned values ({count}) - current value is pinned"
         elif count:
-            icon_name = "pin_empty"
+            icon_name = "pin"
             tooltip = f"Pinned values ({count})"
         else:
-            icon_name = "pin_empty"
+            icon_name = "pin"
             tooltip = "Pin values"
         self._widget.setToolTip(tooltip)
         self._swap_state_icon(icon_name)

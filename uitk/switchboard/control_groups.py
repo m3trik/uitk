@@ -266,7 +266,7 @@ class _ControlGroups:
         types=(QtWidgets.QAbstractSpinBox,),
         skip=(),
         icon: str = "lock",
-        icon_off: str = "unlock",
+        icon_off: str = "lock_open",
         tooltip_on: str = "Linked. Changing this shifts the other linked fields by the same amount. Click to unlink.",
         tooltip_off: str = "Unlinked. Click to link this field so it moves with the others.",
         initial: bool = False,

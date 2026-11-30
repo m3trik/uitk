@@ -1621,7 +1621,7 @@ class TestValuePopupPinning(QtBaseTestCase):
         menu.findChild(QtWidgets.QPushButton, "pinCurrentValueButton").click()
         _drain()
         self.assertEqual(option.pinned_values, ["C:/proj/a", "C:/proj/b"])
-        self.assertEqual(IconManager.registered_info(option.widget)["name"], "pin")
+        self.assertEqual(IconManager.registered_info(option.widget)["name"], "pin_filled")
 
     def test_the_chainable_wrappers_add_both_faces(self):
         """Regression guard: ``widget.options.pin()`` is a second copy of the
@@ -2647,7 +2647,7 @@ class TestCheckBoxOptionBox(QtBaseTestCase):
         combo.add([(chk, "export_data_node")], header="Settings", clear=True)
         clicks = []
         chk.option_box.add_action(
-            callback=lambda: clicks.append(1), icon="shell", tooltip="show"
+            callback=lambda: clicks.append(1), icon="eye", tooltip="show"
         )
         host.show()
         combo.showPopup()  # the rows live in the popup, as the user sees them
@@ -3262,7 +3262,7 @@ class TestOptionRestoreDefault(QtBaseTestCase):
         lock = ToggleOption(
             sb,
             icon="lock",
-            icon_off="unlock",
+            icon_off="lock_open",
             initial=lock_initial,
             settings_key=False,  # exercise the state machine, not persistence
         )
@@ -4092,17 +4092,17 @@ class TestPluginStateIconVisuals(QtBaseTestCase):
 
         info = IconManager.registered_info(button)
         self.assertIsNotNone(info, "pin button icon must be registered")
-        self.assertEqual(info["name"], "pin_empty")
+        self.assertEqual(info["name"], "pin")
         self.assertIsNone(info.get("color"), "pin never tints — glyph carries state")
 
         option.add_pinned_value("hello")
         info = IconManager.registered_info(button)
-        self.assertEqual(info["name"], "pin", "current pinned value fills the glyph")
+        self.assertEqual(info["name"], "pin_filled", "current pinned value fills the glyph")
         self.assertIsNone(info.get("color"), "pinned state is glyph-only, no tint")
 
         line_edit.setText("other")
         info = IconManager.registered_info(button)
-        self.assertEqual(info["name"], "pin_empty")
+        self.assertEqual(info["name"], "pin")
         self.assertIsNone(info.get("color"))
 
     def test_recent_icon_dimmed_while_history_empty(self):

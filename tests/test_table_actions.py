@@ -159,7 +159,7 @@ class TestActionColumnPressAndDrag(QtBaseTestCase):
     def _states(self):
         return {
             "on": {"icon": "lock", "action": self._record},
-            "off": {"icon": "unlock"},  # no action -> inert
+            "off": {"icon": "lock_open"},  # no action -> inert
         }
 
     def _record(self, row, _col):

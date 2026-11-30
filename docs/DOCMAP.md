@@ -10,8 +10,8 @@ Legend — **Status**: `current` (verified against code on the Verified date, ze
 
 | Doc | Role | Status | Verified | Sources of truth |
 |:--|:--|:--|:--|:--|
-| [../README.md](../README.md) | landing | current | 2026-07-08 | `uitk/__init__.py` · `uitk/examples/example.py` · quickstart must run verbatim |
-| [README.md](README.md) | landing | current | 2026-07-08 | the PyPI long-description (`pyproject.toml` readme) · shares sync blocks with ../README.md |
+| [../README.md](../README.md) | landing | current | 2026-11-29 | `uitk/__init__.py` · `uitk/examples/example.py` · quickstart must run verbatim · the Design table: `switchboard/slots.py`, `managers/state_manager.py`, `managers/panel_renames.py`, `compile.py`, `widgets/marking_menu/marking_menu_host.py` |
+| [README.md](README.md) | landing | current | 2026-11-29 | the PyPI long-description (`pyproject.toml` readme) · the same page as ../README.md, held to it by five sync blocks (`why`, `design`, `whats-in-it`, `qt-install-note`, `quickstart`) |
 | [USER_GUIDE.md](USER_GUIDE.md) | guide | current | 2026-08-14 | `uitk/switchboard/` · `uitk/widgets/mainWindow.py` · `uitk/managers/settings_manager.py` · `state_manager.py` |
 | [SLOTS.md](SLOTS.md) | reference | current | 2026-08-14 | `uitk/switchboard/slots.py` · `uitk/switchboard/_core.py` |
 | [WIDGETS.md](WIDGETS.md) | reference | current | 2026-07-08 | `uitk/widgets/` · `optionBox/` · `sequencer/` · `editors/` · `delegates/` |

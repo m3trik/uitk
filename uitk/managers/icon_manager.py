@@ -1,5 +1,6 @@
 # !/usr/bin/python
 # coding=utf-8
+import logging
 import re
 import weakref
 from qtpy import QtGui, QtCore, QtWidgets
@@ -23,6 +24,8 @@ class IconManager:
     _cache_order = []  # Track access order for LRU eviction
     _icon_dirs = []  # List of extra Path objects to search before defaults
     _svg_cache = {}  # Cache for raw SVG content
+    #: Names with no file, each warned about once: a blank button is otherwise the only sign.
+    _warned_names = set()
     _widget_icons = weakref.WeakValueDictionary()  # Weak refs to widgets
     _widget_icon_info = {}  # Icon settings keyed by id(widget)
     _default_color = None  # Default icon color (set by theme)
@@ -361,6 +364,12 @@ class IconManager:
             else:
                 # Fallback to direct file loading if SVG content couldn't be loaded
                 icon = cls._load_icon_from_file(name)
+
+        if icon.isNull() and name not in cls._warned_names:
+            cls._warned_names.add(name)
+            logging.getLogger(__name__).warning(
+                "No icon named %r: it draws nothing (a name that left the set? uitk's CHANGELOG lists each)", name
+            )
 
         # Cache the icon with LRU eviction
         cls._cache[icon_key] = icon
