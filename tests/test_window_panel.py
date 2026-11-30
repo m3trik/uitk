@@ -57,6 +57,24 @@ class TestTooltipsWhileInactive(WindowPanelTestCase):
         self.assertTrue(panel.testAttribute(QtCore.Qt.WA_AlwaysShowToolTips))
 
 
+class TestOnScreen(WindowPanelTestCase):
+    def test_a_panel_presented_past_its_screens_edge_slides_onto_it(self):
+        """Bug: a form opened from a short panel near the screen's top sat half above the screen (Qt centers a new
+        window over its parent, and nothing clamped it, where menus and MainWindow are clamped). Fixed: 2026-11-30."""
+        from qtpy import QtTest
+
+        panel = self._panel()
+        panel.add("QLineEdit")
+        screen = QtWidgets.QApplication.primaryScreen().availableGeometry()
+        panel.move(screen.left() + 20, screen.top() - 200)
+        panel.present()
+        QtTest.QTest.qWait(50)  # the first show's fit runs a tick later
+        frame = panel.frameGeometry()
+        self.assertGreaterEqual(frame.top(), screen.top())
+        self.assertLessEqual(frame.bottom(), screen.bottom())
+        self.assertGreaterEqual(frame.left(), screen.left())
+
+
 class TestResolution(WindowPanelTestCase):
     """What ``add`` accepts, and what a string turns into."""
 

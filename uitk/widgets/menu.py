@@ -24,6 +24,7 @@ from uitk.widgets.footer import Footer
 from uitk.themes.style_sheet import StyleSheet
 from uitk.managers.reset_gesture import ResetGesture
 from uitk.widgets.mixins.attributes import AttributesMixin
+from uitk.widgets.popup.placement import PopupPlacement
 
 # The concept parts. The underscore names re-exported here were module
 # attributes of this file before the split.
@@ -249,6 +250,10 @@ class MenuPositioner:
 
         width_from_anchor = anchor_width + horizontal_padding
 
+        # Never past the width a popup may take on the anchor's screen
+        # (PopupPlacement.max_width): a long label opened it past its screen.
+        anchor_at = anchor_widget.mapToGlobal(anchor_widget.rect().center())
+        content_width = min(content_width, PopupPlacement.max_width(menu, anchor_at))
         target_width = max(width_from_anchor, content_width)
 
         if menu.width() != target_width:
@@ -310,6 +315,9 @@ class Menu(QtWidgets.QWidget, AttributesMixin, ptk.LoggingMixin):
         on_item_interacted (QtCore.Signal): Signal emitted when an item in the menu is interacted with.
         on_hidden (QtCore.Signal): Signal emitted when the menu is hidden.
     """
+
+    #: The width :meth:`_fit_width_to_content` last set: its own to revise.
+    _fitted_width = None
 
     # A facade: each concept is a collaborator in ``menu_parts`` that owns its
     # state and holds the menu -- ``_scaffold`` (_MenuFrame), ``_items``,
@@ -954,7 +962,41 @@ class Menu(QtWidgets.QWidget, AttributesMixin, ptk.LoggingMixin):
         # Before the height pass — it has to measure what will actually show.
         self._apply_shortcut_item_filter()
 
+        self._fit_width_to_content()
         self._resize_height_to_content()
+
+    def _opening_point(self) -> Optional[QtCore.QPoint]:
+        """Where the menu is about to open, as a global point, when known: its
+        position, the cursor for ``"cursorPos"``, else its anchor's center."""
+        if isinstance(self.position, QtCore.QPoint):
+            return self.position
+        if self.position == "cursorPos":
+            return QtGui.QCursor.pos()
+        anchor = self.parentWidget()
+        if anchor is not None and anchor.isVisible():
+            return anchor.mapToGlobal(anchor.rect().center())
+        return None
+
+    def _fit_width_to_content(self) -> None:
+        """As wide as its content, within the width a popup may take
+        (:meth:`PopupPlacement.max_width`).
+
+        A menu shown plainly (a table's right-click, which never runs
+        ``adjustSize``) kept its minimum and cut its longest labels at both
+        ends. A width this pass set, or Qt's default for a menu never resized,
+        is its own to revise as the content changes; a width set for it (an
+        anchor's) is only ever widened.
+        """
+        bound = PopupPlacement.max_width(self, self._opening_point())
+        content = min(self.sizeHint().width(), self.maximumWidth(), bound)
+        target = max(self.minimumWidth(), content)
+        # Its own: a width this pass set, or Qt's default (never resized).
+        ours = self.width() == self._fitted_width or not self.testAttribute(
+            QtCore.Qt.WA_Resized
+        )
+        if self.width() < target or (ours and self.width() != target):
+            self.resize(target, self.height())
+            self._fitted_width = target
 
     def show(self) -> None:
         """Show the menu.

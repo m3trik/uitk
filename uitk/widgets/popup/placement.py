@@ -48,6 +48,32 @@ class PopupPlacement:
         return screen
 
     @classmethod
+    def max_width(
+        cls, widget: QtWidgets.QWidget, at: Optional[QtCore.QPoint] = None
+    ) -> int:
+        """The widest a top-level *widget* may grow to fit its content: two
+        thirds of the available width of the screen it opens on, the bound Qt's
+        ``adjustSize`` puts on a window (a menu holding a long label opened past
+        its screen). A bound of the screen alone: the widget's own maximum is
+        its caller's to apply (a width it was pinned to is no ceiling).
+
+        Parameters:
+            widget: A top-level widget; its frame geometry is global.
+            at: Where it is about to stand, a global point: the screen under it.
+                ``None``: the screen it stands on now.
+
+        Returns:
+            int: The width in pixels; Qt's widget maximum when no screen is found.
+        """
+        screen = None
+        if at is not None and hasattr(QtWidgets.QApplication, "screenAt"):
+            screen = QtWidgets.QApplication.screenAt(at)
+        screen = screen or cls.screen_for(widget.frameGeometry())
+        if not screen:
+            return 16777215  # QWIDGETSIZE_MAX
+        return screen.availableGeometry().width() * 2 // 3
+
+    @classmethod
     def clamp_to_screen(cls, widget: QtWidgets.QWidget) -> None:
         """Slide a top-level *widget* fully into its screen's available area.
 
@@ -71,13 +97,18 @@ class PopupPlacement:
         width = frame_geo.width()
         height = frame_geo.height()
 
-        if x + width > screen_geo.right():
-            x = screen_geo.right() - width
+        # The first column and row past the area: QRect's right() and bottom()
+        # are its last pixel, inclusive, and measured against them a surface
+        # flush with a corner moved 1 px at every check.
+        right = screen_geo.x() + screen_geo.width()
+        bottom = screen_geo.y() + screen_geo.height()
+        if x + width > right:
+            x = right - width
         if x < screen_geo.left():
             x = screen_geo.left()
 
-        if y + height > screen_geo.bottom():
-            y = screen_geo.bottom() - height
+        if y + height > bottom:
+            y = bottom - height
         if y < screen_geo.top():
             y = screen_geo.top()
 

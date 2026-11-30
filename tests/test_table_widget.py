@@ -675,5 +675,19 @@ class TestFacadeOverrides(_TableCase):
         self.assertEqual(self.column(table, 1), ["filled"] * 3)
 
 
+class TestContextMenuWidth(_TableCase):
+    def test_the_right_click_menu_is_as_wide_as_its_longest_item(self):
+        """Bug: the menu opened at its 147 px minimum, its longest labels cut at both ends (Emissive Groups'
+        "Key Weights @ Current Frame", seen recording its demo): a plain show never fit the width. Fixed: 2026-11-30."""
+        table = self.table(show=True)
+        table.menu.add("QPushButton", setText="Select Members", setObjectName="short_item")
+        table.menu.add("QPushButton", setText="Key Weights @ Current Frame", setObjectName="long_item")
+        table.customContextMenuRequested.emit(QtCore.QPoint(20, 20))
+        app.processEvents()
+        self.assertTrue(table.menu.isVisible())
+        button = table.menu.long_item
+        self.assertGreaterEqual(button.width(), button.sizeHint().width())
+
+
 if __name__ == "__main__":
     unittest.main()
