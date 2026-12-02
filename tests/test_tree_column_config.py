@@ -97,6 +97,16 @@ class TestTreeColumnConfig(QtBaseTestCase):
         self.assertEqual(header.logicalIndex(1), 0)
         self.assertEqual(header.logicalIndex(2), 1)
 
+    def test_a_saved_order_from_before_a_column_was_added_keeps_its_order_and_places_the_new_one(self):
+        """A table that gains a column (the Shot Manifest's Description, 2026-12-01) dropped the user's saved order: it is
+        kept, the new column placed after the one the default order puts before it."""
+        tree = self._make_tree()
+        tree.enable_column_config(default_order=[0, 2, 1])
+        header = tree.header()
+        tree._column_settings.setValue("column_order", [1, 0])  # saved while the view had two columns
+        tree.restore_column_state()
+        self.assertEqual([header.logicalIndex(i) for i in range(3)], [1, 0, 2], "theirs kept; the new one after column 0")
+
     def test_save_preserves_order_after_move(self):
         """After a section move, _save_column_state should record the new order."""
         tree = self._make_tree()
