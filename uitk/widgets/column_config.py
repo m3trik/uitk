@@ -342,6 +342,20 @@ class ColumnConfig(QtCore.QObject):
         self.save()
         return True
 
+    def _with_new_columns(self, order: List[int], count: int) -> List[int]:
+        """*order*, a user's saved order of fewer columns than the view has now (a column added since), with each new
+        column placed after the column its :attr:`default_order` puts before it (first where none), the user's own order
+        kept."""
+        order = list(order)
+        authored = list(self.default_order) if sorted(self.default_order) == list(range(count)) else list(range(count))
+        for column in authored:
+            if column in order:
+                continue
+            before = authored[: authored.index(column)]
+            anchor = next((c for c in reversed(before) if c in order), None)
+            order.insert(order.index(anchor) + 1 if anchor is not None else 0, column)
+        return order
+
     def _move_to(self, order: List[int]) -> None:
         header = self.header
         self._moving = True
@@ -559,7 +573,9 @@ class ColumnConfig(QtCore.QObject):
                 header.setSectionHidden(
                     column, column in hidden and column not in self.locked
                 )
-        order = s.value("column_order", [])
+        order = [int(c) for c in (s.value("column_order", []) or [])]
+        if order and len(order) < count and set(order) <= set(range(count)):
+            order = self._with_new_columns(order, count)  # columns added since it was saved: theirs kept, the new placed
         if order and len(order) == count:
             self._move_to(order)
         elif sorted(self.default_order) == list(range(count)):
