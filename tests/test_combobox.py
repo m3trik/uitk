@@ -1790,7 +1790,7 @@ class PopupKeepsItsViewValid(QtBaseTestCase):
     def test_a_lone_combo_opens_and_its_view_stays_valid(self):
         import gc
 
-        import shiboken6
+        from qtpy import shiboken
         from uitk.widgets.comboBox import ComboBox
 
         combo = self.track_widget(ComboBox())
@@ -1800,7 +1800,7 @@ class PopupKeepsItsViewValid(QtBaseTestCase):
         combo.showPopup()
         combo.hidePopup()
         gc.collect()
-        self.assertTrue(shiboken6.isValid(view))
+        self.assertTrue(shiboken.isValid(view))
         view.viewport()
 
 
@@ -1831,9 +1831,9 @@ class TouchedItemsNeverDangle(QtBaseTestCase):
     def _assert_released(self, item) -> None:
         """*item*'s row is gone: its wrapper is invalidated with it, so reading
         it raises rather than reaching freed memory."""
-        import shiboken6
+        from qtpy import shiboken
 
-        self.assertFalse(shiboken6.isValid(item))
+        self.assertFalse(shiboken.isValid(item))
         with self.assertRaises(RuntimeError):
             item.text()
 
@@ -1841,13 +1841,13 @@ class TouchedItemsNeverDangle(QtBaseTestCase):
     def _registered_items() -> int:
         import gc
 
-        import shiboken6
+        from qtpy import shiboken
         from qtpy import QtGui
 
         gc.collect()
         return sum(
             type(w) is QtGui.QStandardItem
-            for w in shiboken6.Shiboken.getAllValidWrappers()
+            for w in shiboken.Shiboken.getAllValidWrappers()
         )
 
     def test_an_item_held_across_clear_is_released_with_its_row(self):

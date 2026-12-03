@@ -135,7 +135,7 @@ class EditorLifecycle(_Base):
         access violation at exit in about one run in eight. The relay waits
         for the next event-loop turn, and still arrives when the window is
         deleted right after hiding."""
-        import shiboken6
+        from qtpy import shiboken
 
         editor = self.sb.editors.show("style_editor")
         QtWidgets.QApplication.processEvents()
@@ -152,7 +152,7 @@ class EditorLifecycle(_Base):
         editor.show()
         QtWidgets.QApplication.processEvents()
         seen.clear()
-        shiboken6.delete(editor)  # ~QWidget sends the Hide
+        shiboken.delete(editor)  # ~QWidget sends the Hide
         self.assertEqual(seen, [], "the destructor's Hide was relayed synchronously")
         QtWidgets.QApplication.processEvents()
         self.assertIn(("editor", "style_editor"), seen)

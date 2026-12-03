@@ -3814,7 +3814,7 @@ class TestSceneRectIsAlwaysExplicit(BaseTestCase):
         dependently; native trace: ``sceneEffectiveBoundingRect`` ->
         ``storePythonOverrideErrorOrPrint``).
         Fixed: 2026-10-11"""
-        import shiboken6
+        from qtpy import shiboken
         from qtpy import QtCore
 
         w = SequencerWidget()
@@ -3823,7 +3823,7 @@ class TestSceneRectIsAlwaysExplicit(BaseTestCase):
         self.assertIs(scene.parent(), w._timeline)
         w.deleteLater()
         app.sendPostedEvents(None, QtCore.QEvent.DeferredDelete)
-        self.assertFalse(shiboken6.isValid(scene), "the scene outlived its view")
+        self.assertFalse(shiboken.isValid(scene), "the scene outlived its view")
 
     def test_an_editors_page_goes_with_its_sequencer(self):
         """Bug: an editor's page (the graph's curve list) was parented only
@@ -3833,7 +3833,7 @@ class TestSceneRectIsAlwaysExplicit(BaseTestCase):
         widget's events -- crashed the process (``test_sequencer.py`` faulted
         in unrelated tests, order-dependent).
         Fixed: 2026-10-11"""
-        import shiboken6
+        from qtpy import shiboken
         from qtpy import QtCore
 
         w = SequencerWidget()
@@ -3841,7 +3841,7 @@ class TestSceneRectIsAlwaysExplicit(BaseTestCase):
         self.assertIs(page.parentWidget(), w._header_stack)
         w.deleteLater()
         app.sendPostedEvents(None, QtCore.QEvent.DeferredDelete)
-        self.assertFalse(shiboken6.isValid(page), "the page outlived its sequencer")
+        self.assertFalse(shiboken.isValid(page), "the page outlived its sequencer")
 
 
 class TestEditorOptions(BaseTestCase):

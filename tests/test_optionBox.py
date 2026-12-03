@@ -1299,9 +1299,9 @@ class TestValuePopupPinning(QtBaseTestCase):
     def _shown(menu) -> bool:
         """Whether *menu* is on screen; a closed popup is freed, so gone is
         not shown."""
-        import shiboken6
+        from qtpy import shiboken
 
-        return shiboken6.isValid(menu) and menu.isVisible()
+        return shiboken.isValid(menu) and menu.isVisible()
 
     def test_pinning_a_recent_row_moves_it_to_the_pinned_section(self):
         option, _ = self._option("current")
@@ -1493,7 +1493,7 @@ class TestValuePopupPinning(QtBaseTestCase):
         rebuilt the rows before the release: the click was lost. A user's
         click lets the event loop run between press and release; ``click()``
         never does."""
-        import shiboken6
+        from qtpy import shiboken
         from qtpy.QtTest import QTest
 
         option, field = self._option()
@@ -1508,7 +1508,7 @@ class TestValuePopupPinning(QtBaseTestCase):
 
         QTest.mousePress(face, QtCore.Qt.LeftButton)
         _drain()  # the hand between press and release
-        self.assertTrue(shiboken6.isValid(face), "the pressed row survives")
+        self.assertTrue(shiboken.isValid(face), "the pressed row survives")
         QTest.mouseRelease(face, QtCore.Qt.LeftButton)
         _drain()
         self.assertFalse(self._shown(menu), "a restore closes the popup")
