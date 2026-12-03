@@ -3621,6 +3621,37 @@ class TestOverwriteReplacesTheWindow(QtBaseTestCase):
         self.assertIs(self.sb.loaded_ui.peek("probe#submenu"), self.old)
 
 
+class TestADuplicateUiNameLoadsTheFirstFile(QtBaseTestCase):
+    """Two registered ``.ui`` files of one name: the first registered loads,
+    the name is listed once, and the log names the file that does not load.
+    Bug: the name matched twice, so its lookup found no file and built an
+    empty window from the Slots class. Fixed: 2026-12-03"""
+
+    def test_the_first_file_loads_and_the_other_is_named(self):
+        dirs = []
+        for _ in range(2):
+            tmp = tempfile.TemporaryDirectory()
+            self.addCleanup(tmp.cleanup)
+            with open(os.path.join(tmp.name, "probe#submenu.ui"), "w", encoding="utf-8") as f:
+                f.write(_PROBE_UI)
+            dirs.append(tmp.name)
+        sb = Switchboard(ui_source=dirs, slot_source=ProbeSlots)
+        logger = sb.logger
+        with mock.patch.object(logger, "warning", wraps=logger.warning) as warning:
+            ui = sb.loaded_ui.probe_submenu
+        self.addCleanup(ui.close)
+        self.assertEqual(sb.ui_names().count("probe#submenu"), 1)
+        self.assertIsNotNone(ui.centralWidget(), "an empty window")
+
+        def norm(path):
+            return os.path.normcase(os.path.normpath(path))
+
+        said = os.path.normcase(" ".join(c.args[0] for c in warning.call_args_list))
+        first, second = (norm(os.path.join(d, "probe#submenu.ui")) for d in dirs)
+        self.assertIn(second, said)
+        self.assertIn(first, said)
+
+
 class TestALoadedUiIsNotBuiltAgain(QtBaseTestCase):
     """A UI loaded under its own name and asked for by its attribute name
     (``loaded_ui.probe_submenu`` for ``probe#submenu``) is the window already

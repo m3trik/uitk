@@ -658,6 +658,17 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
                 return self._resolve_built_ui(actual_ui_name)
             raise AttributeError(f"Unable to resolve filepath for '{attr_name}'.")
 
+        same_name = self.registry.ui_registry.get(filename=actual_ui_name) or ()
+        others = {os.path.normpath(e.filepath) for e in same_name} - {
+            os.path.normpath(ui_filepath)
+        }
+        if others:
+            # The first registered loads (the registry's answer); the rest never do.
+            self.logger.warning(
+                f"[{actual_ui_name}] loaded from {os.path.normpath(ui_filepath)}; "
+                f"{', '.join(sorted(others))}, of the same name, "
+                f"{'is' if len(others) == 1 else 'are'} not (rename to load each)."
+            )
         loaded_ui = self.load_ui(ui_filepath)
         name = ptk.format_path(ui_filepath, "name")
         return self._loaded(name, loaded_ui, path=ui_filepath)
