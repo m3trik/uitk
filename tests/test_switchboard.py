@@ -3464,6 +3464,15 @@ class TestFacadeCharacterization(QtBaseTestCase):
         self.assertIsNone(self.sb.get_widget_at(far))
         self.assertEqual(self.sb.get_widget_at(far, top_widget_only=False), [])
 
+    def test_a_resolved_icon_is_kept_for_the_next_ask(self):
+        """Bug: held by weak reference, an icon went as soon as its caller let
+        it go, so every ask read its file again. Fixed: 2026-12-03"""
+        import gc
+
+        self.assertFalse(self.sb.get_icon("add").isNull())
+        gc.collect()
+        self.assertIsNotNone(self.sb.registered_icons.peek("add"))
+
     def test_widget_and_slot_lookups(self):
         widget = self.ui.cmb_options  # registers it
         self.assertIs(self.sb.get_widget("cmb_options", self.ui), widget)

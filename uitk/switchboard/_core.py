@@ -295,11 +295,12 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
             resolver=self._widgets.resolve_widget,
             use_weakref=True,
         )  # All registered widgets.
+        # Held strongly: a weak reference let an icon go as soon as its caller
+        # did, so every ask read its file again.
         self.registered_icons = ptk.NamespaceHandler(
             self,
             "registered_icons",
             resolver=self._widgets.resolve_icon,
-            use_weakref=True,
         )  # All registered icons.
 
         self.slot_instances = ptk.NamespaceHandler(
