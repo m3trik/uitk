@@ -226,6 +226,20 @@ class SaveUiTagsChangesOnlyTheFilesTags(QtBaseTestCase):
         sb.save_ui_tags(self.path, [])
         self.assertEqual(ui.tags, {"panel"})
 
+    def test_a_window_that_refuses_the_saved_tags_is_warned_of(self):
+        """The file is saved; a loaded window that fails to take the tags
+        keeps its old ones. Bug: that was logged at debug only, so the window
+        showed stale tags with nothing said. Fixed: 2026-12-03"""
+        from unittest import mock
+
+        sb, ui = self._loaded("old")
+        refused = RuntimeError("refused")
+        with mock.patch.object(type(ui), "edit_tags", side_effect=refused):
+            with self.assertLogs(Switchboard.logger, level="WARNING") as logs:
+                sb.save_ui_tags(self.path, ["new"])
+        self.assertEqual(_read_ui_tags(self.path), {"new"})
+        self.assertTrue(any("tool" in line for line in logs.output), logs.output)
+
 
 class RegisterTagsReachTheirFiles(QtBaseTestCase):
     """``register(ui_location=..., tags=...)`` tags every UI the location

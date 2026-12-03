@@ -629,11 +629,9 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
                 return open_ui
         ui = self._build_ui(attr_name, actual_ui_name)
         name = ui.objectName()  # the key add_ui stored it under
-        try:
-            self.on_ui_loaded.emit(name)
-        except Exception:
-            # Signal emission must not block the load — log and move on.
-            self.logger.debug(f"[on_ui_loaded] emit failed for {name!r}", exc_info=True)
+        # A listener's error never reaches the emit (Qt hands it to
+        # sys.excepthook), so it cannot block the load.
+        self.on_ui_loaded.emit(name)
         return ui
 
     def _build_ui(self, attr_name, actual_ui_name) -> QtWidgets.QWidget:
@@ -935,8 +933,12 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
             try:
                 self.get_slots_instance(window)
             except Exception as e:
-                self.logger.debug(
-                    f"[{window.objectName()}] Failed to set slot class: {e}"
+                # None means no Slots class; a raise is one that failed, and
+                # the window it leaves has no behavior.
+                self.logger.warning(
+                    f"[{window.objectName()}] its Slots class failed, so the "
+                    f"window has no behavior: {e}",
+                    exc_info=True,
                 )
 
         self.logger.debug(f"[{window.objectName()}] Existing wrapped window added")
@@ -1038,10 +1040,7 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
             sb.loaded_ui.editor.show()
         """
         self._widgets.register_builder(name, build)
-        try:
-            self.on_ui_registered.emit(name)
-        except Exception:
-            self.logger.debug(f"[on_ui_registered] emit failed for {name!r}", exc_info=True)
+        self.on_ui_registered.emit(name)
 
     def add_ui(
         self,
@@ -1274,13 +1273,7 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
             name = getattr(entry, "filename", None)
             if not name or name in prev_ui_names:
                 continue
-            try:
-                self.on_ui_registered.emit(name)
-            except Exception:
-                # Signal emission shouldn't block registration on Qt errors.
-                self.logger.debug(
-                    f"[on_ui_registered] emit failed for '{name}'", exc_info=True
-                )
+            self.on_ui_registered.emit(name)
 
     def _get_ui_tags(self, name: str, path: str = None) -> set:
         """Return uitk_tags for a UI, lazy-loading from the .ui file on miss.
@@ -1414,17 +1407,13 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
             try:
                 ui.edit_tags(remove=list(was - tag_set - kept), add=list(tag_set))
             except Exception:
-                self.logger.debug(
-                    f"[save_ui_tags] failed to update live tags on '{ui_name}'",
+                self.logger.warning(
+                    f"[save_ui_tags] '{ui_name}' was saved, but its open window "
+                    "keeps its old tags until it is loaded again",
                     exc_info=True,
                 )
 
-        try:
-            self.on_ui_tags_changed.emit(ui_name)
-        except Exception:
-            self.logger.debug(
-                f"[on_ui_tags_changed] emit failed for '{ui_name}'", exc_info=True
-            )
+        self.on_ui_tags_changed.emit(ui_name)
 
     def ui_history(self, index=None, allow_duplicates=False, inc=None, exc=None):
         """Get the UI history.

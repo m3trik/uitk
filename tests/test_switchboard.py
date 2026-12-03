@@ -3697,6 +3697,34 @@ class TestALoadedUiIsNotBuiltAgain(QtBaseTestCase):
         self.assertIn("overwrite=True", str(warning.call_args))
 
 
+class TestABrokenSlotsLookupIsSaid(QtBaseTestCase):
+    """A window handed to ``add_ui`` whole, whose Slots lookup raises (a slots
+    module that fails to import), is kept with no behavior. Bug: that was
+    logged at debug only. (A Slots constructor that raises is logged at error
+    by ``create_slots_instance`` already.) Fixed: 2026-12-03"""
+
+    def test_adding_a_window_whose_slots_lookup_raises_warns(self):
+        from unittest import mock
+
+        from uitk.widgets.mainWindow import MainWindow
+
+        sb = Switchboard(log_level="WARNING")
+        window = MainWindow(
+            name="wrapped",
+            switchboard_instance=sb,
+            central_widget=QtWidgets.QWidget(),
+            restore_window_size=False,
+            ensure_on_screen=False,
+        )
+        self.track_widget(window)
+        broken = ImportError("broken slots module")
+        with mock.patch.object(sb, "get_slots_instance", side_effect=broken):
+            with self.assertLogs(Switchboard.logger, level="WARNING") as logs:
+                sb.add_ui("wrapped", widget=window)
+        said = [r for r in logs.records if "wrapped" in r.getMessage()]
+        self.assertTrue(said and said[0].exc_info, logs.output)
+
+
 # -----------------------------------------------------------------------------
 # Main
 # -----------------------------------------------------------------------------
