@@ -791,8 +791,12 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
                 if inspect.ismodule(loc) and hasattr(loc, "__file__"):
                     loc = os.path.dirname(loc.__file__)
                 if isinstance(loc, str):
-                    resolved = os.path.normpath(os.path.abspath(loc))
-                    if self._source_tags.get(resolved) != tag_set:
+                    # Where extend finds the files: variables expanded, a
+                    # relative path anchored on base_dir.
+                    resolved = self.registry.resolve_path(
+                        loc, base_dir=base_dir, validate=0, path_type="UI"
+                    )
+                    if resolved and self._source_tags.get(resolved) != tag_set:
                         self._source_tags[resolved] = tag_set
                         source_tags_changed = True
         locations = {
@@ -1088,7 +1092,7 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
         ui_file_path = path if (path and os.path.isfile(path)) else None
         path = ptk.format_path(path, "path") if path else None
 
-        tags.update(self._source_tags_for(path))
+        tags.update(self._source_tags_for(ui_file_path or path))
 
         # Merge tags parsed from the .ui file's <property name="uitk_tags">
         # (lazy: read on first request, cached thereafter).

@@ -227,6 +227,46 @@ class SaveUiTagsChangesOnlyTheFilesTags(QtBaseTestCase):
         self.assertEqual(ui.tags, {"panel"})
 
 
+class RegisterTagsReachTheirFiles(QtBaseTestCase):
+    """``register(ui_location=..., tags=...)`` tags every UI the location
+    registers, however the location is written: the tags are keyed where the
+    registry finds the files. Bug: keyed by ``os.path.abspath``, a relative
+    location (anchored on ``base_dir`` by the registry, on the working folder
+    by the tags) and an environment variable never matched their files, and a
+    ``.ui`` file registered alone was matched by its folder. Fixed: 2026-12-03"""
+
+    def setUp(self):
+        super().setUp()
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = os.path.join(self.tmp.name, "tools")
+        os.makedirs(self.dir)
+        self.path = os.path.join(self.dir, "tool.ui")
+        _write_ui(self.path, "tool", "own")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+        super().tearDown()
+
+    def _tags(self, location, **kwargs):
+        sb = Switchboard(log_level="WARNING")
+        sb.register(ui_location=location, tags={"panel"}, **kwargs)
+        ui = sb.loaded_ui.tool
+        self.addCleanup(ui.close)
+        return ui.tags
+
+    def test_a_relative_location(self):
+        self.assertEqual(self._tags("tools", base_dir=self.tmp.name), {"panel", "own"})
+
+    def test_an_environment_variable_location(self):
+        from unittest import mock
+
+        with mock.patch.dict(os.environ, {"UITK_TEST_TOOLS": self.dir}):
+            self.assertEqual(self._tags("${UITK_TEST_TOOLS}"), {"panel", "own"})
+
+    def test_a_ui_file_registered_alone(self):
+        self.assertEqual(self._tags(self.path), {"panel", "own"})
+
+
 class AddUiMergesXmlTags(QtBaseTestCase):
     def setUp(self):
         super().setUp()
