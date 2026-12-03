@@ -3588,6 +3588,42 @@ class TestOverwriteReplacesTheWindow(QtBaseTestCase):
         self.assertIs(self.sb.loaded_ui.peek("probe#submenu"), self.old)
 
 
+class TestALoadedUiIsNotBuiltAgain(QtBaseTestCase):
+    """A UI loaded under its own name and asked for by its attribute name
+    (``loaded_ui.probe_submenu`` for ``probe#submenu``) is the window already
+    open: its file is not read again and it is not announced again. A widget
+    handed to ``add_ui`` under a loaded name is not added, and the log says
+    so."""
+
+    def setUp(self):
+        super().setUp()
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        with open(os.path.join(tmp.name, "probe#submenu.ui"), "w", encoding="utf-8") as f:
+            f.write(_PROBE_UI)
+        self.sb = Switchboard(ui_source=tmp.name)
+        self.addCleanup(lambda: [ui.close() for ui in list(self.sb.loaded_ui.values())])
+        self.announced = []
+        self.sb.on_ui_loaded.connect(self.announced.append)
+        self.ui = self.sb.get_ui("probe#submenu")
+
+    def test_the_attribute_name_finds_the_open_window(self):
+        with mock.patch.object(self.sb, "load_ui", wraps=self.sb.load_ui) as load:
+            again = self.sb.loaded_ui.probe_submenu
+        self.assertIs(again, self.ui)
+        load.assert_not_called()
+        self.assertEqual(self.announced, ["probe#submenu"])
+
+    def test_a_widget_added_under_a_loaded_name_is_reported(self):
+        logger = self.sb.logger
+        with mock.patch.object(logger, "warning", wraps=logger.warning) as warning:
+            same = self.sb.add_ui("probe#submenu", widget=QtWidgets.QWidget())
+            self.sb.add_ui("probe#submenu", widget=self.ui)  # its own: no word
+        self.assertIs(same, self.ui)
+        self.assertEqual(warning.call_count, 1, warning.call_args_list)
+        self.assertIn("overwrite=True", str(warning.call_args))
+
+
 # -----------------------------------------------------------------------------
 # Main
 # -----------------------------------------------------------------------------

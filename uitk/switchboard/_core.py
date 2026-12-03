@@ -617,9 +617,16 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
         case: such a name needs none to resolve. A claimed name the handler fails
         to build raises an ``AttributeError`` naming the handler, not the Slots
         miss. Whichever builds it, the UI is announced once, on
-        :attr:`on_ui_loaded`.
+        :attr:`on_ui_loaded`. A name that finds a UI already loaded under its
+        own name (an attribute name: ``probe_submenu`` for ``probe#submenu``) is
+        that window, built and announced already.
         """
-        ui = self._build_ui(attr_name)
+        actual_ui_name = self.find_ui_filename(attr_name, unique_match=True)
+        if actual_ui_name:
+            open_ui = self.loaded_ui.peek(actual_ui_name)
+            if open_ui is not None:
+                return open_ui
+        ui = self._build_ui(attr_name, actual_ui_name)
         name = ui.objectName()  # the key add_ui stored it under
         try:
             self.on_ui_loaded.emit(name)
@@ -628,12 +635,12 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
             self.logger.debug(f"[on_ui_loaded] emit failed for {name!r}", exc_info=True)
         return ui
 
-    def _build_ui(self, attr_name) -> QtWidgets.QWidget:
-        """Build the UI *attr_name* names, by the first of :meth:`_resolve_ui`'s
+    def _build_ui(self, attr_name, actual_ui_name) -> QtWidgets.QWidget:
+        """Build the UI *attr_name* names (*actual_ui_name*: the ``.ui`` file or
+        built UI it matches, if one does), by the first of :meth:`_resolve_ui`'s
         sources that has it, and add it."""
         self.logger.debug(f"[{attr_name}] Resolving UI")
 
-        actual_ui_name = self.find_ui_filename(attr_name, unique_match=True)
         if not actual_ui_name:
             try:
                 return self._resolve_ui_using_slots(attr_name)
@@ -1033,13 +1040,24 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
         """Add *widget* as the UI *name*, wrapped in a ``MainWindow``, and
         return the window.
 
-        A name already loaded returns its window, unless *overwrite*: then the
-        new window replaces the old one whole (:meth:`_retire_ui`).
+        A name already loaded returns its window (a widget handed with it is
+        not added, and the log says so), unless *overwrite*: then the new window
+        replaces the old one whole (:meth:`_retire_ui`).
         """
         if name in self.loaded_ui:
             if not overwrite:
-                self.logger.debug(f"[{name}] UI already exists. Returning existing.")
-                return self.loaded_ui[name]
+                existing = self.loaded_ui[name]
+                if widget is None or widget is existing or (
+                    isinstance(existing, QtWidgets.QMainWindow)
+                    and widget is existing.centralWidget()
+                ):
+                    self.logger.debug(f"[{name}] UI already exists. Returning existing.")
+                else:
+                    self.logger.warning(
+                        f"[{name}] already loaded: the widget handed to add_ui is "
+                        "not added (overwrite=True replaces the window)."
+                    )
+                return existing
 
             self.logger.debug(f"[{name}] Overwriting existing UI")
             self._retire_ui(name, keep=widget)
