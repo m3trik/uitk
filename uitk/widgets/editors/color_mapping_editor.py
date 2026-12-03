@@ -565,7 +565,7 @@ class ColorMappingDialog(QtWidgets.QDialog):
         changed = sum(1 for k, v in cmap.items() if v != self._editor._defaults.get(k))
         total = len(cmap)
         if changed:
-            self._footer.setStatusText(f"{total} colors ({changed} customised)")
+            self._footer.setStatusText(f"{total} colors ({changed} customized)")
         else:
             self._footer.setStatusText(f"{total} colors")
 

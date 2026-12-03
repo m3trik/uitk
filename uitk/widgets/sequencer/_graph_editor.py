@@ -131,7 +131,7 @@ class GraphEditor(SequencerEditor):
         ("Keys", "Shift+Drag", "Move along the axis the drag starts on"),
         ("Keys", "Ctrl+Drag", "Snap time to whole frames"),
         ("Keys", "Drag the frame's edge", "Scale time or value about the far edge"),
-        ("Keys", "Drag a corner", "Scale both (Alt: about the centre)"),
+        ("Keys", "Drag a corner", "Scale both (Alt: about the center)"),
         ("Keys", "Double-click a curve", "Insert a key there"),
         ("Tangents", "Drag a handle", "Reshape (a unified key's other side follows)"),
         ("Tangents", "Alt+Drag", "Break the tangent"),

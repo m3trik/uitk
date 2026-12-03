@@ -7713,7 +7713,7 @@ class TestAClickIsNotADrag(BaseTestCase):
 
         self._move_by(origin, self.QtW.QApplication.startDragDistance() + 20)
 
-        self.assertIsNone(self.item._drag_mode, "the gesture was cancelled")
+        self.assertIsNone(self.item._drag_mode, "the gesture was canceled")
         self.assertEqual(self.item.clip_data.start, 10.0, "so nothing moved")
 
     def test_the_armed_move_travels_from_the_PRESS_not_the_arming_point(self):

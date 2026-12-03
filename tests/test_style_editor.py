@@ -694,7 +694,7 @@ class TestStyleEditorTheming(_PresetRootSandboxCase):
         check.setChecked(False)
         self.assertEqual(check.text(), "Off")
         self.editor.reset_variable("WINDOW_SHADOW")
-        self.assertEqual(check.text(), "On", "a refreshed row is relabelled too")
+        self.assertEqual(check.text(), "On", "a refreshed row is relabeled too")
 
     # Effect gating ------------------------------------------------------
 

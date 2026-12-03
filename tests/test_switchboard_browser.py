@@ -1031,7 +1031,7 @@ class TagCellRenderingAndPerf(BrowserBase):
             RowSelectionBorderDelegate,
             "Browser delegate must NOT inherit RowSelectionBorderDelegate "
             "— the browser uses the standard blue-fill selection from QSS, "
-            "not the transparent-with-border opt-in for colour-cell editors.",
+            "not the transparent-with-border opt-in for color-cell editors.",
         )
 
     def test_view_has_mouse_tracking_for_hover_qss(self):

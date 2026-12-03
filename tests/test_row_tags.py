@@ -260,7 +260,7 @@ class TestPalette(_Case):
         tags = RowTags.attach(view, settings=settings, settings_key="k")
         tags.set_color("tag1", "#010203")
         self.assertEqual(settings.branch("k").value("colors"), {"tag1": "#010203"})
-        settings.branch("k").setValue("colors", {"tag2": "not a colour", "zz": "#FFF"})
+        settings.branch("k").setValue("colors", {"tag2": "not a color", "zz": "#FFF"})
         tags.configure(view, settings=settings, settings_key="k")
         self.assertEqual(
             tags.colors(), {s: c.hex.upper() for s, c in ptk.Palette.tags().items()}
@@ -271,7 +271,7 @@ class TestPalette(_Case):
         with self.assertRaises(KeyError):
             tags.set_color("tag99", "#FFFFFF")
         with self.assertRaises(ValueError):
-            tags.set_color("tag1", "not a colour")
+            tags.set_color("tag1", "not a color")
 
 
 class TestMenu(_Case):
@@ -344,7 +344,7 @@ class TestMenu(_Case):
         menu, row = self._qmenu(tags, [a])
         with mock.patch.object(ColorEditorPopup, "get_color", new=pick):
             QTest.mouseClick(row.swatches[4], QtCore.Qt.RightButton)
-            QtWait.until(lambda: "pos" in seen, "the colour popup never opened")
+            QtWait.until(lambda: "pos" in seen, "the color popup never opened")
         self.assertFalse(seen["menu_open"], "the popup opens once the menu is gone")
         self.assertIsNotNone(seen["pos"])
         self.assertEqual(tags.color("tag4"), "#405060")

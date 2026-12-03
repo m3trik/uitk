@@ -141,7 +141,7 @@ class TestColorModel(unittest.TestCase):
                 self.assertEqual(tuple(round(c, 4) for c in got), expected)
 
     def test_to_rgbaf_declines_rather_than_inventing_a_colour(self):
-        for bad in (None, "not a colour", (1, 2), object()):
+        for bad in (None, "not a color", (1, 2), object()):
             with self.subTest(bad=bad):
                 self.assertIsNone(ColorModel.to_rgbaf(bad))
 
@@ -501,7 +501,7 @@ class TestColorEditor(QtBaseTestCase):
                 QtCore.QEvent.KeyPress, QtCore.Qt.Key_Left, QtCore.Qt.NoModifier
             ),
         )
-        self.assertEqual(seen, [editor.color.hex], "one commit, of the new colour")
+        self.assertEqual(seen, [editor.color.hex], "one commit, of the new color")
         self.assertNotEqual(seen[0], BLUE)
         QtWidgets.QApplication.sendEvent(
             slider,
@@ -615,7 +615,7 @@ class TestColorRampEditor(QtBaseTestCase):
         self.assertIsNotNone(swatch._checker, "the board was painted")
         plain = self.track_widget(ColorEditor(color="#000000", advanced=()))
         plain.section("swatch").grab()
-        self.assertIsNone(plain.section("swatch")._checker, "a colour paints flat")
+        self.assertIsNone(plain.section("swatch")._checker, "a color paints flat")
 
     def test_an_over_range_linear_end_is_shown_bright_not_black(self):
         """Read as bytes (anything over 1 is, to ``to_rgbaf``), a linear

@@ -70,8 +70,8 @@ class HierarchyIconMixin:
                 gridline-color: transparent;
             }}
 
-            /* No colour here: the widget rule above gives the text its colour.
-               A colour on ::item would beat every cell's own foreground brush. */
+            /* No color here: the widget rule above gives the text its color.
+               A color on ::item would beat every cell's own foreground brush. */
             QTreeWidget::item {{
                 padding: 0px 2px;
                 border: none;

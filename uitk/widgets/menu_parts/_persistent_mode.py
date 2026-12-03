@@ -65,7 +65,7 @@ class _MenuPersistentMode:
             return
         menu = self._menu
 
-        menu.logger.debug("Menu.disable_persistent_mode: Restoring default behaviour")
+        menu.logger.debug("Menu.disable_persistent_mode: Restoring default behavior")
 
         original = self.state or {}
 

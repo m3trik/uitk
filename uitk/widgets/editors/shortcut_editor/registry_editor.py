@@ -728,7 +728,7 @@ class ShortcutEditor(_ActionCellsMixin, _CollisionChecksMixin, EditorPanel):
         modified = self._modified_count(registry)
         status = f"{len(registry)} shortcuts"
         if modified:
-            status += f" ({modified} customised)"
+            status += f" ({modified} customized)"
         self._set_status(status)
 
         for i, entry in enumerate(registry):
@@ -814,7 +814,7 @@ class ShortcutEditor(_ActionCellsMixin, _CollisionChecksMixin, EditorPanel):
         if ui_count:
             status += f" across {ui_count} UIs"
         if modified:
-            status += f" ({modified} customised)"
+            status += f" ({modified} customized)"
         self._set_status(status)
 
         for i, (name, entry) in enumerate(pairs):
@@ -841,7 +841,7 @@ class ShortcutEditor(_ActionCellsMixin, _CollisionChecksMixin, EditorPanel):
         modified = self._modified_count(registry)
         status = f"{len(registry)} commands"
         if modified:
-            status += f" ({modified} customised)"
+            status += f" ({modified} customized)"
         self._set_status(status)
 
         for i, entry in enumerate(registry):

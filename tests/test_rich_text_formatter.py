@@ -60,7 +60,7 @@ class TestInlineStyles(BaseTestCase):
     def test_mark_open_and_close(self):
         self.assertEqual(
             RichTextFormatter.apply_inline_styles("<mark>m</mark>"),
-            '<font style="background-color: grey;">m</font>',
+            '<font style="background-color: gray;">m</font>',
         )
 
     def test_untouched_text(self):

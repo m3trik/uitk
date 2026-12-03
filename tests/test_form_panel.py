@@ -427,7 +427,7 @@ class TestFormPanelCaptionAlignment(FormPanelTestCase):
         alignment = self._caption(panel, "src").alignment()
         self.assertTrue(alignment & QtCore.Qt.AlignRight)
         self.assertTrue(
-            alignment & QtCore.Qt.AlignVCenter, "captions centre on the row"
+            alignment & QtCore.Qt.AlignVCenter, "captions center on the row"
         )
 
     def test_an_unknown_alignment_is_refused(self):

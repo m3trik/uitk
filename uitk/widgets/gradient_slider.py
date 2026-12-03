@@ -50,7 +50,7 @@ class GradientSlider(Slider):
         super().__init__(parent)
         if channel not in self.CHANNELS:
             raise ValueError(
-                f"Unknown colour channel {channel!r}. Known: {', '.join(self.CHANNELS)}."
+                f"Unknown color channel {channel!r}. Known: {', '.join(self.CHANNELS)}."
             )
         self._channel = channel
         self._model: Optional[ColorModel] = None

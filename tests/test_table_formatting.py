@@ -130,7 +130,7 @@ class TestActionColorMapParity(unittest.TestCase):
         self.assertEqual(
             set(TableWidget.ACTION_COLOR_MAP),
             set(TreeFormatMixin.ACTION_COLOR_MAP),
-            "TableWidget and TreeFormatMixin action colour maps have "
+            "TableWidget and TreeFormatMixin action color maps have "
             "diverged; a consumer cannot rely on either.",
         )
 
@@ -145,7 +145,7 @@ class TestActionColorMapParity(unittest.TestCase):
                 self.assertEqual(
                     TableWidget.ACTION_COLOR_MAP[key],
                     TreeFormatMixin.ACTION_COLOR_MAP[key],
-                    "'%s' resolves to a different colour per widget type" % key,
+                    "'%s' resolves to a different color per widget type" % key,
                 )
 
     def test_one_map_one_formatter_core(self):

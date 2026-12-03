@@ -60,7 +60,7 @@ class TestAnItemsOwnTextColour(QtBaseTestCase):
         self.assertEqual(self._reds(tree), 0, "nothing red before")
         item.setForeground(0, QtGui.QBrush(QtGui.QColor("#FF2020")))
         QtWidgets.QApplication.processEvents()
-        self.assertGreater(self._reds(tree), 0, "its own colour, drawn")
+        self.assertGreater(self._reds(tree), 0, "its own color, drawn")
         # The plain cell beside it is drawn in the view's sheet color.
         [sheet] = re.findall(
             r"QTreeWidget\s*\{[^}]*?(?<![\w-])color:\s*(#[0-9a-fA-F]{6})",
@@ -73,7 +73,7 @@ class TestAnItemsOwnTextColour(QtBaseTestCase):
         self.assertLessEqual(
             abs(plain.red() - plain.blue()),
             12,
-            f"grey text, not the red: {plain.name()}",
+            f"gray text, not the red: {plain.name()}",
         )
 
 
@@ -187,7 +187,7 @@ class TestRowGrounds(QtBaseTestCase):
         cell = self._ground(
             tree, kid, x=header.sectionViewportPosition(0) + header.sectionSize(0) - 3
         )
-        self.assertLess(cell.lightness(), 50, "the child colour and the tint")
+        self.assertLess(cell.lightness(), 50, "the child color and the tint")
         self.assertEqual(indent.name(), cell.name())
 
     def test_a_row_colour_a_panel_set_survives_a_repolish(self):

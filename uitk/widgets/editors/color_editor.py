@@ -169,7 +169,7 @@ class ColorEditor(QtWidgets.QWidget, AttributesMixin):
         if not self._advanced_names:
             return
         self._disclosure = self._advanced_disclosure(
-            self, "Show or hide the advanced colour controls."
+            self, "Show or hide the advanced color controls."
         )
         layout.addWidget(self._disclosure)
 
@@ -993,7 +993,7 @@ class ColorRampEditor(QtWidgets.QWidget):
         if not names:
             return
         self._disclosure = ColorEditor._advanced_disclosure(
-            self, "Show or hide the advanced colour controls, for every end at once."
+            self, "Show or hide the advanced color controls, for every end at once."
         )
         grid.addWidget(self._disclosure, 2, 0, 1, len(self._labels))
         for index, (label, end) in enumerate(zip(self._labels, self._editors)):

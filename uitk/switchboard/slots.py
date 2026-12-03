@@ -288,7 +288,7 @@ class SlotWrapper:
         2. :class:`Cancelable` decorator metadata — declared at the slot
            definition site (``@Cancelable(timeout=N)``).
         3. ``ui.default_slot_timeout`` — opt-in UI-wide fallback. No
-           longer set automatically by the marking menu; only honoured
+           longer set automatically by the marking menu; only honored
            when a UI explicitly sets it.
 
         Returns ``None`` when no source provides a timeout — that's the
@@ -399,7 +399,7 @@ class SlotWrapper:
         responsive between work chunks.
 
         Per-slot opt-out via ``widget.no_busy_indicator = True`` (or on
-        the UI) is honoured for rapid-fire signals.
+        the UI) is honored for rapid-fire signals.
         """
 
         # History Tracking. slot_history keeps bare methods (back-compat:
@@ -452,7 +452,7 @@ class SlotWrapper:
         """
         meta = getattr(self.slot, "_cancelable_meta", None)
         meta = meta if isinstance(meta, dict) else {}
-        # Honour a custom message from @Cancelable(message=...) when one was
+        # Honor a custom message from @Cancelable(message=...) when one was
         # supplied; otherwise build a generic one from the slot identity.
         label = meta.get("message") or (
             f"Slot '{self.slot.__name__}' on '{self.widget.objectName()}'"

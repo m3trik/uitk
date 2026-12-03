@@ -105,7 +105,7 @@ class RichTextFormatter:
         "<body>": '<body style="color;">',
         "<b>": '<b style="font-weight: bold;">',
         "<strong>": '<strong style="font-weight: bold;">',
-        "<mark>": '<font style="background-color: grey;">',
+        "<mark>": '<font style="background-color: gray;">',
         "</mark>": "</font>",
     }
 

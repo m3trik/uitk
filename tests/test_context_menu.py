@@ -436,7 +436,7 @@ class TestContextMenuSurface(QtBaseTestCase):
         self.assertTrue(self.menu.list.property("menuSurface"))
         self.assertTrue(
             self.menu.list.testAttribute(QtCore.Qt.WA_StyledBackground),
-            "a plain QWidget honours background-color only with this set",
+            "a plain QWidget honors background-color only with this set",
         )
 
     def test_a_flyout_inherits_the_surface(self):

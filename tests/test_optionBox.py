@@ -2822,7 +2822,7 @@ class TestResetOption(QtBaseTestCase):
         app.processEvents()
         self.assertTrue(opt.is_bypassed)
         self.assertEqual(sb.value(), 0.0, "bypass -> reset to default")
-        self.assertFalse(sb.isEnabled(), "bypass -> greyed out")
+        self.assertFalse(sb.isEnabled(), "bypass -> grayed out")
 
     def test_ctrl_modifier_also_enters_bypass(self):
         sb, opt = self._make()
@@ -2898,7 +2898,7 @@ class TestResetOption(QtBaseTestCase):
         opt.set_bypassed(True)
         self.assertTrue(opt.is_bypassed)
         self.assertEqual(sb.value(), 0.0, "bypassed -> reset to default")
-        self.assertFalse(sb.isEnabled(), "bypassed -> greyed out")
+        self.assertFalse(sb.isEnabled(), "bypassed -> grayed out")
 
     def test_restore_brings_back_value_and_re_enables(self):
         sb, opt = self._make(default=0.0, start=5.0)

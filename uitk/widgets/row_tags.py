@@ -507,7 +507,7 @@ class RowTags(QtWidgets.QWidget):
         """*color*, in any shape ``ColorModel.to_rgbaf`` reads, as ``"#RRGGBB"``."""
         rgbaf = ColorModel.to_rgbaf(color)
         if rgbaf is None:
-            raise ValueError(f"not a colour: {color!r}")
+            raise ValueError(f"not a color: {color!r}")
         return ptk.Color.from_rgbf(*rgbaf[:3]).hex.upper()
 
     def _save_colors(self) -> None:

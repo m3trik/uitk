@@ -565,7 +565,7 @@ class MarkingMenuChordReleaseDispatch(QtBaseTestCase):
         QtWidgets.QApplication.processEvents()
         self.assertFalse(
             self.mm._chord_release_timer.isActive(),
-            "the tolerance timer must be cancelled on activation release",
+            "the tolerance timer must be canceled on activation release",
         )
         self.assertEqual(
             self.mm._chord_pending_buttons,

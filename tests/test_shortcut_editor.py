@@ -759,7 +759,7 @@ class TestShortcutEditorPresets(ShortcutEditorRequirements, QtBaseTestCase):
         self.assertIn("<b>Save &amp; Exit</b>", tip, "name escaped + bold")
         self.assertIn("Saves the &lt;file&gt;.", tip, "description escaped")
         self.assertIn("Ctrl+S", tip)
-        self.assertIn(_TT_KEY, tip, "bound key is colour-coded")
+        self.assertIn(_TT_KEY, tip, "bound key is color-coded")
         self.assertIn("Shortcut", tip)
 
         unbound = ShortcutEditor._binding_tooltip("Nudge", "", "")
@@ -917,7 +917,7 @@ class TestShortcutEditorFilter(ShortcutEditorRequirements, QtBaseTestCase):
 
         toggle.set_on(False)  # user clicks the filter toggle off
         le.container._sync_option_buttons_enabled()
-        self.assertFalse(le.isEnabled(), "filter off must grey out the field")
+        self.assertFalse(le.isEnabled(), "filter off must gray out the field")
         self.assertTrue(btn.isEnabled(), "the filter toggle button must stay clickable")
 
         toggle.set_on(True)

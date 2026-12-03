@@ -70,7 +70,7 @@ class ColorSwatch(QtWidgets.QPushButton, AttributesMixin, ConvertMixin):
         if converted_color and isinstance(converted_color, QtGui.QColor):
             self._color = converted_color
         else:
-            logger.warning("Not a colour: %r; the swatch shows white.", value)
+            logger.warning("Not a color: %r; the swatch shows white.", value)
             self._color = QtGui.QColor(QtCore.Qt.white)  # Default fallback color
 
         self.updateBackgroundColor()

@@ -1766,4 +1766,4 @@ class PresetEditor(EditorPanel):
         """Leave the review without changing anything."""
         self._plan = None
         self._stack.setCurrentIndex(self.PAGE_PRESETS)
-        self._report("Import cancelled; nothing changed.")
+        self._report("Import canceled; nothing changed.")
