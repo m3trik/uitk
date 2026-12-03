@@ -534,13 +534,11 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
             self.current_ui = ui
             return ui
 
-        # If only one UI file exists but hasn't been loaded yet, load and set it.
+        # If only one UI file exists but hasn't been loaded yet, load and set it
+        # (by name, so it loads as every UI does and is announced).
         filepaths = self.registry.ui_registry.get("filepath")
         if filepaths and len(filepaths) == 1:
-            ui_filepath = filepaths[0]
-            newly_loaded_ui = self.load_ui(ui_filepath)
-            name = ptk.format_path(ui_filepath, "name")
-            ui = self.add_ui(name, widget=newly_loaded_ui, path=ui_filepath)
+            ui = self.loaded_ui[ptk.format_path(filepaths[0], "name")]
             self.current_ui = ui
             return ui
 
@@ -618,8 +616,21 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
         e.g. mayatk's native Maya menus). A UI with no Slots class is the normal
         case: such a name needs none to resolve. A claimed name the handler fails
         to build raises an ``AttributeError`` naming the handler, not the Slots
-        miss.
+        miss. Whichever builds it, the UI is announced once, on
+        :attr:`on_ui_loaded`.
         """
+        ui = self._build_ui(attr_name)
+        name = ui.objectName()  # the key add_ui stored it under
+        try:
+            self.on_ui_loaded.emit(name)
+        except Exception:
+            # Signal emission must not block the load — log and move on.
+            self.logger.debug(f"[on_ui_loaded] emit failed for {name!r}", exc_info=True)
+        return ui
+
+    def _build_ui(self, attr_name) -> QtWidgets.QWidget:
+        """Build the UI *attr_name* names, by the first of :meth:`_resolve_ui`'s
+        sources that has it, and add it."""
         self.logger.debug(f"[{attr_name}] Resolving UI")
 
         actual_ui_name = self.find_ui_filename(attr_name, unique_match=True)
@@ -656,14 +667,9 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
         return self._loaded(name, widget)
 
     def _loaded(self, name: str, widget, path: str = None) -> QtWidgets.QWidget:
-        """Add a freshly built *widget* as the UI *name* and announce it."""
+        """Add a freshly built *widget* as the UI *name*."""
         ui = self.add_ui(name, widget=widget, path=path)
         self.logger.debug(f"[{name}] UI loaded{f' from {path}' if path else ''}")
-        try:
-            self.on_ui_loaded.emit(name)
-        except Exception:
-            # Signal emission must not block the load — log and move on.
-            self.logger.debug(f"[on_ui_loaded] emit failed for {name!r}", exc_info=True)
         return ui
 
     def _resolve_ui_using_slots(self, attr_name) -> QtWidgets.QWidget:

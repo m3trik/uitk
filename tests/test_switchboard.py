@@ -2689,6 +2689,64 @@ class TestADeletedWindowIsForgotten(QtBaseTestCase):
         self.assertFalse(self.sb.slots_instantiated("example"))
 
 
+class TestOnUiLoadedFiresOnEveryPath(QtBaseTestCase):
+    """``on_ui_loaded`` fires once for each UI as it materializes, whatever path
+    builds it: its contract, and the UI handler tracks every window's visibility
+    by it. A ``.ui`` file, the lone file ``current_ui`` falls back to, a Slots
+    class with no file, a UI the active UI handler builds."""
+
+    def _sb(self, **kwargs):
+        sb = Switchboard(**kwargs)
+        seen = []
+        sb.on_ui_loaded.connect(seen.append)
+
+        def close_all():
+            for ui in list(sb.loaded_ui.values()):
+                ui.close()
+
+        self.addCleanup(close_all)
+        return sb, seen
+
+    def test_a_ui_file(self):
+        from uitk import examples
+
+        sb, seen = self._sb(ui_source=examples, slot_source=ExampleSlots)
+        sb.loaded_ui.example
+        self.assertEqual(seen, ["example"])
+
+    def test_the_lone_file_current_ui_falls_back_to(self):
+        from uitk import examples
+
+        sb, seen = self._sb(ui_source=examples, slot_source=ExampleSlots)
+        self.assertEqual(sb.current_ui.objectName(), "example")
+        self.assertEqual(seen, ["example"])
+
+    def test_a_slots_class_with_no_file(self):
+        class ProbeSlots:
+            def __init__(self, **kwargs):
+                self.sb = kwargs["switchboard"]
+
+        sb, seen = self._sb(slot_source=ProbeSlots)
+        sb.loaded_ui.probe
+        self.assertEqual(seen, ["probe"])
+
+    def test_a_ui_the_ui_handler_builds(self):
+        class NativeMenus:  # a host's UI handler building menus on demand
+            sb = None
+
+            def can_resolve(self, name):
+                return name == "native"
+
+            def get(self, name):
+                return self.sb.add_ui(name, widget=QtWidgets.QWidget())
+
+        handler = NativeMenus()
+        sb, seen = self._sb(handlers={"ui": handler, "editor": None})
+        handler.sb = sb
+        sb.loaded_ui.native
+        self.assertEqual(seen, ["native"])
+
+
 class TestDialogsYieldToBusyCursor(QtBaseTestCase):
     """Switchboard dialogs must not inherit the slot busy cursor.
 
