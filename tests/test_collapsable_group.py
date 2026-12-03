@@ -19,7 +19,7 @@ Run standalone: python -m tests.test_collapsable_group
 
 import unittest
 
-from conftest import QtBaseTestCase, setup_qt_application
+from conftest import QtBaseTestCase, QtWait, setup_qt_application
 
 app = setup_qt_application()
 
@@ -410,6 +410,23 @@ class TestExpandLeavesRuleHiddenFieldsHidden(QtBaseTestCase):
         self.assertEqual((box.isHidden(), frame.isHidden()), (True, False))
         self._collapse_then_expand(group, lambda: setattr(fields, "mode", "weight"))
         self.assertEqual((box.isHidden(), frame.isHidden()), (False, True))
+
+
+class TestADeletedGroupIsNeverCalled(QtBaseTestCase):
+    """The group applies its saved state once the event loop turns. A group
+    deleted before then (its window torn down at once, a failed build) must
+    not be called: the deferred call used to reach the deleted group and
+    raise from the event loop."""
+
+    def test_a_group_deleted_at_once_is_never_called(self):
+        from qtpy import shiboken
+
+        shiboken.delete(CollapsableGroup("Gone"))
+        QtWait.pump()  # raised RuntimeError: CollapsableGroup already deleted
+
+    def test_a_live_group_still_applies_its_state(self):
+        g = self.track_widget(CollapsableGroup("Live"))
+        QtWait.until(lambda: g._state_enforced, "the deferred state was never applied")
 
 
 if __name__ == "__main__":

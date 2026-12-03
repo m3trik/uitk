@@ -3,6 +3,7 @@
 import os
 import sys
 import inspect
+import weakref
 from typing import Any, Callable, Dict, List, Union, Optional, Iterable, Type
 from xml.etree.ElementTree import ElementTree, Element, SubElement
 import xml.etree.ElementTree as ET
@@ -323,6 +324,9 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
         # held strong refs, pinning up to maxlen windows alive and defeating the
         # weakref design of loaded_ui).
         self._ui_history = History(maxlen=200, key=lambda u: u.objectName(), weak=True)
+        # The windows whose ``destroyed`` signal reaches _forget_dead_uis, each
+        # connected once (see _track_ui).
+        self._tracked_uis = weakref.WeakSet()
         # Commands and the cold-start slot standins bind once a host window
         # exists (see _Shortcuts), so registration order is free.
         self.on_ui_loaded.connect(self._shortcuts.bind_pending_commands)
@@ -555,6 +559,7 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
 
         self._current_ui = ui
         self._ui_history.add(ui)  # History caps + holds weakly
+        self._track_ui(ui)
 
         # A UI becoming current means a window is now on screen — a reliable
         # moment to bind any command / cold-start slot standin that deferred
@@ -895,6 +900,7 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
             return self.loaded_ui[window.objectName()]
 
         self.loaded_ui[window.objectName()] = window
+        self._track_ui(window)
 
         if not hasattr(window, "_slots"):
             try:
@@ -906,6 +912,50 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
 
         self.logger.debug(f"[{window.objectName()}] Existing wrapped window added")
         return window
+
+    def _track_ui(self, window: QtWidgets.QWidget) -> None:
+        """Have *window*'s ``destroyed`` signal run :meth:`_forget_dead_uis`, once.
+
+        The slot is this QObject's own method, so the connection holds no
+        reference that would keep the switchboard alive.
+        """
+        if window in self._tracked_uis:
+            return
+        self._tracked_uis.add(window)
+        window.destroyed.connect(self._forget_dead_uis)
+
+    def _forget_dead_uis(self) -> None:
+        """Forget each UI whose window is gone (deleted, or torn down with its parent).
+
+        Its C++ side can go while its Python wrapper lives on (as the current UI,
+        in a caller, as a slots instance's ``self.ui``), and every read of that
+        wrapper raises. Run on the ``destroyed`` signal of each window this
+        switchboard holds (the probe already sees it dead then): its names leave
+        ``loaded_ui``, so the next ask builds it again, and it stops being
+        current and leaves the UI history. Once no window of its name is left,
+        its slots instance goes too, with its shortcuts, so that build is a first
+        build: an application-scoped shortcut sits on the host window and would
+        outlive the UI (the rebuild would arm a second on the same key, and Qt
+        fires neither), and the old instance's ``self.ui`` is the dead window. It
+        only disposes, never makes, so it is safe while the host is torn down.
+        """
+        gone = [n for n, ui in self.loaded_ui.items() if not self._widget_is_alive(ui)]
+        for name in gone:
+            del self.loaded_ui[name]
+        if self._current_ui is not None and not self._widget_is_alive(self._current_ui):
+            self._current_ui = None
+        dead = [
+            ui
+            for ui in self._ui_history.view(allow_duplicates=True)
+            if not self._widget_is_alive(ui)
+        ]
+        if dead:
+            self._ui_history.remove(dead)
+        left = {self.get_base_name(name) for name in self.loaded_ui.keys()}
+        for key in {self.get_base_name(name) for name in gone} - left:
+            if self.slots_instantiated(key):
+                self._shortcuts.dispose_slots_shortcuts(self.slot_instances[key])
+                del self.slot_instances[key]
 
     def register_ui(self, name: str, build) -> None:
         """Register a UI built in code, as a ``.ui`` file registers one built in
@@ -1005,6 +1055,7 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
             **kwargs,
         )
         self.loaded_ui[name] = main_window
+        self._track_ui(main_window)
 
         self.logger.debug(
             f"[{main_window.objectName()}] MainWindow added with Tags={main_window.tags}, Path={main_window.path}"
@@ -1324,9 +1375,10 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
                     continue
                 ui.show()
             except RuntimeError:
-                # Live Python wrapper over a deleted C++ window (DCC teardown /
-                # module reload). The weak store only prunes GC'd wrappers, so
-                # skip this stale entry and try the next.
+                # A live Python wrapper over a deleted C++ window. Each window
+                # that becomes current leaves the history on its ``destroyed``
+                # signal (_forget_dead_uis); this keeps one that slipped past
+                # from ending the walk.
                 continue
             self.logger.debug(f"[show_prev_ui] Re-showing {ui.objectName()}")
             return ui

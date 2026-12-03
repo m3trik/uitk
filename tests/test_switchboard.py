@@ -2602,6 +2602,93 @@ class TestSwitchboardActiveUi(QtBaseTestCase):
         self.assertIs(after, before)
 
 
+class TestADeletedWindowIsForgotten(QtBaseTestCase):
+    """A window whose C++ side is deleted (its parent torn down, ``deleteLater``,
+    a host reload) leaves the switchboard: no longer current, loaded or in the UI
+    history, and once no window of its name is left its slots instance goes with
+    its shortcuts, so asking for the UI again builds it as the first time did."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        from uitk import examples
+
+        cls.example_module = examples
+
+    def setUp(self):
+        super().setUp()
+        self.sb = Switchboard(ui_source=self.example_module, slot_source=ExampleSlots)
+
+    def tearDown(self):
+        for ui in list(self.sb.loaded_ui.values()):
+            ui.close()
+        super().tearDown()
+
+    def _two_windows(self):
+        a = self.sb.add_ui("navA", widget=QtWidgets.QWidget())
+        b = self.sb.add_ui("navB", widget=QtWidgets.QWidget())
+        self.sb.current_ui = a
+        self.sb.current_ui = b
+        return a, b
+
+    def test_the_current_window_deleted_is_no_longer_current(self):
+        from qtpy import shiboken
+
+        a, b = self._two_windows()
+        shiboken.delete(b)
+        self.assertIsNone(self.sb.active_ui)
+        self.assertIs(self.sb.get_ui(), a)  # current_ui falls back to the one UI left
+        self.assertEqual(self.sb.ui_history(inc="nav*"), [a])
+
+    def test_visible_windows_leave_out_a_deleted_window(self):
+        from qtpy import shiboken
+
+        a, b = self._two_windows()
+        a.show()
+        b.show()
+        shiboken.delete(b)
+        self.assertEqual(self.sb.visible_windows, {a})
+
+    def test_add_ui_adds_a_new_window_under_a_deleted_ones_name(self):
+        from qtpy import shiboken
+
+        a, b = self._two_windows()
+        shiboken.delete(b)
+        new = self.sb.add_ui("navB", widget=QtWidgets.QWidget())
+        self.assertTrue(shiboken.isValid(new))
+        self.assertIs(self.sb.loaded_ui.navB, new)
+
+    def test_a_deleted_window_is_built_again_with_new_slots(self):
+        from qtpy import shiboken
+
+        ui = self.sb.loaded_ui.example
+        old_slots = self.sb.get_slots_instance(ui)
+        self.sb.current_ui = ui
+        shiboken.delete(ui)
+        again = self.sb.loaded_ui.example
+        self.assertTrue(shiboken.isValid(again))
+        slots = self.sb.get_slots_instance(again)
+        self.assertIsNot(slots, old_slots)
+        self.assertIs(slots.ui, again)
+
+    def test_the_slots_instance_goes_with_its_shortcuts(self):
+        # An application-scoped shortcut sits on a host window, not on the panel,
+        # so the panel's deletion alone would leave it armed: a rebuild would then
+        # arm a second one on the same key, and Qt fires neither.
+        from qtpy import shiboken
+
+        ui = self.sb.loaded_ui.example
+        slots = self.sb.get_slots_instance(ui)
+        host = QtWidgets.QWidget()
+        shortcut = QtWidgets.QShortcut(QtGui.QKeySequence("Ctrl+Shift+F12"), host)
+        if not hasattr(slots, "_connected_shortcuts"):
+            slots._connected_shortcuts = {}
+        slots._connected_shortcuts["probe"] = shortcut
+        shiboken.delete(ui)
+        self.assertFalse(shortcut.isEnabled())
+        self.assertFalse(self.sb.slots_instantiated("example"))
+
+
 class TestDialogsYieldToBusyCursor(QtBaseTestCase):
     """Switchboard dialogs must not inherit the slot busy cursor.
 

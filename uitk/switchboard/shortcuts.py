@@ -744,21 +744,27 @@ class _Shortcuts:
             )
 
     def dispose_shortcuts(self) -> int:
-        disposed = 0
-        for slots_instance in self._sb.slot_instances.values():
-            bound = getattr(slots_instance, "_connected_shortcuts", None)
-            if not bound:
-                continue
-            for shortcut in list(bound.values()):
-                self.dispose_shortcut(shortcut)
-                disposed += 1
-            bound.clear()
+        disposed = sum(
+            self.dispose_slots_shortcuts(slots_instance)
+            for slots_instance in self._sb.slot_instances.values()
+        )
 
         for shortcut in list(self.command_shortcuts.values()):
             self.dispose_shortcut(shortcut)
             disposed += 1
         self.command_shortcuts.clear()
 
+        return disposed
+
+    def dispose_slots_shortcuts(self, slots_instance: object) -> int:
+        """Dispose every shortcut bound to *slots_instance*'s slots; returns the count."""
+        bound = getattr(slots_instance, "_connected_shortcuts", None)
+        if not bound:
+            return 0
+        for shortcut in list(bound.values()):
+            self.dispose_shortcut(shortcut)
+        disposed = len(bound)
+        bound.clear()
         return disposed
 
     @staticmethod

@@ -16,7 +16,7 @@ Run standalone: python -m tests.test_color_swatch
 import unittest
 from unittest.mock import patch, MagicMock
 
-from conftest import QtBaseTestCase, setup_qt_application
+from conftest import QtBaseTestCase, QtWait, setup_qt_application
 
 app = setup_qt_application()
 
@@ -277,6 +277,20 @@ class TestColorSwatchSelectedState(QtBaseTestCase):
                     40,
                     f"the ring on {fill} is {selected.name()}, not {ring.name()}",
                 )
+
+
+class TestADeletedSwatchIsNeverCalled(QtBaseTestCase):
+    """A swatch loads its color once the event loop turns (``test_save_and_load_color``
+    covers that). A swatch deleted before then (its window torn down at once, a
+    failed build) must not be called: the deferred emit used to reach the
+    deleted swatch and raise from the event loop."""
+
+    def test_a_swatch_deleted_at_once_is_never_called(self):
+        from qtpy import shiboken
+        from uitk.widgets.colorSwatch import ColorSwatch
+
+        shiboken.delete(ColorSwatch(setObjectName="test_swatch_gone"))
+        QtWait.pump()  # raised RuntimeError: Signal source has been deleted
 
 
 class TestColorSwatchKeepSquare(QtBaseTestCase):

@@ -132,8 +132,14 @@ class ColorSwatch(QtWidgets.QPushButton, AttributesMixin, ConvertMixin):
     @settings.setter
     def settings(self, value):
         self._settings = value
-        # Defer the initialization trigger to ensure all properties, like objectName, are set
-        QtCore.QTimer.singleShot(0, self.initializeRequested.emit)
+        # Defer the initialization trigger to ensure all properties, like
+        # objectName, are set; on a timer the swatch owns, so a swatch deleted
+        # before the loop turns is never called (see CollapsableGroup.__init__).
+        timer = QtCore.QTimer(self)
+        timer.setSingleShot(True)
+        timer.timeout.connect(self.initializeRequested.emit)
+        timer.timeout.connect(timer.deleteLater)
+        timer.start(0)
 
     def saveColor(self):
         if self.settings is None:
