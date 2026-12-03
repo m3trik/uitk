@@ -233,8 +233,11 @@ class SaveUiTagsChangesOnlyTheFilesTags(QtBaseTestCase):
         from unittest import mock
 
         sb, ui = self._loaded("old")
-        refused = RuntimeError("refused")
-        with mock.patch.object(type(ui), "edit_tags", side_effect=refused):
+
+        def refuse(self, *args, **kwargs):  # never a bare MagicMock on a QObject
+            raise RuntimeError("refused")
+
+        with mock.patch.object(type(ui), "edit_tags", new=refuse):
             with self.assertLogs(Switchboard.logger, level="WARNING") as logs:
                 sb.save_ui_tags(self.path, ["new"])
         self.assertEqual(_read_ui_tags(self.path), {"new"})
