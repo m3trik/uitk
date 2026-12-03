@@ -148,7 +148,7 @@ def list000_init(self, widget):
     widget.setVisible(True)
 ```
 
-Modelled on the Workspace tab in [tentacle main.py](https://github.com/m3trik/tentacle/blob/main/tentacle/slots/main.py) (`MainSlots.list000_init`).
+Modeled on the Workspace tab in [tentacle main.py](https://github.com/m3trik/tentacle/blob/main/tentacle/slots/main.py) (`MainSlots.list000_init`).
 
 ---
 
@@ -158,7 +158,7 @@ Modelled on the Workspace tab in [tentacle main.py](https://github.com/m3trik/te
 
 **Solution**: decorate the slot with `@Cancelable(timeout=N)` **and give the work checkpoints**. The decorator runs the slot inside a `ptk.CancelScope`, shows a "still running…" dialog (Keep Waiting / Cancel) after the threshold, and wires the host's Esc source into the scope. Cancellation is *cooperative*: Esc sets a flag, and the slot stops at its next checkpoint.
 
-The easiest checkpoint is progress reporting — `update()` returns `False` once cancelled, so a loop that reports progress is already cancellable:
+The easiest checkpoint is progress reporting — `update()` returns `False` once canceled, so a loop that reports progress is already cancellable:
 
 ```python
 from uitk.switchboard import Cancelable
@@ -189,7 +189,7 @@ def process_all(items):
         process(item)
 ```
 
-**A slot with no checkpoints cannot be cancelled.** If the whole slot is one long host call (`cmds.bakeResults`, an export), nothing can interrupt it from inside the process — the dialog says so rather than implying Esc will work. For those, either break the work into chunks that report progress, or run it in a subprocess where cancel means killing the child.
+**A slot with no checkpoints cannot be canceled.** If the whole slot is one long host call (`cmds.bakeResults`, an export), nothing can interrupt it from inside the process — the dialog says so rather than implying Esc will work. For those, either break the work into chunks that report progress, or run it in a subprocess where cancel means killing the child.
 
 Plain (undecorated) slots run without monitor overhead — the dispatcher's universal wait cursor is the only feedback. The decorator is opt-in for genuinely heavy operations so the per-invocation thread-spawn cost isn't paid for every UI click.
 

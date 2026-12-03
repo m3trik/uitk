@@ -11,7 +11,7 @@ vertical extent and background, the mouse and keys it answers there, and the
 verbs the window drives (frame, frame all...).
 
 The kernel offers every content-area event to the ACTIVE editor first and
-falls back to its own handling, which IS the track editor's behaviour -- so
+falls back to its own handling, which IS the track editor's behavior -- so
 :class:`TrackEditor` is today's rows unchanged, and another editor (the
 graph editor, ``_graph_editor.py``) takes the area over by answering what it
 changes.  Each hook's default here is "not handled".
@@ -189,7 +189,7 @@ class SequencerEditor(QtCore.QObject):
 class TrackEditor(SequencerEditor):
     """The track rows: clips, expanded attribute rows, keys and range overlays.
 
-    The kernel's own content handling is this editor's behaviour; what lives
+    The kernel's own content handling is this editor's behavior; what lives
     here is what makes the rows one editor among others -- their content root
     and their legend.
     """

@@ -18,7 +18,7 @@ from uitk.widgets.mixins.text import RichTextFormatter
 
 
 class TestResolveBackground(BaseTestCase):
-    """resolve_background maps a background param to a CSS colour or None."""
+    """resolve_background maps a background param to a CSS color or None."""
 
     def test_false_and_zero_disable(self):
         self.assertIsNone(RichTextFormatter.resolve_background(False))
@@ -68,7 +68,7 @@ class TestInlineStyles(BaseTestCase):
 
 
 class TestPrefixStyles(BaseTestCase):
-    """apply_prefix_styles colours level-prefix tokens via <hl> spans."""
+    """apply_prefix_styles colors level-prefix tokens via <hl> spans."""
 
     def test_error_prefix_wrapped(self):
         out = RichTextFormatter.apply_prefix_styles("Error: boom")
@@ -166,7 +166,7 @@ class TestLineBreaks(BaseTestCase):
         self.assertEqual(out.count("<br>"), 1)
 
     def test_preformatted_newlines_are_left_alone(self):
-        """HTML already honours a newline inside ``<pre>``; a break doubles it."""
+        """HTML already honors a newline inside ``<pre>``; a break doubles it."""
         out = RichTextFormatter.format("<pre>a\nb</pre>", font_color="")
         self.assertNotIn("<br>", out)
         self.assertIn("a\nb", out)

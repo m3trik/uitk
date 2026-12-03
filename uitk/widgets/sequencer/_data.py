@@ -140,8 +140,8 @@ class RowMetrics:
     (``TrackHeaderWidget.apply_metrics``) -- so the two cannot drift.
 
     ``key_style`` is ``"curve"`` (a sub-row draws its keys at their values on
-    a mini normalised curve, with tangent handles) or ``"flat"`` (keys sit on
-    the row's centre line, dope-sheet style, no curve and no handles; an
+    a mini normalized curve, with tangent handles) or ``"flat"`` (keys sit on
+    the row's center line, dope-sheet style, no curve and no handles; an
     object row draws its ``summary_times`` as ticks).
     """
 
@@ -161,7 +161,7 @@ class RowMetrics:
 
     @property
     def flat_keys(self) -> bool:
-        """True when keys are drawn on the row's centre line."""
+        """True when keys are drawn on the row's center line."""
         return self.key_style == "flat"
 
     @classmethod
@@ -193,8 +193,8 @@ _ROW_METRICS_PRESETS: Dict[str, RowMetrics] = {
 #: unrelated decorations.
 SELECTED_ACCENT = "#5A8CDC"
 
-#: The colours of the widget's own display rows -- the only attribute colours
-#: uitk knows.  A host's channel vocabulary (``translateX``...) and its colours
+#: The colors of the widget's own display rows -- the only attribute colors
+#: uitk knows.  A host's channel vocabulary (``translateX``...) and its colors
 #: are the host's to inject (:attr:`SequencerWidget.attribute_colors`,
 #: ``AttributeColorDialog(defaults=..., common_attrs=...)``): uitk carries no
 #: application vocabulary.

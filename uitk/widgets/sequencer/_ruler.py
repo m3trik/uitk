@@ -38,7 +38,7 @@ class RulerItem(QtWidgets.QGraphicsItem):
     gives each lane its strip and the baselines between them.
     """
 
-    _MIN_WIDTH = 100000.0  # floor; preserves prior behaviour for small scenes
+    _MIN_WIDTH = 100000.0  # floor; preserves prior behavior for small scenes
 
     def __init__(self, timeline: "TimelineView"):
         super().__init__()

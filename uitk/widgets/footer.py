@@ -66,10 +66,10 @@ class Footer(QtWidgets.QWidget, AttributesMixin, SizeGripMixin):
     BUSY_FRAME_MS = 80
     BUSY_FRAMES = 12
 
-    # Foreground colour per status severity, from ``ptk.Palette.status()`` --
+    # Foreground color per status severity, from ``ptk.Palette.status()`` --
     # the scheme pythontk's ``LOG_COLORS`` reads too -- so the footer, message
     # boxes, fields and console logs share one palette. ``info`` (``None``) leaves the theme
-    # default text colour in place. Used by ``setStatusText(..., level=...)``.
+    # default text color in place. Used by ``setStatusText(..., level=...)``.
     LEVEL_COLORS = {
         "info": None,
         "success": str(ptk.Palette.status()["success"][0]),
@@ -266,28 +266,28 @@ class Footer(QtWidgets.QWidget, AttributesMixin, SizeGripMixin):
     # ── Centering ────────────────────────────────────────────────
 
     def _center_index(self) -> int:
-        """Index a centred widget goes at: right after the status stack.
+        """Index a centered widget goes at: right after the status stack.
 
-        Centred widgets sit between the status text and whatever was added on
+        Centered widgets sit between the status text and whatever was added on
         the right, in the order they were added.
         """
         idx = self.main_layout.indexOf(self._stacked_widget)
         return (idx + 1) if idx >= 0 else 0
 
     def _center_stretch(self) -> None:
-        """Balance the space either side of the centred widgets.
+        """Balance the space either side of the centered widgets.
 
-        The status stack occupies everything left of centre, so all that is
+        The status stack occupies everything left of center, so all that is
         missing is an EQUAL stretch on the far side: two matching stretches
         put whatever sits between them on the footer's midline, and both
-        collapse to nothing when the footer is too narrow to honour it (the
-        centred widget then simply follows the status text, never clipped by
+        collapse to nothing when the footer is too narrow to honor it (the
+        centered widget then simply follows the status text, never clipped by
         it -- the status label's size policy is ``Ignored``).
 
         Both factors have to be set explicitly.  An expanding spacer left at
         the default stretch of 0 loses every spare pixel to a stretch-1
-        neighbour, which would silently park the widget on the right again.
-        Created once; a later centred add just re-applies the factors.
+        neighbor, which would silently park the widget on the right again.
+        Created once; a later centered add just re-applies the factors.
         """
         if not self._center_spacer_added:
             if self._size_grip:
@@ -311,7 +311,7 @@ class Footer(QtWidgets.QWidget, AttributesMixin, SizeGripMixin):
 
         ``side="right"`` places the widget on the right, before the size
         grip (if present).  ``side="left"`` places it at the left edge,
-        before the status/progress stack.  ``side="center"`` centres it
+        before the status/progress stack.  ``side="center"`` centers it
         horizontally (see :meth:`_center_stretch`).  Returns *widget* for
         chaining.
 
@@ -471,11 +471,11 @@ class Footer(QtWidgets.QWidget, AttributesMixin, SizeGripMixin):
 
         Parameters:
             text (str): The status text to display.
-            level (str, optional): Severity for colour coding — one of
+            level (str, optional): Severity for color coding — one of
                 ``LEVEL_COLORS`` (``info``/``success``/``warning``/``error``).
-                ``None`` leaves the theme default colour.
-            color (str, optional): An explicit foreground colour (any CSS
-                colour), outranking *level*'s. ``None`` uses *level*'s.
+                ``None`` leaves the theme default color.
+            color (str, optional): An explicit foreground color (any CSS
+                color), outranking *level*'s. ``None`` uses *level*'s.
         """
         self.setStatusText(text, level, color)
 
@@ -497,12 +497,12 @@ class Footer(QtWidgets.QWidget, AttributesMixin, SizeGripMixin):
 
         Parameters:
             text (str): The new status text.
-            level (str, optional): Severity for colour coding — one of
+            level (str, optional): Severity for color coding — one of
                 ``LEVEL_COLORS`` (``info``/``success``/``warning``/``error``).
-                ``None`` (default) restores the theme default colour, so
+                ``None`` (default) restores the theme default color, so
                 existing callers are unaffected.
-            color (str, optional): An explicit foreground colour (any CSS
-                colour) for a host's own palette, outranking *level*'s.
+            color (str, optional): An explicit foreground color (any CSS
+                color) for a host's own palette, outranking *level*'s.
                 ``None`` (default) uses *level*'s.
         """
         self._status_text = text or ""
@@ -512,14 +512,14 @@ class Footer(QtWidgets.QWidget, AttributesMixin, SizeGripMixin):
     def _apply_status_level(
         self, level: Optional[str], color: Optional[str] = None
     ) -> None:
-        """Colour the status label by severity (or the explicit *color*),
+        """Color the status label by severity (or the explicit *color*),
         preserving its transparency.
 
-        No-ops when the level and colour are unchanged so the common case
+        No-ops when the level and color are unchanged so the common case
         (every plain ``setStatusText`` call, which passes neither) never
         triggers a redundant stylesheet re-polish. On a change it re-applies the
-        transparent/no-border base so switching from a coloured level back to
-        ``info``/``None`` cleanly drops the colour override. The base string
+        transparent/no-border base so switching from a colored level back to
+        ``info``/``None`` cleanly drops the color override. The base string
         matches :meth:`_apply_transparent_style` exactly, so the initial
         ``None`` state is already correct without a restyle.
         """

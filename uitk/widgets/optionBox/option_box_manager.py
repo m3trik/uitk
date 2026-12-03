@@ -267,12 +267,12 @@ class OptionBoxManager(_OptionBoxMenuMixin, _OptionBoxWrapMixin, ptk.LoggingMixi
             disabled_color: Hex tint for the off state. ``None`` uses the
                 project's default error red (``Palette.status()["error"]``).
             active_color: Hex tint for the on state. ``None`` uses the auto
-                theme colour.
+                theme color.
             gated_widgets: Optional widgets to disable while the toggle is
                 off. Caller owns lifecycle.
             gate_wrapped: When ``True``, the wrapped widget itself is disabled
                 while the toggle is off (the button stays live to re-enable it).
-                Use for a filter/enable toggle that should grey out its own
+                Use for a filter/enable toggle that should gray out its own
                 field when off.
             keep_enabled_when_wrapped_disabled: Keep the button clickable when
                 its wrapped widget is disabled (default ``True``).
@@ -449,7 +449,7 @@ class OptionBoxManager(_OptionBoxMenuMixin, _OptionBoxWrapMixin, ptk.LoggingMixi
 
         Toggles the wrapped widget's enabled state while keeping the button
         itself clickable, so it can always be re-enabled. The icon (default the
-        ``ban`` glyph) tints to the project error colour while disabled. This is
+        ``ban`` glyph) tints to the project error color while disabled. This is
         the centralized primitive for "disable this widget" across the codebase
         — prefer it over a bare ``setEnabled(False)`` paired with a sibling
         toggle (which traps itself; see :class:`DisableOption`).
@@ -470,7 +470,7 @@ class OptionBoxManager(_OptionBoxMenuMixin, _OptionBoxWrapMixin, ptk.LoggingMixi
                 unset field. Text hosts only; a no-op elsewhere.
             disabled_color: Hex tint while disabled (``None`` = project error
                 red).
-            active_color: Hex tint while enabled (``None`` = auto theme colour).
+            active_color: Hex tint while enabled (``None`` = auto theme color).
             settings_key: Persistence namespace. ``str`` explicit, ``None``
                 auto-derive from the wrapped widget's objectName, ``False`` to
                 opt out.
@@ -691,7 +691,7 @@ class OptionBoxManager(_OptionBoxMenuMixin, _OptionBoxWrapMixin, ptk.LoggingMixi
 
         A plain click resets the widget to its default (persisted). Hold a
         modifier (``Alt`` or ``Ctrl`` by default) while clicking to *bypass*:
-        snapshot the value, reset to default transiently, and grey the widget
+        snapshot the value, reset to default transiently, and gray the widget
         out; click the bypassed button again to restore. The default is
         resolved from the widget's window ``StateManager`` unless a ``reset``
         callable is given. Bypass is non-persistent (each session starts
@@ -700,7 +700,7 @@ class OptionBoxManager(_OptionBoxMenuMixin, _OptionBoxWrapMixin, ptk.LoggingMixi
         Args:
             reset: Optional callable to put the widget at its default. ``None``
                 auto-uses ``window.state.reset(widget)``.
-            icon: Icon name (theme-coloured normally, red while bypassed).
+            icon: Icon name (theme-colored normally, red while bypassed).
             tooltip / tooltip_bypassed: Tooltips for the active / bypassed states
                 (``None`` = :class:`ResetOption`'s own defaults).
             disabled_color: Hex tint while bypassed (``None`` = project error red).

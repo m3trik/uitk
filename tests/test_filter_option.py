@@ -4,7 +4,7 @@
 
 FilterOption is the all-in-one filter plugin (on/off toggle + text persistence
 + optional scope cycle) that replaced the standalone ``make_filter_lineedit``
-factory. These tests verify the headless-observable behaviour: pattern building,
+factory. These tests verify the headless-observable behavior: pattern building,
 on/off gating, scope cycling/persistence, text persistence, and that the
 option-box manager skips an incompatible (non-text) host.
 

@@ -297,7 +297,7 @@ class TestEnableWhen(_Base):
 
 class TestShowWhen(_Base):
     """``show_when`` is ``enable_when``'s visibility twin (2026-09-14): a
-    setting the current choices make irrelevant is HIDDEN rather than greyed.
+    setting the current choices make irrelevant is HIDDEN rather than grayed.
     A plain widget hides itself; an option-menu row goes through its
     ``WidgetComboBox``'s FieldVisibility, so a section whose every row is
     hidden takes its titled separator down with it."""
@@ -860,7 +860,7 @@ class TestValueFrom(_Base):
 
     def test_the_delegation_coerces_where_that_is_unambiguous(self):
         """``ValueManager.set_value`` parses a numeric string into a spin box —
-        pinned because ``value_from`` now advertises that behaviour."""
+        pinned because ``value_from`` now advertises that behavior."""
         master = self._add(QtWidgets.QSpinBox, "s_master", setMaximum=100)
         out = self._add(QtWidgets.QSpinBox, "s_out", setMaximum=100)
         self.sb.value_from(self.ui, "s_out", "s_master", lambda v: str(v * 2))

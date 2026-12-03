@@ -1,8 +1,8 @@
-"""Unit tests for the colour picker: ColorModel, GradientSlider, ColorEditor.
+"""Unit tests for the color picker: ColorModel, GradientSlider, ColorEditor.
 
 One file for three modules, deliberately: the model, the slider and the editor
 have no independent existence -- a slider is meaningless unbound and the model
-exists to be what several widgets share -- so the behaviour worth pinning is
+exists to be what several widgets share -- so the behavior worth pinning is
 the three of them together, which is the same call ``test_color_mapping_editor``
 makes for its editor and dialog.
 
@@ -25,7 +25,7 @@ from uitk.widgets.editors.color_editor import (  # noqa: E402
 #: hue 0.58, saturation 0.80, value 1.0 -- the blue the 8-bit round-trip was
 #: measured on.
 BLUE = "#339DFF"
-#: A linear emission past 1, which an HDR colour attribute legitimately holds.
+#: A linear emission past 1, which an HDR color attribute legitimately holds.
 HOT = (1.5, 0.75, 0.1)
 
 
@@ -344,7 +344,7 @@ class TestColorEditor(QtBaseTestCase):
         self.assertEqual(editor.color.hex, "#FF8800")
 
     def test_the_hex_field_restores_itself_on_an_unparseable_value(self):
-        """Typing a partial value is normal; it must not become the colour."""
+        """Typing a partial value is normal; it must not become the color."""
         editor = self.track_widget(ColorEditor(color=BLUE, advanced=()))
         field = editor.section("hex")
         field.setText("#GG")
@@ -428,8 +428,8 @@ class TestColorEditor(QtBaseTestCase):
 
     def test_get_color_answers_none_for_an_escaped_pick(self):
         """Escape reverts, so there is nothing to write. Answering the opening
-        colour made a caller that writes on an answer write it anyway: a
-        cancelled marker pick emitted ``marker_changed``, which dirties a
+        color made a caller that writes on an answer write it anyway: a
+        canceled marker pick emitted ``marker_changed``, which dirties a
         DCC's shot store."""
 
         def edit_then_escape(popup):
@@ -489,7 +489,7 @@ class TestColorEditor(QtBaseTestCase):
         groove step sends no release -- so a consumer that writes on commit
         never saw those edits. The commit follows the landed value: Qt emits
         ``actionTriggered`` BEFORE a step is applied, so a commit there would
-        hand out the colour being left."""
+        hand out the color being left."""
         from qtpy import QtCore, QtGui, QtWidgets
 
         editor = self.track_widget(ColorEditor(color=BLUE, advanced=()))
@@ -560,7 +560,7 @@ class TestColorRampEditor(QtBaseTestCase):
     def test_a_commit_names_the_end_it_speaks_for(self):
         """Regression: a consumer that WRITES on commit had only the pair to
         go on, so a nudge to Bright pushed the untouched Dim through as well --
-        silently overwriting an authored colour with the seeded default."""
+        silently overwriting an authored color with the seeded default."""
         ramp = self._ramp()
         seen = []
         ramp.stopCommitted.connect(lambda i, c: seen.append((i, c.name().upper())))
@@ -586,7 +586,7 @@ class TestColorRampEditor(QtBaseTestCase):
 
     def test_a_linear_ramp_shows_values_encoded_and_hands_them_back_linear(self):
         """The channel is linear (an attribute, a glTF factor); the swatch is a
-        display colour. Live report (2026-09-13): the option box showed the
+        display color. Live report (2026-09-13): the option box showed the
         raw numbers, so the WebXR page -- which encodes them -- read brighter."""
         from uitk.widgets.editors.color_editor import ColorRampEditor
 
@@ -603,7 +603,7 @@ class TestColorRampEditor(QtBaseTestCase):
         self.assertEqual(ramp.editor("Dim").color.hex, "#000000", "None leaves it")
 
     def test_an_additive_swatch_paints_the_board_under_nothing(self):
-        """Black is not a colour an additive channel can produce; a dim end at
+        """Black is not a color an additive channel can produce; a dim end at
         nothing shows the transparency board, not a black surface."""
         editor = self.track_widget(
             ColorEditor(color="#000000", additive=True, advanced=())
@@ -920,7 +920,7 @@ class TestInjectedChannelArithmetic(QtBaseTestCase):
         )
 
     def test_an_opaque_preview_draws_no_board(self):
-        """Three components are a colour, not a transparency."""
+        """Three components are a color, not a transparency."""
         _spec, preview = self._preview("highlight")
         preview.resize(200, 46)
         preview.show()

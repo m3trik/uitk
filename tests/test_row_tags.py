@@ -1,6 +1,6 @@
 # !/usr/bin/python
 # coding=utf-8
-"""Tests for RowTags -- per-row colour tags, a strip down a view's left edge.
+"""Tests for RowTags -- per-row color tags, a strip down a view's left edge.
 
 Run standalone: python -m tests.test_row_tags
 """
@@ -73,7 +73,7 @@ class _Case(QtBaseTestCase):
         return img
 
     def _strip_at(self, tags, rect):
-        """The strip's colour beside the row at viewport *rect*."""
+        """The strip's color beside the row at viewport *rect*."""
         return self._rendered(tags).pixelColor(1, rect.center().y())
 
 
@@ -220,7 +220,7 @@ class TestPaint(_Case):
 
     def test_a_table_keeps_its_strip_when_the_host_swaps_the_delegate(self):
         """Why the strip is an overlay and not a delegate: hosts routinely
-        replace a table's delegate (colour-coded cells keep theirs visible
+        replace a table's delegate (color-coded cells keep theirs visible
         under ``RowSelectionBorderDelegate``)."""
         table, tags = self._table()
         table.setItemDelegate(RowSelectionBorderDelegate(table))

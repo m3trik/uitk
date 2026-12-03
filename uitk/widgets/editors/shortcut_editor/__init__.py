@@ -26,7 +26,7 @@ One unified editor serves every shortcut backend:
   sequencer's bindings). Reached via ``ShortcutManager.show_editor()``.
 
 The bespoke ``ShortcutEditorDialog`` and the mayatk/blendertk
-``macro_manager`` panels were retired in favour of this single editor as part
+``macro_manager`` panels were retired in favor of this single editor as part
 of the binding-registry-unification work.
 
 The re-exports resolve lazily (``pythontk``'s ``lazy_exports``, the one

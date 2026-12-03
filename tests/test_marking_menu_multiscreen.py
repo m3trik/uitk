@@ -15,7 +15,7 @@ a second monitor it won't show on that window."
 Fix: ``MarkingMenu._ensure_fullscreen_on_active_screen`` relocates the overlay
 to the screen under the cursor before the menu is positioned. Crucially it is
 a strict no-op on single-monitor / indeterminate setups (no screen mismatch
-detectable), so it cannot perturb the existing single-screen behaviour.
+detectable), so it cannot perturb the existing single-screen behavior.
 
 Contract note: the method owns GEOMETRY only. It re-presents on relocation
 only when the overlay is already visible (the mid-gesture monitor hop); a

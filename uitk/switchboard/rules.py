@@ -33,7 +33,7 @@ class _Rules:
     @staticmethod
     def _rule_ref_name(ref) -> str:
         """A rule reference's stable identity: a widget's objectName, or the name
-        as given. Rules key on these, so re-wiring the same pair is recognisable."""
+        as given. Rules key on these, so re-wiring the same pair is recognizable."""
         return ref.objectName() if isinstance(ref, QtWidgets.QWidget) else str(ref)
 
     @staticmethod
@@ -90,7 +90,7 @@ class _Rules:
         Worth a warning rather than silence because the failure has no symptom to
         follow: tentacle's Constrain / Snap buttons named ``widget.menu`` (the
         ``MenuMixin`` context menu) where their checkboxes were on
-        ``widget.option_box.menu``, resolved to nothing, and relabelled never — with
+        ``widget.option_box.menu``, resolved to nothing, and relabeled never — with
         no exception, and nothing above DEBUG to say why.
         """
         if self._registration_signal(ui) is not None:
@@ -106,7 +106,7 @@ class _Rules:
                 )
 
     def _rule_value_reader(self, value):
-        """``read(widget) -> value`` for a declarative rule, honouring *value*.
+        """``read(widget) -> value`` for a declarative rule, honoring *value*.
 
         Shared by :meth:`enable_when`, :meth:`text_from` and :meth:`value_from`
         so "what does this control's value mean" keeps ONE answer: the

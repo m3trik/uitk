@@ -43,7 +43,7 @@ class TestHistory(unittest.TestCase):
         h = History(maxlen=10)
         for i in range(6):
             h.add(i)
-        h.maxlen = 2  # legacy slot_history(length=...) behaviour
+        h.maxlen = 2  # legacy slot_history(length=...) behavior
         self.assertEqual(h.view(allow_duplicates=True), [4, 5])
 
     def test_dedup_keeps_most_recent_occurrence(self):

@@ -140,7 +140,7 @@ DEFAULT_INCLUDE = {
     "widgets.context_menu": ["ContextMenu", "MenuRow"],
     # A view header's show / hide / reorder menu (TableWidget / TreeWidget option).
     "widgets.column_config": "ColumnConfig",
-    # Per-row colour tags, a strip down a view's left edge (TableWidget / TreeWidget option).
+    # Per-row color tags, a strip down a view's left edge (TableWidget / TreeWidget option).
     "widgets.row_tags": "RowTags",
     "widgets.header": "Header",
     "widgets.footer": ["Footer", "FooterStatusController", "FooterApply"],

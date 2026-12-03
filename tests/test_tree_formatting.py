@@ -18,10 +18,10 @@ from qtpy import QtCore, QtGui, QtWidgets
 class TestAnItemsOwnTextColour(QtBaseTestCase):
     """A cell's foreground brush reaches the screen.
 
-    Bug: the tree's own sheet coloured ``QTreeWidget::item``, and a
-    stylesheet's item colour beats an item's foreground brush, so no cell's
-    own text colour was ever drawn (a formatter's, a panel's dim "filled in"
-    frames): the delegate's palette injection only wins over a colour set on
+    Bug: the tree's own sheet colored ``QTreeWidget::item``, and a
+    stylesheet's item color beats an item's foreground brush, so no cell's
+    own text color was ever drawn (a formatter's, a panel's dim "filled in"
+    frames): the delegate's palette injection only wins over a color set on
     the widget. Fixed: 2026-11-22
     """
 
@@ -37,7 +37,7 @@ class TestAnItemsOwnTextColour(QtBaseTestCase):
 
     @staticmethod
     def _peak(tree, item, column) -> QtGui.QColor:
-        """The brightest pixel of *item*'s cell in *column*: its text's colour."""
+        """The brightest pixel of *item*'s cell in *column*: its text's color."""
         image = tree.viewport().grab().toImage()
         rect = tree.visualItemRect(item)
         x0 = tree.header().sectionViewportPosition(column)
@@ -61,7 +61,7 @@ class TestAnItemsOwnTextColour(QtBaseTestCase):
         item.setForeground(0, QtGui.QBrush(QtGui.QColor("#FF2020")))
         QtWidgets.QApplication.processEvents()
         self.assertGreater(self._reds(tree), 0, "its own colour, drawn")
-        # The plain cell beside it is drawn in the view's sheet colour.
+        # The plain cell beside it is drawn in the view's sheet color.
         [sheet] = re.findall(
             r"QTreeWidget\s*\{[^}]*?(?<![\w-])color:\s*(#[0-9a-fA-F]{6})",
             tree.styleSheet(),
@@ -78,7 +78,7 @@ class TestAnItemsOwnTextColour(QtBaseTestCase):
 
 
 class TestTheThemeLeavesACellsColourToTheCell(unittest.TestCase):
-    """The theme's sheet colours a tree's text on the view, never on
+    """The theme's sheet colors a tree's text on the view, never on
     ``::item``: that rule would beat each cell's own foreground brush, as the
     tree's own sheet did. Fixed: 2026-11-22"""
 
@@ -102,12 +102,12 @@ class TestTheThemeLeavesACellsColourToTheCell(unittest.TestCase):
 
 class TestRowGrounds(QtBaseTestCase):
     """The grounds the tree's delegate composites (``_RowTintDelegate``):
-    alternating rows, a row colour of its own, and the indentation under it.
+    alternating rows, a row color of its own, and the indentation under it.
 
     Bugs: ``alternatingRowColors`` never reached a cell (the delegate painted
     every cell over Qt's alternate ground); a row's ground stopped at its
     indentation, so a darker child row showed a strip of the view's base down
-    its left; and the theme's ``qproperty-childRowColor`` reset the colour a
+    its left; and the theme's ``qproperty-childRowColor`` reset the color a
     panel set at every polish. Fixed: 2026-11-25
     """
 
@@ -132,7 +132,7 @@ class TestRowGrounds(QtBaseTestCase):
 
     @staticmethod
     def _ground(tree, item, x=None) -> QtGui.QColor:
-        """The colour at *x* (default: the end of the last column, past any
+        """The color at *x* (default: the end of the last column, past any
         text) on *item*'s row."""
         image = tree.viewport().grab().toImage()
         rect = tree.visualItemRect(item)
@@ -202,7 +202,7 @@ class TestRowGrounds(QtBaseTestCase):
         """The theme's ``ALTERNATE_BACKGROUND`` until a panel sets its own.
 
         Bug: the theme's ``qproperty-alternateRowColor`` set the theme's
-        colour again at every polish, over the colour a panel had set (fixed
+        color again at every polish, over the color a panel had set (fixed
         for ``childRowColor`` already). Fixed: 2026-11-26
         """
         from uitk.themes.style_sheet import StyleSheet
@@ -240,7 +240,7 @@ class TestTheTreeDrawsItsHierarchy(QtBaseTestCase):
     Bug: the expander was a 7 px SVG box (now 11 px) and the guides `#555` on `#393939`,
     hard to make out; a child's line ran in its own cell, apart from its
     parent's box. Fixed: 2026-11-25 -- the tree paints them
-    (``HierarchyIconMixin._paint_branches``) in its text colour.
+    (``HierarchyIconMixin._paint_branches``) in its text color.
     """
 
     def _tree(self):
@@ -498,7 +498,7 @@ class TestTheRowsAreNumberedOnce(QtBaseTestCase):
         """Every top row in view is lighter when its number among the rows
         shown is odd, its indentation too: the tree lays that ground by its
         own numbering (``drawRow``), the cells by Qt's (child rows carry the
-        child colour and never alternate)."""
+        child color and never alternate)."""
         tree.scrollToBottom()
         QtWidgets.QApplication.processEvents()
         image = tree.viewport().grab().toImage()
@@ -656,7 +656,7 @@ class TestACellsTail(QtBaseTestCase):
         self,
     ):
         """Bug: a tail cell's text took the palette's ``Text`` /
-        ``HighlightedText``, never the colour the sheet gives the cell's state
+        ``HighlightedText``, never the color the sheet gives the cell's state
         (``::item:selected``, ``::item:hover``) that a plain cell beside it
         shows. Fixed: 2026-11-26 -- the style writes a tail cell's text too."""
         from uitk.themes.style_sheet import StyleSheet

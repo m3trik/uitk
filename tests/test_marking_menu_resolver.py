@@ -250,7 +250,7 @@ class TestReconcileBindings(unittest.TestCase):
         """The reported break: a store led by a stale key that ``key_show`` could not dislodge.
 
         Every requested binding was already present with identical values, so the old merge
-        equalled the stored dict and returned None — nothing was rewritten, and the stale leader
+        equaled the stored dict and returned None — nothing was rewritten, and the stale leader
         kept winning every launch. Reproduces a real store, which had accumulated four keys.
         """
         defaults = {f"Key_F12{sfx}": t for sfx, t in (("", "hud"), ("|RightButton", "main"))}

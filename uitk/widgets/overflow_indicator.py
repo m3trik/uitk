@@ -47,8 +47,8 @@ class OverflowIndicator(QtWidgets.QWidget):
     #: font height, so the affordance follows the view's text size.
     BAND_EM = 1.0
     ARROW_EM = (0.6, 0.35)
-    #: The band is the area's Base colour at this alpha at the outer edge,
-    #: fading to clear over the content; the arrow is the area's Text colour
+    #: The band is the area's Base color at this alpha at the outer edge,
+    #: fading to clear over the content; the arrow is the area's Text color
     #: at this alpha.
     BAND_ALPHA = 170
     ARROW_ALPHA = 210

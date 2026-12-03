@@ -1,27 +1,27 @@
 # !/usr/bin/python
 # coding=utf-8
-"""A slim colour strip down an item view's left edge: one colour tag per row.
+"""A slim color strip down an item view's left edge: one color tag per row.
 
 :class:`RowTags` attaches to any ``QTreeView`` / ``QTableView`` -- plain Qt views
 as much as uitk's ``TreeWidget`` and ``TableWidget``, whose ``enable_row_tags``
 option is this class -- and gives it:
 
-* a tag per row: a palette *slot* key (``"tag3"``), never a colour, so
+* a tag per row: a palette *slot* key (``"tag3"``), never a color, so
   recolouring a slot recolours every row holding it;
-* an automatic layer under it: a host's rule (colour by section, say) shows
+* an automatic layer under it: a host's rule (color by section, say) shows
   wherever the user set no tag, and clearing a tag shows it again;
 * inheritance: a tree row with no tag of its own shows its nearest tagged
-  ancestor's colour, fainter, so an expanded group reads as one block;
+  ancestor's color, fainter, so an expanded group reads as one block;
 * a quick-pick swatch row for a context menu (:meth:`RowTags.add_to_menu`), a
   plain ``QMenu`` or a uitk ``Menu``: a click tags every target row at once and
-  emits :attr:`RowTags.assigned`; a right-click edits that slot's colour;
+  emits :attr:`RowTags.assigned`; a right-click edits that slot's color;
 * the palette (:meth:`Palette.tags` unless the host gives its own) with the
-  user's colours saved under one settings branch (``colors``).
+  user's colors saved under one settings branch (``colors``).
 
 The strip is a mouse-transparent overlay stacked above the viewport -- the
 :class:`~uitk.widgets.overflow_indicator.OverflowIndicator` arrangement -- not a
 delegate: it survives a host swapping the view's delegates, and the view's own
-selection and status colours paint under it untouched.
+selection and status colors paint under it untouched.
 
 Tags are kept here, beside the model and never in it, keyed by persistent
 index: a tag follows its row through sorts and moves and is dropped with it.
@@ -62,7 +62,7 @@ class _Swatch(QtWidgets.QWidget):
 
     #: The slot key, or ``None`` for the clear swatch.
     picked = QtCore.Signal(object)
-    #: A right-click: the slot key whose colour to edit.
+    #: A right-click: the slot key whose color to edit.
     edit_requested = QtCore.Signal(str)
 
     SIZE = 16
@@ -189,7 +189,7 @@ class _SwatchRow(QtWidgets.QWidget):
 
 
 class RowTags(QtWidgets.QWidget):
-    """Per-row colour tags on an item view, shown as a strip down its left edge.
+    """Per-row color tags on an item view, shown as a strip down its left edge.
 
     A sibling of the view's viewport, stacked above it, so scrolling never
     drags it; reach it with :meth:`of`, make it with :meth:`attach`.
@@ -202,7 +202,7 @@ class RowTags(QtWidgets.QWidget):
         settings_key: The branch the palette is kept under: the view's
             ``objectName()`` by default, else its class name.
         app: The settings application name used when *settings* is ``None``.
-        defaults: ``{slot: colour}`` -- the slots and their default colours, in
+        defaults: ``{slot: colour}`` -- the slots and their default colors, in
             order; :meth:`Palette.tags` when ``None``.
         inherit: A tree row with no tag shows its nearest tagged ancestor's.
     """
@@ -215,12 +215,12 @@ class RowTags(QtWidgets.QWidget):
     #: from the swatch row; *slot* is ``None`` when they cleared the tags.  Not
     #: emitted by :meth:`set_tag`: a host restoring its saved tags hears nothing.
     assigned = QtCore.Signal(list, object)
-    #: ``{slot: "#RRGGBB"}`` -- the palette after a colour changed or was reset.
+    #: ``{slot: "#RRGGBB"}`` -- the palette after a color changed or was reset.
     colors_changed = QtCore.Signal(dict)
 
     #: Strip width in px -- the combo box's current-item accent strip.
     STRIP_WIDTH = 4
-    #: Alpha of a colour a row inherits from an ancestor.
+    #: Alpha of a color a row inherits from an ancestor.
     INHERITED_ALPHA = 110
 
     def __init__(
@@ -354,15 +354,15 @@ class RowTags(QtWidgets.QWidget):
         return list(self._defaults)
 
     def colors(self) -> Dict[str, str]:
-        """``{slot: "#RRGGBB"}``, the user's colours over the defaults."""
+        """``{slot: "#RRGGBB"}``, the user's colors over the defaults."""
         return dict(self._colors)
 
     def color(self, slot: Optional[str]) -> Optional[str]:
-        """*slot*'s colour (``"#RRGGBB"``), or ``None`` for an unknown slot."""
+        """*slot*'s color (``"#RRGGBB"``), or ``None`` for an unknown slot."""
         return self._colors.get(slot) if slot else None
 
     def qcolor(self, slot: Optional[str]) -> Optional[QtGui.QColor]:
-        """*slot*'s colour as a ``QColor`` (a copy), or ``None``."""
+        """*slot*'s color as a ``QColor`` (a copy), or ``None``."""
         color = self._qcolors.get(slot) if slot else None
         return QtGui.QColor(color) if color is not None else None
 
@@ -375,7 +375,7 @@ class RowTags(QtWidgets.QWidget):
 
         Raises:
             KeyError: *slot* is not one of :attr:`slots`.
-            ValueError: *color* is not a colour.
+            ValueError: *color* is not a color.
         """
         if slot not in self._defaults:
             raise KeyError(f"{slot!r} is not one of {self.slots}")
@@ -383,19 +383,19 @@ class RowTags(QtWidgets.QWidget):
         self._save_colors()
 
     def reset_colors(self) -> None:
-        """Every slot back to its default colour; the saved palette dropped."""
+        """Every slot back to its default color; the saved palette dropped."""
         self._colors = dict(self._defaults)
         self._save_colors()
 
     def edit_color(self, slot: str, pos: Optional[QtCore.QPoint] = None) -> bool:
-        """Let the user pick *slot*'s colour in the colour popup.
+        """Let the user pick *slot*'s color in the color popup.
 
         Parameters:
             slot: One of :attr:`slots`.
             pos: Where the popup opens (global); under the view when ``None``.
 
         Returns:
-            Whether the colour changed.
+            Whether the color changed.
         """
         from uitk.widgets.editors.color_editor import ColorEditorPopup
 

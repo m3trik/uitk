@@ -22,7 +22,7 @@ _STATUS_PALETTE = ptk.Palette.status()
 _UI_PALETTE = ptk.Palette.ui()
 _NAME_COLOR = _UI_PALETTE["text"].hex  # neutral text
 _NAME_VISIBLE_COLOR = _STATUS_PALETTE["warn"].fg.hex  # warm gold (visible)
-_INHERITED_TAG_COLOR = _STATUS_PALETTE["locked"].fg.hex  # dimmed grey
+_INHERITED_TAG_COLOR = _STATUS_PALETTE["locked"].fg.hex  # dimmed gray
 _FILE_TAG_COLOR = _STATUS_PALETTE["info"].fg.hex  # soft steel-blue
 _KIND_CHIP_COLOR = _STATUS_PALETTE["info"].fg.hex  # same family as file tags
 

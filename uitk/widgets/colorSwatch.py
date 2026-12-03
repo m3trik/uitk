@@ -92,7 +92,7 @@ class ColorSwatch(QtWidgets.QPushButton, AttributesMixin, ConvertMixin):
             self._apply_square()
 
     def setSwatchColor(self, value) -> None:
-        """Set the swatch colour (Qt-property setter for :attr:`color`)."""
+        """Set the swatch color (Qt-property setter for :attr:`color`)."""
         self.color = value
 
     def setKeepSquare(self, value: bool) -> None:
@@ -100,7 +100,7 @@ class ColorSwatch(QtWidgets.QPushButton, AttributesMixin, ConvertMixin):
         self.keep_square = value
 
     # Qt-property mirrors so both are editable in Designer — ``swatchColor``
-    # gets Designer's colour picker — and round-trip through a ``.ui`` file.
+    # gets Designer's color picker — and round-trip through a ``.ui`` file.
     # The snake_case properties above stay the Python-facing API; the
     # ``set<Name>`` methods exist because ``pyside6-uic`` compiles a ``.ui``
     # property into a call to one.
@@ -250,11 +250,11 @@ class ColorSwatch(QtWidgets.QPushButton, AttributesMixin, ConvertMixin):
             painter.end()
 
     def mouseDoubleClickEvent(self, event):
-        """Open the colour editor on double click.
+        """Open the color editor on double click.
 
         Routed through :class:`ColorEditorPopup` rather than ``QColorDialog``:
         the swatch is the one entry point every other consumer of this widget
-        already goes through -- the style editor, the colour-mapping editor and
+        already goes through -- the style editor, the color-mapping editor and
         the DCC Color ID palettes -- so this is where they all pick up the new
         picker without an edit of their own.
 
@@ -275,7 +275,7 @@ class ColorSwatch(QtWidgets.QPushButton, AttributesMixin, ConvertMixin):
         popup = ColorEditorPopup(
             color=self._color, parent=self, title="Colour", advanced=("rgb", "alpha")
         )
-        # Live: the swatch IS the preview, so the colour lands as it is dragged
+        # Live: the swatch IS the preview, so the color lands as it is dragged
         # rather than on a confirmation the popup has no room for.
         popup.editor.colorChanged.connect(lambda c: setattr(self, "color", c))
         popup.exec_() if hasattr(popup, "exec_") else popup.exec()

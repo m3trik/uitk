@@ -364,7 +364,7 @@ class TestMessageBoxAutoTimeout(QtBaseTestCase):
 
     def test_new_text_on_a_showing_toast_is_placed_afresh(self):
         """The same missing showEvent skipped ``move_``: a longer second
-        message grew rightward from where the first was centred."""
+        message grew rightward from where the first was centered."""
         box = self._make(timeout="auto")
         box.setText("Done.")
         box.show()
@@ -374,7 +374,7 @@ class TestMessageBoxAutoTimeout(QtBaseTestCase):
         self.assertEqual(box.pos(), mock_move.call_args[0][0])
 
     def test_a_box_with_buttons_never_closes_itself(self):
-        """Buttons that are ALL labelled are no standard button, and the
+        """Buttons that are ALL labeled are no standard button, and the
         auto-close took that for a toast: ``sb.message_box`` times every box
         ``"auto"``, so the WebXR panel's ("Open Page", "Not Now") offer closed
         itself after a few seconds and answered None.

@@ -3,7 +3,7 @@
 """Tests for ``conftest.QtWait`` — the shared bounded wait-then-FAIL helper.
 
 Why this module exists: a Qt test that ends in a runtime ``self.skipTest(...)``
-when a popup/menu/table "did not materialise" cannot tell a *busy machine* from
+when a popup/menu/table "did not materialize" cannot tell a *busy machine* from
 a *broken feature* — both produce a green run with zero failures, which is
 precisely the case the test was written for. ``QtWait`` replaces those sites
 with a wall-clock-bounded wait that FAILS on timeout, plus one explicit,

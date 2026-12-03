@@ -18,11 +18,11 @@ if TYPE_CHECKING:
 class _CellFormats:
     """A :class:`TableWidget`'s cell formatting: the formatters registered per
     cell, column and header, each column's display truncation, and every
-    cell's colours from before it was first formatted.
+    cell's colors from before it was first formatted.
 
     Holds its table and reaches the table's public methods through it, so an
     override on the table (or a test's ``patch.object``) reaches every caller.
-    The colour map, formatter store and colour resolution are the table's
+    The color map, formatter store and color resolution are the table's
     :class:`~uitk.widgets.mixins.item_format.ItemFormatMixin`, shared with the
     tree's ``TreeFormatMixin``.
     """

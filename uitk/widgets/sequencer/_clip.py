@@ -119,7 +119,7 @@ class ClipItem(DraggableItemMixin, QtWidgets.QGraphicsRectItem):
     def flat_keys(self) -> bool:
         """True when the sequencer draws keys flat (``RowMetrics.key_style``).
 
-        A sub-row then puts its keys on the row's centre line with no curve
+        A sub-row then puts its keys on the row's center line with no curve
         and no tangent handles, and an object row draws its
         ``summary_times`` as ticks: the dope-sheet reading of the same data.
         """
@@ -349,7 +349,7 @@ class ClipItem(DraggableItemMixin, QtWidgets.QGraphicsRectItem):
         return QtGui.QColor("#1E1E1E") if lum > 0.55 else QtGui.QColor("#FFFFFF")
 
     #: Alpha of the accent wash a selected clip's fill is tinted with.  Low
-    #: enough that the clip's own colour still identifies it, high enough that
+    #: enough that the clip's own color still identifies it, high enough that
     #: the tint reads on the pale fills that dominate a real scene.
     _SELECTED_TINT_ALPHA = 90
 
@@ -359,7 +359,7 @@ class ClipItem(DraggableItemMixin, QtWidgets.QGraphicsRectItem):
 
         Selection used to be ``color.lighter(130)``, which is a NO-OP on white
         -- and white is exactly what a mixed-attribute clip resolves to (the
-        'consolidated' colour), i.e. most clips in a real scene.  Blending
+        'consolidated' color), i.e. most clips in a real scene.  Blending
         toward the accent instead is visible on every fill, including the ones
         already at full brightness, and matches the blue the ruler marks the
         selected range in.
@@ -384,7 +384,7 @@ class ClipItem(DraggableItemMixin, QtWidgets.QGraphicsRectItem):
         The outline carries the selection on its own, so the cue survives the
         cases the fill tint cannot reach: a curve-preview sub-row (which paints
         a graph, not a filled bar) and a clip narrow enough that its interior
-        is a few pixels wide.  Drawn INSIDE the rect so neighbouring clips
+        is a few pixels wide.  Drawn INSIDE the rect so neighboring clips
         can't overdraw it.
         """
         pen = QtGui.QPen(QtGui.QColor(SELECTED_ACCENT), 2.0)
@@ -407,7 +407,7 @@ class ClipItem(DraggableItemMixin, QtWidgets.QGraphicsRectItem):
 
         fg = self._foreground_for(color)
 
-        # Curve-preview mode for sub-row clips: draw a mini normalised
+        # Curve-preview mode for sub-row clips: draw a mini normalized
         # graph-editor view (Bézier curves + key dots).
         preview = self._data.data.get("curve_preview")
         if self._data.sub_row and preview:
@@ -443,7 +443,7 @@ class ClipItem(DraggableItemMixin, QtWidgets.QGraphicsRectItem):
                 rect, PatternRegistry.pattern_brush("diagonal", hc, HATCH_DENSE)
             )
 
-        # Status tint overlay (a host's status colour, e.g. a check's severity)
+        # Status tint overlay (a host's status color, e.g. a check's severity)
         status_hex = self._data.data.get("status_color")
         if status_hex:
             sc = QtGui.QColor(status_hex)
@@ -744,7 +744,7 @@ class ClipItem(DraggableItemMixin, QtWidgets.QGraphicsRectItem):
         painter.restore()
 
     def _paint_curve_preview(self, painter, rect, preview, color, fg):
-        """Draw a normalised mini graph-editor view inside a sub-row clip.
+        """Draw a normalized mini graph-editor view inside a sub-row clip.
 
         Parameters
         ----------
@@ -752,9 +752,9 @@ class ClipItem(DraggableItemMixin, QtWidgets.QGraphicsRectItem):
             ``{keys, segments, val_min, val_max}`` produced by
             ``build_curve_preview`` on the controller side.
         color : QColor
-            Resolved attribute colour.
+            Resolved attribute color.
         fg : QColor
-            Foreground (text) colour contrasting with *color*.
+            Foreground (text) color contrasting with *color*.
         """
         keys = preview.get("keys", [])
         segments = preview.get("segments", [])
@@ -784,7 +784,7 @@ class ClipItem(DraggableItemMixin, QtWidgets.QGraphicsRectItem):
         painter.setPen(QtCore.Qt.NoPen)
         painter.drawRect(paint_rect)
 
-        # Flat keys: the dots sit on the centre line (KeyframeItem), and a
+        # Flat keys: the dots sit on the center line (KeyframeItem), and a
         # curve drawn at values the row no longer shows would contradict them.
         if not segments or self.flat_keys:
             return
@@ -1275,7 +1275,7 @@ class ClipItem(DraggableItemMixin, QtWidgets.QGraphicsRectItem):
             peer._sync_geometry()
             peer.update()
         self._drag_mode = None
-        self._pending_zone = None  # an unarmed press is cancelled too
+        self._pending_zone = None  # an unarmed press is canceled too
         self._press_screen_pos = None
         self._drag_peers = []
         self._resize_peers = []
@@ -1301,8 +1301,8 @@ class ClipItem(DraggableItemMixin, QtWidgets.QGraphicsRectItem):
         space between two of its clips.
 
         The gesture is a rigid translation, so one rule is enough: move the
-        clip that vacates space FIRST.  Travelling left, that is the earliest;
-        travelling right, the latest.  Every landing then falls on timeline
+        clip that vacates space FIRST.  Traveling left, that is the earliest;
+        traveling right, the latest.  Every landing then falls on timeline
         the group has already left.  (Ordering alone fixes it -- no consumer
         needs to know why, and both DCC adapters inherit the fix.)
         """
@@ -1543,7 +1543,7 @@ class ClipItem(DraggableItemMixin, QtWidgets.QGraphicsRectItem):
         return float(self._data.start)
 
     def _drag_tooltip_color(self) -> str:
-        """Readout colour — the guide colour while the drag is aligned."""
+        """Readout color — the guide color while the drag is aligned."""
         sq = self._timeline.parent_sequencer
         if self._align_hit and sq.snap_guides_enabled:
             return sq.SNAP_GUIDE_COLOR

@@ -23,7 +23,7 @@ app = setup_qt_application()
 
 class TestFillCellBackground(unittest.TestCase):
     """A delegate must paint the item's BackgroundRole tint itself — the
-    stylesheet style drops it, silently losing per-state colour cues."""
+    stylesheet style drops it, silently losing per-state color cues."""
 
     def _index(self, brush):
         idx = mock.Mock()

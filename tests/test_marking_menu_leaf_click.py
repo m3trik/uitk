@@ -24,7 +24,7 @@ through — so whether a given click works is a *race*, hence "up to four clicks
 This is host-independent logic in the shared ``MarkingMenu`` (uitk), so the
 *grab-held* state reproduces deterministically here with the same
 ``DriveableMarkingMenu`` harness the input-sequence tests use (the press is sent
-straight to the menu, modelling the grab routing) — no flaky real Blender needed.
+straight to the menu, modeling the grab routing) — no flaky real Blender needed.
 ``test_genuine_chord_still_navigates`` is the control: the same press, but with
 nothing clickable under the cursor, is a real chord and *must* still navigate (so
 the fix must not break chords).

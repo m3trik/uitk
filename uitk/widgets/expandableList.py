@@ -298,7 +298,7 @@ class ExpandableList(QtWidgets.QWidget, AttributesMixin):
             # background from -- it came up transparent, showing the desktop
             # through a menu whose root was solid. The property is the QSS
             # hook; WA_StyledBackground is what makes a plain QWidget subclass
-            # honour a background-color rule at all (no paintEvent of its own).
+            # honor a background-color rule at all (no paintEvent of its own).
             self.setProperty("menuSurface", True)
             self.setAttribute(QtCore.Qt.WA_StyledBackground, True)
         self.set_attributes(**self.kwargs)
@@ -494,7 +494,7 @@ class ExpandableList(QtWidgets.QWidget, AttributesMixin):
         CONTAINER the list seats and drives. The distinction is not cosmetic:
         the list consumes the mouse release of anything it considers its own
         item so it can run the interaction itself, and a wrapped row is not
-        its own item -- the row keeps its button behaviour, and consuming its
+        its own item -- the row keeps its button behavior, and consuming its
         release is exactly what stops ``clicked`` from ever firing.
         """
         return _LayoutItems.widgets(self._layout)
@@ -1525,7 +1525,7 @@ class ExpandableList(QtWidgets.QWidget, AttributesMixin):
         is not currently on the trigger item, the sublist, or anywhere
         in its visible descendant tree.  Cascades to nested sublists.
         """
-        # Defense in depth: even with clear() cancelling timers, a queued fire
+        # Defense in depth: even with clear() canceling timers, a queued fire
         # can still land on an item/sublist whose C++ object was deleted —
         # touching it raises RuntimeError. Treat that as "nothing to hide".
         try:

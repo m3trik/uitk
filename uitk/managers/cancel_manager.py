@@ -1,6 +1,6 @@
 # !/usr/bin/python
 # coding=utf-8
-"""Host strategy for cancelling long-running slots.
+"""Host strategy for canceling long-running slots.
 
 uitk owns the *affordance* (Esc, a progress bar, a warning dialog); the host
 owns what cancellation actually costs. Maya can peek the input queue mid-crunch
@@ -50,7 +50,7 @@ class CancelProvider:
     #: Sustained Esc hold (seconds) before the key-state fallback source fires.
     escape_hold_seconds = 0.5
 
-    #: Whether ``rollback=True`` can actually be honoured. Declared rather than
+    #: Whether ``rollback=True`` can actually be honored. Declared rather than
     #: attempted: a *partial* rollback leaves the document in an arbitrary
     #: intermediate state, which is worse than not rolling back at all, so a
     #: host that cannot undo cleanly must say so and let the dispatcher report
@@ -220,7 +220,7 @@ class CancelManager:
 
         The single place a scope is constructed in uitk, so every entry point —
         a ``@Cancelable`` slot, a bare progress bar — gets the same sources and
-        therefore the same Esc behaviour.
+        therefore the same Esc behavior.
         """
         scope = ptk.CancelScope(label or "operation", **kwargs)
         provider = cls.provider()

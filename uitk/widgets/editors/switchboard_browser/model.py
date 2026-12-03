@@ -73,7 +73,7 @@ class SwitchboardBrowserModel(QtCore.QAbstractTableModel):
         self.sb: Switchboard = switchboard
         # Structural entry filter (``pythontk.filter_list`` shell-style
         # patterns). Unlike the user-curated hide lists, filtered entries
-        # are never materialised into the model at all — absent from
+        # are never materialized into the model at all — absent from
         # counts, chips, presets, and the entry-changed signal path.
         self._inc = inc
         self._exc = exc

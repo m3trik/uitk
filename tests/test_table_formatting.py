@@ -1,11 +1,11 @@
 # !/usr/bin/python
 # coding=utf-8
-"""Regression tests for TableWidget's colour formatting.
+"""Regression tests for TableWidget's color formatting.
 
 These two -- ``TableWidget``'s formatting (once ``CellFormatMixin``) and
 ``TreeFormatMixin`` (treeWidget) -- were forked copies of one formatter, and
 the fork has a history of one-sided changes in both directions: ``test_tree_formatting`` covers a
-recursion guard the TREE lacked and the TABLE had, and the colour map below had
+recursion guard the TREE lacked and the TABLE had, and the color map below had
 a key the TABLE had and the TREE lacked. These cases pin the parts that must
 stay in step until the two share a base.
 
@@ -28,13 +28,13 @@ class TestColorMapFormatterNoneEntries(QtBaseTestCase):
     mapped to ``(None, None)``, which is exactly what ``reset`` is -- must not
     touch the item's brushes.
 
-    These pin behaviour rather than fix a bug, and that distinction is worth
+    These pin behavior rather than fix a bug, and that distinction is worth
     recording. The tree copy guards on the raw value (uitk 793f8df,
     2026-03-19); the table copy does NOT, and an audit read that asymmetry as
     an un-back-ported fix. Measured 2026-09-16 it is not one: the table's
     ``ensure_valid_color(None, ...)`` falls back to
     ``_CellFormats.default_colors(item, row, col)``, so the unconditional
-    ``setForeground`` re-assigns the colour the item already had. Same outcome,
+    ``setForeground`` re-assigns the color the item already had. Same outcome,
     different route. What makes it worth a test is that the equivalence is
     incidental -- it rests entirely on that fallback, and anyone "simplifying"
     ``ensure_valid_color`` to return ``None`` for a ``None`` input would turn
@@ -150,7 +150,7 @@ class TestActionColorMapParity(unittest.TestCase):
 
     def test_one_map_one_formatter_core(self):
         """Not two maps kept in step: one, on the shared base -- with the
-        formatter store and colour resolution it drives."""
+        formatter store and color resolution it drives."""
         from uitk.widgets.mixins.item_format import ItemFormatMixin
         from uitk.widgets.tableWidget import TableWidget
         from uitk.widgets.treeWidget import TreeFormatMixin

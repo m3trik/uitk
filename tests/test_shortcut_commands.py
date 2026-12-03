@@ -6,7 +6,7 @@ Covers:
 - Switchboard.register_command / get_command_registry / set_command_shortcut /
   unregister_command, default-unbound listing, override persistence, and live
   binding once a host window exists.
-- ShortcutEditor: the appended "Commands" pseudo-UI, the colour-coded command
+- ShortcutEditor: the appended "Commands" pseudo-UI, the color-coded command
   rows, edit/reset routing through set_command_shortcut, show-all inclusion,
   preset export/import round-trip, and collision detection against commands.
 
@@ -624,7 +624,7 @@ class TestEditorCommands(_SwitchboardFixture):
             self.editor.cmb_ui.itemText(i) for i in range(self.editor.cmb_ui.count())
         ]
         self.assertEqual(items[0], self.editor._ASSIGNED_LABEL)
-        # Special entries are accent-coloured to set them apart from UI names.
+        # Special entries are accent-colored to set them apart from UI names.
         brush = self.editor.cmb_ui.itemData(0, QtCore.Qt.ForegroundRole)
         self.assertIsNotNone(brush)
         self.assertEqual(
@@ -774,7 +774,7 @@ class TestEditorCommands(_SwitchboardFixture):
 
     def test_non_clearable_command_collision_offers_no_clear(self):
         """A clearable=False external command (e.g. the marking-menu activation
-        key, whose on_rebind can't honour an empty sequence) still reports the
+        key, whose on_rebind can't honor an empty sequence) still reports the
         collision but must NOT offer a clear_action that would silently no-op."""
         self.sb.register_command(
             "fixed_activation",
@@ -1128,7 +1128,7 @@ class TestEditorHiddenVisibility(_SwitchboardFixture):
 
     def test_unbound_command_scope_is_app_badge_not_unassigned(self):
         # A command's scope cell is the consistent, non-interactive
-        # application-scoped badge even when UNBOUND — not the grey "assign a
+        # application-scoped badge even when UNBOUND — not the gray "assign a
         # shortcut first" icon (which read inconsistently against a bound
         # command's badge in the Commands view).
         self.sb.register_command("unbound_cmd", lambda: None)  # no sequence → unbound

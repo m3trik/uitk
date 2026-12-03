@@ -103,7 +103,7 @@ class TestStyleSheetOverrides(QtBaseTestCase):
         self.assertEqual(
             StyleSheet.get_variable_px("NOPE_DOES_NOT_EXIST", default=7), 7
         )
-        # Non-numeric (a colour) → default.
+        # Non-numeric (a color) → default.
         self.assertEqual(
             StyleSheet.get_variable_px("PANEL_BACKGROUND", theme="light", default=0), 0
         )
@@ -269,7 +269,7 @@ class TestStyleSheetTemplateEngine(QtBaseTestCase):
 
     def test_a_tooltip_is_grounded_like_a_menu(self):
         """A tooltip is a top-level popup: PANEL_BACKGROUND's alpha read as a
-        washed-out grey under light text. It takes the menu's opaque ground,
+        washed-out gray under light text. It takes the menu's opaque ground,
         dark in every theme. Fixed: 2026-11-25"""
         import re
 

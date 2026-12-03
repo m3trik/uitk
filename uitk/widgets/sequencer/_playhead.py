@@ -56,7 +56,7 @@ class PlayheadItem(HeldGeometryMixin, QtWidgets.QGraphicsItem):
         self._badge_width = max(text_w + 12, 24)
 
     def _badge_hit_x(self) -> float:
-        """Scene x of the playhead's centre line — the hit target's centre."""
+        """Scene x of the playhead's center line — the hit target's center."""
         return self._timeline.time_to_x(self._time)
 
     def _badge_hit_half_width(self) -> float:

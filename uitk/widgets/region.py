@@ -119,7 +119,7 @@ class Region(QtWidgets.QWidget, AttributesMixin, ConvertMixin):
         """
         self.visible_on_mouse_over = value
 
-    #: Qt-property mirror of :attr:`visible_on_mouse_over`, so the behaviour is
+    #: Qt-property mirror of :attr:`visible_on_mouse_over`, so the behavior is
     #: a checkbox in Designer's property editor and round-trips through a
     #: ``.ui`` file. The snake_case property above stays the Python-facing API.
     visibleOnMouseOver = QtCore.Property(
@@ -133,7 +133,7 @@ class Region(QtWidgets.QWidget, AttributesMixin, ConvertMixin):
 
         No-op while authoring a form: a Region whose children vanish the moment
         they are dropped into it can't be laid out. The reveal-on-hover
-        behaviour is a runtime one.
+        behavior is a runtime one.
         """
         if self.is_design_time():
             return

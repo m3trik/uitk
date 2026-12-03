@@ -212,7 +212,7 @@ class MyTool(SlotsBase):
         widget.slot_timeout = 60.0
 ```
 
-Fallback: `ui.default_slot_timeout` applies to slots without either of the above — only honoured when a UI explicitly sets it (the marking menu does not).
+Fallback: `ui.default_slot_timeout` applies to slots without either of the above — only honored when a UI explicitly sets it (the marking menu does not).
 
 **Cancellation is cooperative — the slot must have checkpoints.** Requesting a cancel sets a flag; the slot stops when it next reaches a checkpoint. Two ways to have one, both feeding the same scope:
 
@@ -223,7 +223,7 @@ Fallback: `ui.default_slot_timeout` applies to slots without either of the above
 
 A slot whose body is a single long host call has no checkpoint and therefore cannot be stopped; the warning dialog reports that instead of implying otherwise. Nothing in-process can preempt a native call.
 
-**Host differences** are supplied by a `CancelProvider` registered at startup (`mtk.MayaCancelProvider`, `btk.BlenderCancelProvider`). The provider decides what Esc means, whether progress mirrors into host-native UI, whether `rollback=True` can be honoured (`supports_rollback` — Maya yes, Blender/standalone no), and whether the progress pump excludes queued user input. See [managers/cancel_manager.py](../uitk/managers/cancel_manager.py).
+**Host differences** are supplied by a `CancelProvider` registered at startup (`mtk.MayaCancelProvider`, `btk.BlenderCancelProvider`). The provider decides what Esc means, whether progress mirrors into host-native UI, whether `rollback=True` can be honored (`supports_rollback` — Maya yes, Blender/standalone no), and whether the progress pump excludes queued user input. See [managers/cancel_manager.py](../uitk/managers/cancel_manager.py).
 
 ### `widget.refresh_on_show: bool`
 

@@ -57,7 +57,7 @@ class AttributeSpec:
         section: Optional category label. A builder that groups specs (e.g.
             :class:`uitk.bridge.ParamPanelSlots`) inserts a titled
             :class:`~uitk.widgets.separator.Separator` before the first spec of
-            each new section, so related params read as a labelled block.
+            each new section, so related params read as a labeled block.
             Empty (default) = no divider. Sections are expected contiguous in
             iteration order.
         inline: Render this spec to the RIGHT of the preceding spec instead of
@@ -69,7 +69,7 @@ class AttributeSpec:
             referenced by the same templates as the spec it follows. Ignored on
             the first spec of a registry (nothing to attach to) and on the first
             spec of a section (a section's opening row is its own).
-        placeholder: Grey text shown while a text field is EMPTY, on the
+        placeholder: Gray text shown while a text field is EMPTY, on the
             line-edit kinds (``"str"``, ``"path"``, ``"file"``, ``"files"``). For what
             happens if it is left that way -- an empty field that prompts on
             use, or one that falls back to a computed default -- which is

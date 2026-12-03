@@ -98,7 +98,7 @@ class WindowPanel(QtWidgets.QWidget, AttributesMixin):
         # user-adjusted size survives across sessions. WindowPanel is a plain
         # QWidget (unlike MainWindow, which bakes this in), so its editors
         # previously always reopened at the constructor default; this brings
-        # the same behaviour here without coupling the base to a Switchboard
+        # the same behavior here without coupling the base to a Switchboard
         # (the settings store is injected).
         self._size_initialized = False
         self._fit_pending = False  # the first show's fit, still to run
@@ -173,7 +173,7 @@ class WindowPanel(QtWidgets.QWidget, AttributesMixin):
         frame_layout.addWidget(body, 1)
 
         # The form region — where :meth:`add` puts things: a FormRows (a
-        # labelled row's caption sits to the LEFT of its control, every
+        # labeled row's caption sits to the LEFT of its control, every
         # caption in one column). Created eagerly and placed FIRST in the body
         # so its position is deterministic whatever a subclass appends after
         # it (an output pane, a table) and however late the first ``add``

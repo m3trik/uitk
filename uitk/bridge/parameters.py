@@ -104,7 +104,7 @@ class Parameters(_ParametersInternal):
         Unlike :meth:`scope_spec`, *section* defaults to EMPTY (no divider): a
         titled separator claims every following spec until the next section,
         so a sectioned spec dropped into an unsectioned registry would
-        re-label its neighbours. Returns a FRESH spec per call (the
+        re-label its neighbors. Returns a FRESH spec per call (the
         ``choices`` list is mutable).
         """
         import pythontk as ptk
@@ -257,7 +257,7 @@ class ParamRegistry(object):
         Formatters.python_literal
     )
 
-    #: ``(trigger, governed keys, reason)`` triples the panel greys rows by, or
+    #: ``(trigger, governed keys, reason)`` triples the panel grays rows by, or
     #: ``None`` to leave them to the panel's own ``PARAM_SUPERSESSIONS``.
     SUPERSESSIONS: Optional[Tuple[Tuple[str, Tuple[str, ...], str], ...]] = None
 

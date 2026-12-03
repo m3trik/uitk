@@ -15,7 +15,7 @@ Apply / Reset / Help leave the window open and surface the clicked
 name via :attr:`clicked_button`.
 
 Structured data renders through :meth:`TextViewBox.format_data` --
-colour-coded JSON, the one place the data viewer's look is tuned.
+color-coded JSON, the one place the data viewer's look is tuned.
 
 A live preview (:meth:`TextViewBox.bind_preview`) puts option rows beside the
 text and renders it again on every change: what a tool will write, seen as
@@ -122,8 +122,8 @@ class TextViewBox(WindowPanel):
         "discard": ("Discard", QtWidgets.QDialogButtonBox.DestructiveRole, "Discard"),
     }
 
-    #: Token role -> CSS colour for :meth:`format_data`: the one place the data
-    #: viewer's colour coding is tuned. Drawn from pythontk's dark-theme
+    #: Token role -> CSS color for :meth:`format_data`: the one place the data
+    #: viewer's color coding is tuned. Drawn from pythontk's dark-theme
     #: palettes so it reads like the rest of the ecosystem.
     DATA_COLORS = {
         "key": ptk.Palette.status()["info"][0],  # steel blue
@@ -142,7 +142,7 @@ class TextViewBox(WindowPanel):
 
     @classmethod
     def format_data(cls, data, indent: int = 2) -> str:
-        """*data* as indented, colour-coded JSON HTML (one ``<pre>`` block).
+        """*data* as indented, color-coded JSON HTML (one ``<pre>`` block).
 
         Keys, strings, numbers, ``true`` / ``false`` / ``null`` and punctuation
         each take their :attr:`DATA_COLORS` role. A value JSON cannot encode is

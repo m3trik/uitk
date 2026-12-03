@@ -54,7 +54,7 @@ class NamingConventionEditor:
         convention: The convention to edit; default ``pythontk.NamingConvention``.
         tooltip: ``(key, label) -> str`` for an editable row. Default: a generic
             description of the field and its placement picker.
-        disabled: ``{key: reason}`` -- rows shown greyed out, with *reason* as
+        disabled: ``{key: reason}`` -- rows shown grayed out, with *reason* as
             their tooltip. Such a row is still wired: the convention may be
             shared with another host that CAN apply the entry.
         presets: Offer named snapshots of the convention in the menu's preset

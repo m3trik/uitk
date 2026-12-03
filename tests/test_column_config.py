@@ -411,7 +411,7 @@ class ColumnReorderTest(_ColumnCase):
 
 
 class ColumnFillTest(_ColumnCase):
-    """A column's width behaviour -- fixed, or taking the spare width -- stays
+    """A column's width behavior -- fixed, or taking the spare width -- stays
     with the column wherever it is moved."""
 
     H = QtWidgets.QHeaderView

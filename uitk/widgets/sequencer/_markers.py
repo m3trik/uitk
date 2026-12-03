@@ -336,7 +336,7 @@ class MarkerItem(HeldGeometryMixin, DraggableItemMixin, QtWidgets.QGraphicsItem)
 
         menu.addSeparator()
 
-        # Color picker: the colour shown as its swatch (a person reads a colour, not its hex).
+        # Color picker: the color shown as its swatch (a person reads a color, not its hex).
         swatch = QtGui.QPixmap(14, 14)
         swatch.fill(QtGui.QColor(self._data.color))
         color_action = menu.addAction(QtGui.QIcon(swatch), "Color...")
@@ -404,7 +404,7 @@ class MarkerItem(HeldGeometryMixin, DraggableItemMixin, QtWidgets.QGraphicsItem)
             widget.marker_moved.emit(self._data.marker_id, self._data.time)
 
         if chosen == color_action:
-            # A marker colour is genuinely a one-shot pick, so this keeps the
+            # A marker color is genuinely a one-shot pick, so this keeps the
             # popup rather than embedding an editor -- it just gets uitk's
             # picker instead of the platform dialog. Deliberately minimal
             # sections: a marker has no alpha and no use for an rgb row.
@@ -417,8 +417,8 @@ class MarkerItem(HeldGeometryMixin, DraggableItemMixin, QtWidgets.QGraphicsItem)
                 sections=("swatch", "hsv", "hex"),
                 advanced=(),
             )
-            # ``None`` is a cancelled pick (Escape) or one closed on the opening
-            # colour, and the same colour spelled another way (``#E8A84A`` /
+            # ``None`` is a canceled pick (Escape) or one closed on the opening
+            # color, and the same color spelled another way (``#E8A84A`` /
             # ``#e8a84a``) is no change either: writing it emits
             # ``marker_changed``, which dirties the consumer's store.
             if c is not None and c.isValid() and c != QtGui.QColor(self._data.color):

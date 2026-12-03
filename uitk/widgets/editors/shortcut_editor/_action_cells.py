@@ -32,7 +32,7 @@ class _ActionCellsMixin:
     # ------------------------------------------------------------------
 
     # Opacity for a dimmed (disabled / inert) action icon — the delegate-painted
-    # equivalent of Qt greying a disabled button's icon.
+    # equivalent of Qt graying a disabled button's icon.
     _ACTION_DIM_OPACITY = 0.4
     # Green tint behind a scope icon whose scope differs from its default.
     _SCOPE_MODIFIED_BG = QtGui.QColor(76, 175, 80, 60)
@@ -50,7 +50,7 @@ class _ActionCellsMixin:
     ) -> QtWidgets.QTableWidgetItem:
         """Build a non-selectable, centered icon item for a Scope/Reset cell.
 
-        ``color=None`` paints the icon in the current theme colour; ``dim`` greys
+        ``color=None`` paints the icon in the current theme color; ``dim`` grays
         it (disabled look); ``bg`` is a state tint behind the icon; ``action`` is
         the click descriptor stored under ``_ACTION_ROLE`` (``None`` => an inert
         badge); ``scope`` (stored under ``_SCOPE_ROLE``) lets the edit path read
@@ -91,7 +91,7 @@ class _ActionCellsMixin:
         scope_editable: bool,
         is_command: bool,
     ) -> None:
-        """Render row ``i``'s Scope cell as a centered, colour-coded icon.
+        """Render row ``i``'s Scope cell as a centered, color-coded icon.
 
         Inert states (no key bound, fixed/non-editable key, owner-fixed scope,
         a command's forced Application scope, or a decorator-only scope) paint a
@@ -107,7 +107,7 @@ class _ActionCellsMixin:
             # it to an arbitrary host window (and die if that window closes), so
             # commands are ALWAYS application-scoped. Show a single consistent
             # non-interactive tinted badge in its active state — checked first, so
-            # an *unbound* command reads the same as a bound one (a greyed
+            # an *unbound* command reads the same as a bound one (a grayed
             # "assign first" icon here just looked inconsistent against its bound
             # siblings in the Commands view).
             c = QtGui.QColor(self._COMMAND_TAG_COLOR)

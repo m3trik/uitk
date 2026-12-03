@@ -1,6 +1,6 @@
 # !/usr/bin/python
 # coding=utf-8
-"""Themed form window: Header → labelled rows → output log → Footer.
+"""Themed form window: Header → labeled rows → output log → Footer.
 
 The polished home for "ask for two or more answers the user has to tell
 apart, then do the thing" — the shape a sequence of native pickers handles
@@ -183,7 +183,7 @@ class FormPanel(WindowPanel):
 
         #: objectName -> field widget, in add order.
         self._editors: Dict[str, QtWidgets.QWidget] = {}
-        #: objectName -> the widgets that grey out WITH the field.
+        #: objectName -> the widgets that gray out WITH the field.
         self._companions: Dict[str, list] = {}
         #: objectName -> the ``"check"`` row that can switch it back on.
         self._dependencies: Dict[str, str] = {}
@@ -246,7 +246,7 @@ class FormPanel(WindowPanel):
 
         A value-bearing widget (see ``_FIELD_TYPES``) with an ``objectName``
         is registered under that name: :meth:`values` reads it, its change
-        signal re-validates, and its caption and companions grey out with it.
+        signal re-validates, and its caption and companions gray out with it.
         Anything else is plain content, placed and exposed but not read.
 
         The base's positional parameters are spelled out, in its order, so
@@ -258,7 +258,7 @@ class FormPanel(WindowPanel):
                 back on: the row is live when it was added enabled OR that
                 box is ticked, re-evaluated as it is toggled. A settled row
                 an opt-in reopens needs this, or the opt-in is unreachable —
-                ticking a box beside a row that stays grey does nothing.
+                ticking a box beside a row that stays gray does nothing.
             **kwargs: the setter/signal kwargs of :meth:`WindowPanel.add`.
         """
         if isinstance(x, (list, tuple)):
@@ -349,7 +349,7 @@ class FormPanel(WindowPanel):
           ``items``), ``"check"`` (checkbox whose ``label`` is its own
           text).
         - ``value`` — initial value; for ``"choice"``, the selected entry.
-        - ``placeholder`` — greyed text shown in an empty ``"text"``/``"dir"``/
+        - ``placeholder`` — grayed text shown in an empty ``"text"``/``"dir"``/
           ``"file"`` editor. What LEAVING IT EMPTY does, said where the empty
           field is: an answer the form accepts is not a gap to be explained
           in a tooltip nobody hovers.
@@ -358,7 +358,7 @@ class FormPanel(WindowPanel):
           AND the editor, so it is reachable from wherever the pointer is.
         - ``tooltip`` — pre-formatted rich text, used verbatim in place of
           the ``label``/``hint`` pair a plain hint is composed into.
-        - ``enabled`` — False greys the row out. It still reports its value,
+        - ``enabled`` — False grays the row out. It still reports its value,
           so a settled step ("all paths resolve — nothing to search") stays
           visible with its reason rather than vanishing and leaving a gap.
         - ``enabled_by`` — see :meth:`add`.
@@ -371,7 +371,7 @@ class FormPanel(WindowPanel):
           caption on a question the row beside it already asked. Each is a
           field in full: read by :meth:`values`, re-validating on change,
           exposed as ``panel.<name>``. It shares the host row's enabled
-          state, since the row greys as one.
+          state, since the row grays as one.
 
         This method OWNS the form region: a re-seed clears it, including
         anything :meth:`add` placed there directly since the last one.
@@ -499,7 +499,7 @@ class FormPanel(WindowPanel):
         """Make a companion widget a FIELD in its own right.
 
         It shares its host's cell, so it also shares the host's enabled
-        state (:meth:`FormRows._add_row` greys a row whole) — but its
+        state (:meth:`FormRows._add_row` grays a row whole) — but its
         VALUE is its own: it is read by :meth:`values`, re-validates on
         change, and answers to ``panel.<name>`` like any other field.
 
@@ -523,7 +523,7 @@ class FormPanel(WindowPanel):
         field: the button is the width of its icon instead of its caption,
         and every pixel it gives back goes to the one thing on the row that
         is never wide enough — the path. It still reads as subordinate to
-        the labelled field (it sits INSIDE it), which is what kept the
+        the labeled field (it sits INSIDE it), which is what kept the
         native picker legible when it was a button.
         """
         editor.option_box.add_action(
@@ -554,8 +554,8 @@ class FormPanel(WindowPanel):
         """Re-evaluate every ``enabled_by`` row against its driver checkbox.
 
         The caption and any companion buttons travel with the editor so the
-        whole row greys out and comes back together — a live editor under a
-        greyed label reads as neither.
+        whole row grays out and comes back together — a live editor under a
+        grayed label reads as neither.
         """
         for name, driver_name in self._dependencies.items():
             driver = self._editors.get(driver_name)
@@ -601,7 +601,7 @@ class FormPanel(WindowPanel):
 
         A disabled row reports its value because it is a settled ANSWER, not
         an absent one — "the destination is sourceimages" stays true while
-        the row that says so is greyed. One branch per ``_FIELD_TYPES`` row.
+        the row that says so is grayed. One branch per ``_FIELD_TYPES`` row.
         """
         out = {}
         for name, editor in self._editors.items():
@@ -706,7 +706,7 @@ class FormPanel(WindowPanel):
             self.output.clear()
 
     def set_status(self, text: str, level: Optional[str] = None) -> None:
-        """Footer status line. ``level`` colours it (info/success/warning/error)."""
+        """Footer status line. ``level`` colors it (info/success/warning/error)."""
         self.footer.setStatusText(text, level)
 
     # ------------------------------------------------------------------
@@ -752,7 +752,7 @@ class FormPanel(WindowPanel):
         editor is exactly the "look somewhere else" this panel exists to
         remove. A cancel is an ANSWER, not a failure, so it gets its own
         branch: what the handler got through stays in the pane and the footer
-        says why it stopped, rather than colouring a deliberate stop red.
+        says why it stopped, rather than coloring a deliberate stop red.
 
         Any pass supersedes the one before it, so an armed plan is dropped
         BEFORE the new work starts: a button still offering to commit a

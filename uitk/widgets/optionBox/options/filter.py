@@ -135,7 +135,7 @@ class FilterOption(BinaryToggleOption):
             tooltip_on=tooltip_on,
             tooltip_off=tooltip_off,
             initial=initial_enabled,
-            # gate_wrapped greys out the field itself while the filter is off —
+            # gate_wrapped grays out the field itself while the filter is off —
             # the disabled (red) icon then matches a disabled field, and the
             # toggle button stays clickable (keep-enabled) to re-enable it.
             gate_wrapped=True,

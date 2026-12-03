@@ -1174,7 +1174,7 @@ class TestSwitchboardLinkSpinboxes(QtBaseTestCase):
         self.assertEqual([w.value() for w in self.boxes], [1.0, 1.0, 1.0])
 
     def test_lock_uses_the_channel_box_tints(self):
-        """Locked = desat blue, unlocked = dim grey. NOT ToggleOption's error
+        """Locked = desat blue, unlocked = dim gray. NOT ToggleOption's error
         red — an unlocked field is a normal state, not a fault."""
         from uitk.switchboard.control_groups import (
             _LOCK_ACTIVE_COLOR,
@@ -2958,7 +2958,7 @@ class TestDialogsYieldToBusyCursor(QtBaseTestCase):
             box.close()
 
     def test_a_prompt_with_labelled_buttons_waits_for_its_answer(self):
-        """Every button labelled is no STANDARD button, and the auto-close read
+        """Every button labeled is no STANDARD button, and the auto-close read
         that as a toast: ``sb.confirm(q, yes="Open Page", no="Not Now")`` -- the
         WebXR panel's offer -- closed itself after its reading time and
         answered None, which ``confirm`` reads as "Not Now". Answered after
@@ -2988,7 +2988,7 @@ class TestDialogsYieldToBusyCursor(QtBaseTestCase):
         self.assertEqual(sb.message_box(question, "Go", "Stay"), "Go")
 
     def test_data_view_dialog_renders_colour_coded_json(self):
-        """Every token role takes its DATA_COLORS colour; markup in the data is
+        """Every token role takes its DATA_COLORS color; markup in the data is
         escaped, never rendered."""
         from uitk.widgets.textViewBox import TextViewBox
 

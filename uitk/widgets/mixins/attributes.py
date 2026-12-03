@@ -61,7 +61,7 @@ class AttributesMixin:
         form is being authored — a ``Header`` hides itself beside a native title
         bar, a ``CollapsableGroup`` restores a saved collapsed state — which in
         Designer reads as the widget vanishing or collapsing the moment it is
-        dropped. Guarding that behaviour on this keeps the form showing what was
+        dropped. Guarding that behavior on this keeps the form showing what was
         authored, with no effect on any normal run.
 
         Read from the environment rather than a module global so it survives the

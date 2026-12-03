@@ -18,7 +18,7 @@ moves the selection in time AND value (Shift locks the axis the drag starts
 along; time snaps to the sequencer's snap interval, Ctrl to whole frames);
 two or more selected keys sit in a scale frame -- drag an edge to scale time
 or value about the opposite edge, a corner both (Alt: about the frame's
-centre), the body to move; a tangent handle drags its tangent (Alt breaks
+center), the body to move; a tangent handle drags its tangent (Alt breaks
 it, Shift gives every selected key the same vector); Alt+middle pans,
 Alt+right zooms per axis, the wheel zooms (Ctrl: time only, Shift: value
 only); A frames all, F the selected keys (none: the active range), I keys
@@ -355,7 +355,7 @@ class GraphEditor(SequencerEditor):
         for entry in self._outline:
             for child in entry.get("children", ()):
                 if child.get("color"):
-                    # Parsed here: a colour Qt can't take raises at this call,
+                    # Parsed here: a color Qt can't take raises at this call,
                     # not later inside a paint (where it would fault).
                     self._colors[child["curve_id"]] = QtGui.QColor(child["color"])
         self._page.rebuild()
@@ -1098,7 +1098,7 @@ class GraphEditor(SequencerEditor):
                 dt = new.keys[i].time - old.time
                 dv = new.keys[i].value - old.value
                 # Only what moved: a drag brought back to where it began is
-                # no edit (and a live one is cancelled, not committed).
+                # no edit (and a live one is canceled, not committed).
                 if abs(dt) > 1e-9 or abs(dv) > 1e-12:
                     edits.setdefault(cid, []).append((old.time, dt, dv))
         drag["edits"] = list(edits.items())
@@ -1619,7 +1619,7 @@ class _GraphCanvas(HeldGeometryMixin, QtWidgets.QGraphicsObject):
                 QtCore.QPointF(x, exposed.top()), QtCore.QPointF(x, exposed.bottom())
             )
             f += frames
-        # Value rows, labelled along the viewport's left edge.
+        # Value rows, labeled along the viewport's left edge.
         step = ed.axis.step()
         v_hi = ed.axis.to_value(area.top(), top)
         v_lo = ed.axis.to_value(area.bottom(), top)

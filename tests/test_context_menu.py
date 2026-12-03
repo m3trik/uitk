@@ -453,7 +453,7 @@ class TestContextMenuSurface(QtBaseTestCase):
         Anything still magenta was never painted, so a flyout that shows the
         desktop through fails on ``leaked`` rather than on a colour anyone
         has to eyeball.  The ground is the most common colour rather than the
-        centre pixel: a one-row flyout is mostly text through the middle.
+        center pixel: a one-row flyout is mostly text through the middle.
         """
         magenta = QtGui.QColor(255, 0, 255)
         img = QtGui.QImage(widget.size(), QtGui.QImage.Format_ARGB32)

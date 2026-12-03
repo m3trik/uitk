@@ -505,7 +505,7 @@ class _InputMixin:
         Returns True when the release left a button still held over a
         start/submenu: it is deferred by the tolerance window and the caller must
         consume the event. Returns False for the final all-up release (or a plain
-        single-button release), having cancelled any pending decision first, so
+        single-button release), having canceled any pending decision first, so
         the caller proceeds to navigate (``_sync_menu_to_state``).
         """
         if (

@@ -14,7 +14,7 @@ class _Gates:
 
     # ------------------------------------------------------------------ gating
     #: How a widget whose requirement is unmet is presented. ``"hide"`` removes it
-    #: (the shipped default -- an unusable tool is clutter), ``"disable"`` greys it
+    #: (the shipped default -- an unusable tool is clutter), ``"disable"`` grays it
     #: and explains why in the tooltip (discoverable: the user learns the tool
     #: exists and what to install), ``"show"`` leaves it alone (dev/passthrough).
     UNMET_POLICIES = ("hide", "disable", "show")

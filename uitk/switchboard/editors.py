@@ -60,7 +60,7 @@ class _EditorRegistry:
         # The same editor pinned to the ⌘ Commands view with the UI selector
         # hidden — a focused "global shortcuts" panel (marking-menu activation key
         # + navigation commands). Cached separately from "shortcut_editor" so the
-        # full customiser and this focused view are independent windows.
+        # full customizer and this focused view are independent windows.
         "global_shortcuts": (
             "uitk.widgets.editors.shortcut_editor.registry_editor",
             "ShortcutEditor",

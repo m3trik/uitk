@@ -49,7 +49,7 @@ class BinaryToggleOption(GatingMixin, PersistedOption, ButtonOption):
     group as a "toggle".
 
     Subclasses typically only set ``SETTINGS_APP`` and tweak the default icon /
-    tooltips / gating; the constructor and behaviour live here (see
+    tooltips / gating; the constructor and behavior live here (see
     :class:`ToggleOption` for the full argument reference)."""
 
     SETTINGS_APP = "ToggleOption"
@@ -97,7 +97,7 @@ class BinaryToggleOption(GatingMixin, PersistedOption, ButtonOption):
         self._initial = bool(initial)
         self._is_on = self._initial
 
-        # Gating behaviour (gated widgets, keep-live flag, disabled tint, icon
+        # Gating behavior (gated widgets, keep-live flag, disabled tint, icon
         # swap) lives in GatingMixin — shared by both subclasses.
         self._init_gating(
             gated_widgets=gated_widgets,
@@ -232,7 +232,7 @@ class ToggleOption(BinaryToggleOption):
     Args:
         wrapped_widget: The widget this option is attached to (used for
             objectName-based persistence keying and parenting).
-        icon: Icon name (drawn theme-coloured when on, dimmed-red when off).
+        icon: Icon name (drawn theme-colored when on, dimmed-red when off).
             Defaults to ``"filter"`` since that is the most common toggle
             use-case; pass any other icon name for non-filter toggles.
         icon_off: Optional alternate icon shown in the off state. When omitted
@@ -244,7 +244,7 @@ class ToggleOption(BinaryToggleOption):
         disabled_color: Hex string used to tint the icon when off. Defaults
             to ``pythontk.Palette.status()["error"][0]`` (soft coral red fg).
         active_color: Hex string used to tint the icon when on. ``None``
-            (default) uses the auto theme colour.
+            (default) uses the auto theme color.
         gated_widgets: Optional iterable of widgets to disable while the
             toggle is off. Caller owns lifecycle — toggle does not restore
             gated state on destruction.
@@ -254,7 +254,7 @@ class ToggleOption(BinaryToggleOption):
         keep_enabled_when_wrapped_disabled: When ``True`` (default), the toggle
             button stays clickable even when the wrapped widget is disabled —
             so a toggle that disables its own row can always re-enable it. The
-            container's enabled-sync honours this via the
+            container's enabled-sync honors this via the
             ``keepEnabledWhenWrappedDisabled`` widget property.
         settings_key: Persistence namespace. ``str`` for explicit key,
             ``None`` to auto-derive from the wrapped widget's objectName,

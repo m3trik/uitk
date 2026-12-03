@@ -1,6 +1,6 @@
 # !/usr/bin/python
 # coding=utf-8
-"""Tests for TreeWidget selection behaviour (ctrl_toggle, Ctrl+click deselect)."""
+"""Tests for TreeWidget selection behavior (ctrl_toggle, Ctrl+click deselect)."""
 
 import unittest
 from conftest import QtBaseTestCase
@@ -216,7 +216,7 @@ class TestTreeWidgetCtrlToggle(QtBaseTestCase):
     # -- Ctrl+click adds unselected item to selection -------------------------
 
     def test_ctrl_click_selects_unselected_item(self):
-        """Ctrl+click on an unselected item adds it to selection (standard Qt behaviour)."""
+        """Ctrl+click on an unselected item adds it to selection (standard Qt behavior)."""
         tree = self._make_tree(ctrl_toggle=True)
         item0 = tree.topLevelItem(0)
         item1 = tree.topLevelItem(1)

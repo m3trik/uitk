@@ -2471,7 +2471,7 @@ class TestDisableOption(QtBaseTestCase):
     def test_disabled_field_reads_empty_and_restores_on_enable(self):
         """The point of the button: a disabled value must not be readable.
 
-        Every consumer reads the field through ``text()`` — a greyed-out field
+        Every consumer reads the field through ``text()`` — a grayed-out field
         that still answered "LD_" would be silently applied by any slot that
         didn't know about this button.
         """
@@ -2909,7 +2909,7 @@ class TestResetOption(QtBaseTestCase):
         self.assertTrue(sb.isEnabled())
 
     def test_click_while_bypassed_restores_regardless_of_modifier(self):
-        # While bypassed the greyed row's only live control must not be a
+        # While bypassed the grayed row's only live control must not be a
         # confusing no-op: any click (plain or modified) restores.
         sb, opt = self._make(default=0.0, start=5.0)
         opt.set_bypassed(True)
@@ -2922,7 +2922,7 @@ class TestResetOption(QtBaseTestCase):
         self.assertTrue(sb.isEnabled())
 
     def test_bypass_button_stays_clickable_while_widget_disabled(self):
-        # Bypass greys out the wrapped widget, which cascade-disables every
+        # Bypass grays out the wrapped widget, which cascade-disables every
         # option button via the container's enabled-sync. The reset button
         # itself must stay enabled, or the user can never click it to restore.
         sb, opt = self._make(default=0.0, start=5.0)
@@ -3539,7 +3539,7 @@ class TestOptionMenuClickableRows(QtBaseTestCase):
         static = OptionMenuOption(menu_items=[("X", lambda: None)])
         self.assertIsNone(static._menu, "OptionMenuOption built its menu eagerly")
 
-        # First access materialises it (and populates static rows).
+        # First access materializes it (and populates static rows).
         self.track_widget(ctx.menu)
         self.track_widget(static.menu)
         self.assertIsNotNone(ctx._menu)

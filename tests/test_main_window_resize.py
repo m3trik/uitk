@@ -213,7 +213,7 @@ class TestLayoutActivationIsLeavesUp(QtBaseTestCase):
     """
 
     def _nested_window(self, depth=4):
-        """A window with *depth* nested layouts, each labelled by its level."""
+        """A window with *depth* nested layouts, each labeled by its level."""
         log = []
         central = QtWidgets.QWidget()
         central.setLayout(_RecordingLayout("level0", log))

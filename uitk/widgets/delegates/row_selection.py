@@ -3,7 +3,7 @@
 """Opt-in delegate for views whose cells carry their own background.
 
 The default QSS selection is a filled blue
-(``QAbstractItemView::item:selected``), which obliterates colour-coded
+(``QAbstractItemView::item:selected``), which obliterates color-coded
 cell backgrounds — color swatches in
 :class:`uitk.widgets.editors.color_mapping_editor.ColorMappingEditor`,
 status palettes in

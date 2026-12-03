@@ -78,7 +78,7 @@ class BrowserBase(QtBaseTestCase):
         self.sb.settings.branch("ui_browser").clear()
         self.browser = SwitchboardBrowser(self.sb)
         # Match production: the browser is meant to be shown. When hidden,
-        # the optimisation in ``_defer_full_refresh`` short-circuits the
+        # the optimization in ``_defer_full_refresh`` short-circuits the
         # row-widget rebuild — that's correct for the "browser is closed"
         # case but would make tests of post-signal updates fail since the
         # test harness never opens a window.
@@ -1020,7 +1020,7 @@ class TagCellRenderingAndPerf(BrowserBase):
         """The browser delegate must let the global QSS ``:selected``
         styling paint through.  Stripping ``State_Selected`` (the
         ``RowSelectionBorderDelegate`` opt-in pattern, for editors with
-        colour-coded cells like ``ColorMappingEditor``) would hide the
+        color-coded cells like ``ColorMappingEditor``) would hide the
         standard blue selection fill the user expects on the browser.
         Locked in to catch a future re-inheritance.
         """
@@ -1246,7 +1246,7 @@ class EntryFilterStructural(QtBaseTestCase):
 
     Unlike the user-curated hide lists (which filter *rows* and can be
     toggled from the Show combo), the entry filter is an embed-time policy:
-    excluded entries are never materialised into the model at all — absent
+    excluded entries are never materialized into the model at all — absent
     from counts, chips, presets, and (critically) from the entry-changed
     signal path. Host apps use it to keep non-standalone UIs out of the
     launcher (e.g. tentacle hides the marking menu's ``*#startmenu*`` /

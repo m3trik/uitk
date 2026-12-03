@@ -148,7 +148,7 @@ class TestColorSwatchClickBehavior(QtBaseTestCase):
 
     @patch("uitk.widgets.editors.color_editor.ColorEditorPopup")
     def test_single_click_does_not_open_dialog(self, mock_dialog_cls):
-        """Single click must NOT open the colour editor."""
+        """Single click must NOT open the color editor."""
         from uitk.widgets.colorSwatch import ColorSwatch
 
         swatch = self.track_widget(
@@ -164,7 +164,7 @@ class TestColorSwatchClickBehavior(QtBaseTestCase):
 
     @patch("uitk.widgets.editors.color_editor.ColorEditorPopup")
     def test_double_click_opens_the_colour_editor(self, mock_dialog_cls):
-        """Double click should open uitk's colour editor.
+        """Double click should open uitk's color editor.
 
         Patched at its DEFINING module rather than at a name on ``colorSwatch``:
         the swatch imports it inside the handler, so there is no module-level

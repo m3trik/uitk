@@ -561,7 +561,7 @@ class MainWindow(
         Idempotent (the backing store is a ``WeakSet``) and self-pruning when
         the menu is destroyed, so callers can register on every show without
         bookkeeping. Called by :meth:`Menu.showEvent` the first time a menu
-        materialises as a popup. See :meth:`menus` for retrieval.
+        materializes as a popup. See :meth:`menus` for retrieval.
         """
         if menu is not None:
             self._menus.add(menu)
@@ -687,7 +687,7 @@ class MainWindow(
         Runs immediately if the window has already had its first show (children
         registered via ``register_children``); otherwise defers to
         ``on_first_show``. Use this from a slot class ``__init__`` for
-        cross-widget setup (presets, footer wiring, label colours, …): the
+        cross-widget setup (presets, footer wiring, label colors, …): the
         switchboard can build the slots instance *before* the child widgets
         exist on ``self.ui`` — even eagerly during construction with
         ``slot_source=`` — so touching them in ``__init__`` would raise and

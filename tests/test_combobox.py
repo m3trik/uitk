@@ -859,7 +859,7 @@ class DoubleClickBodyStartsRename(QtBaseTestCase):
         pre-selected text (seen as typed text APPENDING to the old name).
         Qt's own guard against it (``WA_NoMouseReplay``) has been seen not
         to hold — on Windows, with another GUI process active on the same
-        desktop — so the combo recognises the replay itself: same timestamp
+        desktop — so the combo recognizes the replay itself: same timestamp
         as the click it already acted on. A later, genuine press must still
         behave as a press."""
         from qtpy import QtCore, QtGui, QtWidgets
@@ -1431,7 +1431,7 @@ class EditCommitPersistsTypedText(QtBaseTestCase):
         self.assertEqual(combo.itemData(0), 1)
 
     def test_empty_text_is_emitted_but_never_committed(self):
-        """Clearing the line edit and pressing Enter is a cancelled rename:
+        """Clearing the line edit and pressing Enter is a canceled rename:
         the signal still fires (callers use it to react/veto) but a blank
         item row is never valid, so the item keeps its name."""
         combo = self._editing_combo()
@@ -1515,7 +1515,7 @@ class PrefixOnlyFormatsWhatTheCallerOmitted(QtBaseTestCase):
         self.assertEqual(shown, ["Stingray PBS", "q95", "R (inv)"])
 
     def test_the_convenience_form_still_formats_and_stores_the_token(self):
-        """The behaviour the substitution exists for must be untouched."""
+        """The behavior the substitution exists for must be untouched."""
         from uitk.widgets.comboBox import ComboBox
 
         combo = self.track_widget(ComboBox())

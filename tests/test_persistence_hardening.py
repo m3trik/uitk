@@ -412,7 +412,7 @@ class TestComboPopulateClobber(QtBaseTestCase):
 
 class TestLineEditPersistence(QtBaseTestCase):
     """A registered *plain* (unpromoted) ``QLineEdit`` saves on ``textChanged``
-    and restores its value across sessions — the line-edit analogue of the combo
+    and restores its value across sessions — the line-edit analog of the combo
     coverage above. Closes a coverage gap (text widgets had no persistence test).
     """
 

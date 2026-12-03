@@ -51,7 +51,7 @@ Switchboard(
 | Signal | Payload | Fires when |
 |:---|:---|:---|
 | `on_ui_registered` | `str` | A new UI enters `ui_registry` via `register()` |
-| `on_ui_loaded` | `str` | A UI actually materialises in `loaded_ui` (once per UI, any load path) |
+| `on_ui_loaded` | `str` | A UI actually materializes in `loaded_ui` (once per UI, any load path) |
 | `on_ui_tags_changed` | `str` | `save_ui_tags()` persisted tags for an existing UI |
 | `on_handler_entries_changed` | `str` (handler attr) | A launchable handler's entry set may have changed |
 | `on_handler_entry_changed` | `str, str` (handler, entry) | One entry's live state (visibility/status) changed |
@@ -470,7 +470,7 @@ HANDLERS = {"ui": UiHandler}   # merged with any `handlers` arg at construction
 
 ### Hosting it in an application
 
-An application's behaviour comes in through `host=`, never a subclass: a `MarkingMenuHost`
+An application's behavior comes in through `host=`, never a subclass: a `MarkingMenuHost`
 (main window, shortcut window, parenting, mouse buttons, the activation binding, key events),
 with `PureMarkingMenuHost` as the plain-Qt default. A launcher's half (start, defer, the live
 menu, teardown, report) is `MarkingMenuLaunchHost`. Both are in [MARKING_MENU.md](MARKING_MENU.md).
@@ -832,7 +832,7 @@ The remaining public top-level symbols (`uitk/__init__.py` → `DEFAULT_INCLUDE`
 | `PanelRenames`, `PreviewController`, `PreviewSession` | [§ Panel seams](#panel-seams--panelrenames-previewcontroller--previewsession) |
 | `FooterApply` | [Widgets § Footer](WIDGETS.md) — the Apply button a dry run arms: `arm(commit)`, `disarm()`, `pending` |
 | Sequencer parts — `SequencerEditor`, `TrackEditor`, `GraphEditor`, `ClipItem`, `KeyframeItem`, `RowMetrics`, `HeldGeometryMixin`, `DraggableItemMixin`, `FrameTooltip`, `MenuUtils`, `PatternRegistry`, `TransportControls`, `AttributeColorDialog` | [Widgets § Sequencer package](WIDGETS.md) |
-| Colour editing — `ColorModel` (one observable colour, float HSVA), `ColorEditor` (sections over one model), `ColorEditorPopup`, `ColorRampEditor` (one editor per ramp end), `RampPreview`, `PulseWaveform` / `FadeWaveform` (a keyed channel drawn flat), `GradientSlider` (a channel's live ramp in its groove) | [managers/color_model.py](../uitk/managers/color_model.py), [widgets/editors/color_editor.py](../uitk/widgets/editors/color_editor.py), [widgets/gradient_slider.py](../uitk/widgets/gradient_slider.py) |
+| Color editing — `ColorModel` (one observable color, float HSVA), `ColorEditor` (sections over one model), `ColorEditorPopup`, `ColorRampEditor` (one editor per ramp end), `RampPreview`, `PulseWaveform` / `FadeWaveform` (a keyed channel drawn flat), `GradientSlider` (a channel's live ramp in its groove) | [managers/color_model.py](../uitk/managers/color_model.py), [widgets/editors/color_editor.py](../uitk/widgets/editors/color_editor.py), [widgets/gradient_slider.py](../uitk/widgets/gradient_slider.py) |
 | More editors and menus — `PresetEditor`, `CollisionConflict` (one shortcut-editor conflict), `NamingConventionEditor` (affix rows editing a naming convention in place), `ContextMenu` / `MenuRow` (a `Menu` whose rows open flyouts), `FormPanel` (a themed form window over field specs, with a dry run's Apply) | [Widgets § Editors package](WIDGETS.md); [widgets/editors/naming_convention_editor.py](../uitk/widgets/editors/naming_convention_editor.py), [widgets/context_menu.py](../uitk/widgets/context_menu.py), [widgets/formPanel.py](../uitk/widgets/formPanel.py) |
 | `OverflowIndicator`, `ChoiceOption` | [Widgets](WIDGETS.md) — § Overflow arrows on scroll views, § Option box system |
 | Window and input services — `CursorManager` / `OverrideCursorGuard`, `HostExitGuard`, `ResetGesture`, `FieldVisibility`, `WindowAutoHide` (hide a window once the cursor leaves it after entering) | [Widgets](WIDGETS.md) — § Cursors, § Quitting inside a host, § Built-in Apply / Defaults / Presets bars, § CollapsableGroup; [managers/window_auto_hide.py](../uitk/managers/window_auto_hide.py) |

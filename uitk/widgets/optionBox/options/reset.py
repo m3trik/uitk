@@ -11,7 +11,7 @@ every *Restore Defaults* control (:class:`~uitk.managers.reset_gesture.ResetGest
 * **Ctrl + Shift + Click** forgets that saved default -- back to factory.
 * **Alt or Ctrl + Click** instead **bypasses** the parameter: the option
   snapshots the current value, resets to default *transiently* (the persisted
-  value stays the user's), and greys the widget out; the icon goes the project
+  value stays the user's), and grays the widget out; the icon goes the project
   "error" red so bypassed parameters read at a glance. Clicking a bypassed
   button restores the snapshot and re-enables the widget.
 
@@ -52,7 +52,7 @@ class ResetOption(ButtonOption):
     the current value as the default and Ctrl+Shift forgets it (see the module
     docstring). Hold the bypass modifier (``Alt`` or ``Ctrl`` by default) while
     clicking to toggle *bypass* — snapshot the value, reset to default
-    transiently, and grey the widget out; click the bypassed button again to
+    transiently, and gray the widget out; click the bypassed button again to
     restore.
 
     Args:
@@ -61,7 +61,7 @@ class ResetOption(ButtonOption):
             ``None``, the wrapped widget's window ``StateManager`` is used
             (``window.state.reset(widget)``) — which is also what saving and
             forgetting a default need; an injected ``reset`` has no saved layer.
-        icon: Icon name (theme-coloured normally, ``disabled_color`` while
+        icon: Icon name (theme-colored normally, ``disabled_color`` while
             bypassed).
         tooltip: Tooltip while active. ``None`` builds the grammar tooltip
             (:meth:`ResetGesture.tooltip`).
@@ -130,7 +130,7 @@ class ResetOption(ButtonOption):
         ``reset`` callable has no saved layer and ignores it.
 
         This is the plain-click action; unlike :meth:`set_bypassed` it does not
-        snapshot, grey out, or suppress persistence — the default is the value
+        snapshot, gray out, or suppress persistence — the default is the value
         the user chose, so it should stick.
 
         Resets the *field*, not just its value: every sibling option on the
@@ -179,7 +179,7 @@ class ResetOption(ButtonOption):
         """Bypass (``True``) or restore (``False``) the widget.
 
         Bypassing snapshots the current value, resets it to default
-        *transiently* (the persisted value stays the user's), and greys the
+        *transiently* (the persisted value stays the user's), and grays the
         widget out. Pass ``emit=False`` for a silent change (preset restore,
         tests).
         """
@@ -189,7 +189,7 @@ class ResetOption(ButtonOption):
         self._is_bypassed = new
         w = self.wrapped_widget
         if new:
-            # Snapshot the user's value, reset to default, then grey out.
+            # Snapshot the user's value, reset to default, then gray out.
             self._saved = self._capture_value()
             self._apply_reset(suppress=True)
             if w is not None:
@@ -225,7 +225,7 @@ class ResetOption(ButtonOption):
     # ------------------------------------------------------ ButtonOption hooks
     def setup_widget(self):
         super().setup_widget()  # no-op (callback=None)
-        # Bypass greys out the wrapped widget itself, which would otherwise
+        # Bypass grays out the wrapped widget itself, which would otherwise
         # cascade-disable this very button (via the container's enabled-sync)
         # and trap the toggle. Opt out so the button stays clickable to restore.
         self._widget.setProperty("keepEnabledWhenWrappedDisabled", True)
@@ -233,7 +233,7 @@ class ResetOption(ButtonOption):
         self._apply_visuals()
 
     def _handle_click(self):
-        # While bypassed, any click restores: the greyed row's only live control
+        # While bypassed, any click restores: the grayed row's only live control
         # shouldn't be a confusing no-op (a plain reset would be — the value is
         # already at default).
         if self._is_bypassed:

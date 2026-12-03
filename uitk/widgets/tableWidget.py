@@ -87,7 +87,7 @@ class _ZeroSpacingEditorDelegate(QtWidgets.QStyledItemDelegate):
 
     Does not suppress ``State_Selected`` — the QSS-defined selection
     fill (blue ``BUTTON_HOVER`` by default) paints normally. Tables that
-    want the row-spanning border with transparent selection (so colour-
+    want the row-spanning border with transparent selection (so color-
     coded cell backgrounds remain visible) should set
     :class:`RowSelectionBorderDelegate` as their item delegate instead.
 
@@ -152,7 +152,7 @@ class _ZeroSpacingEditorDelegate(QtWidgets.QStyledItemDelegate):
     def _take_edit_as(self, editor, index) -> Optional[_EditAsRequest]:
         """The request *editor* serves: its own, else the table's pending one
         for *index*, moved onto the editor as it opens. Carried by its editor,
-        a request ends however that editor does -- committed, cancelled, or
+        a request ends however that editor does -- committed, canceled, or
         its row removed under it -- and never waits on for the next edit of
         a cell in the same place."""
         pending = self._request_of(editor)
@@ -196,7 +196,7 @@ class TableWidget(QtWidgets.QTableWidget, MenuMixin, AttributesMixin, ItemFormat
     """Enhanced QTableWidget with cell formatting, sorting, and context menu support."""
 
     # A facade: cell formatting, the scrub gestures, the LMB row drag, the
-    # per-column click behaviour and the context menu's registered actions are
+    # per-column click behavior and the context menu's registered actions are
     # collaborators in ``table_widget_parts`` (``_CellFormats``, ``_ScrubInput``, ``_RowDrag``,
     # ``_CellClicks``, ``_ContextMenu``), each owning its state and holding the
     # table; every public method stays here, and the Qt event handlers ask them.
@@ -483,9 +483,9 @@ class TableWidget(QtWidgets.QTableWidget, MenuMixin, AttributesMixin, ItemFormat
         col_count : int, optional
             Columns to span.  Defaults to ``table.columnCount()``.
         bg : color, optional
-            Background colour.  Defaults to ``rgba(255,255,255,20)``.
+            Background color.  Defaults to ``rgba(255,255,255,20)``.
         fg : color, optional
-            Foreground colour.  Defaults to ``#999``.
+            Foreground color.  Defaults to ``#999``.
         bold : bool
             Whether the label is bold.
         font_delta : int
@@ -689,7 +689,7 @@ class TableWidget(QtWidgets.QTableWidget, MenuMixin, AttributesMixin, ItemFormat
             return
         gesture = self._drag.finish(event)
         # A drag ending on the cell it started from still emits ``clicked``;
-        # the drag dispatch below owns every row it travelled, so the click
+        # the drag dispatch below owns every row it traveled, so the click
         # must not fire that row's action a second time.
         with self._clicks.suppressed(gesture.was_drag):
             super().mouseReleaseEvent(event)
@@ -807,7 +807,7 @@ class TableWidget(QtWidgets.QTableWidget, MenuMixin, AttributesMixin, ItemFormat
         For a column of figures written for reading -- ``"900 KB"`` sorts after
         ``"2 MB"`` as text -- give the number as *key* (``None`` sorts first).
         Replaces the cell's item the first time, keeping its tooltip, user data
-        and colours; re-keys it in place after. Read-only unless *editable*.
+        and colors; re-keys it in place after. Read-only unless *editable*.
 
         Returns:
             The cell's item.
@@ -1197,10 +1197,10 @@ class TableWidget(QtWidgets.QTableWidget, MenuMixin, AttributesMixin, ItemFormat
         if config is not None:
             config.restore()
 
-    # -- Row colour tags ---------------------------------------------------
+    # -- Row color tags ---------------------------------------------------
 
     def enable_row_tags(self, settings=None, settings_key=None, defaults=None):
-        """Show per-row colour tags as a strip down the left edge.
+        """Show per-row color tags as a strip down the left edge.
 
         The shared :class:`~uitk.widgets.row_tags.RowTags`, as
         ``TreeWidget.enable_row_tags``: tag rows with ``set_tag``, offer the

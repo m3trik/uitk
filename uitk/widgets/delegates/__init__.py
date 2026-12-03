@@ -2,7 +2,7 @@
 """Item-view delegates — reusable ``QStyledItemDelegate`` subclasses.
 
 :class:`~uitk.widgets.delegates.row_selection.RowSelectionBorderDelegate` is
-the base (row-spanning selection border for views with colour-coded cells);
+the base (row-spanning selection border for views with color-coded cells);
 the in-cell capture delegates build on it:
 
 * :mod:`uitk.widgets.delegates.shortcut_capture` — double-click a cell to

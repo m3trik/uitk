@@ -16,7 +16,7 @@ Reusable by any ``QTableWidget`` / ``QTableView`` column via
 through the delegate's ``captured(row, col, value)`` signal and decide how
 to persist it.
 
-Two delegate flavours, matching the shortcut-capture module:
+Two delegate flavors, matching the shortcut-capture module:
 
 * :class:`ChoiceCaptureDelegate` — default cell painting.
 * :class:`BorderedChoiceCaptureDelegate` — also paints the row-spanning
@@ -79,7 +79,7 @@ class ChoiceCaptureDelegate(QtWidgets.QStyledItemDelegate):
 
     def setEditorData(self, editor, index):
         value = index.data() or ""
-        # Honour a stored value that isn't one of the canonical choices
+        # Honor a stored value that isn't one of the canonical choices
         # (e.g. a user-typed custom category) without dropping it.
         if value and editor.findText(value) < 0:
             editor.addItem(value)
@@ -171,7 +171,7 @@ class BorderedChoiceCaptureDelegate(ChoiceCaptureDelegate, RowSelectionBorderDel
     :class:`~uitk.widgets.delegates.row_selection.RowSelectionBorderDelegate`
     as their general delegate, so the choice column keeps the same
     transparent-selection outline instead of the QSS blue fill. Edit
-    behaviour resolves to :class:`ChoiceCaptureDelegate`; ``paint`` to
+    behavior resolves to :class:`ChoiceCaptureDelegate`; ``paint`` to
     :class:`RowSelectionBorderDelegate` (both share the single
     ``QStyledItemDelegate`` Qt base, so the MRO is unambiguous).
     """

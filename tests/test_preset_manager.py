@@ -1411,7 +1411,7 @@ class TestBuiltinTier(QtBaseTestCase):
     def test_wire_combo_shadowed_builtin_is_not_italicised(self):
         # A user preset that shadows a built-in of the same name is editable, so
         # it must NOT be marked read-only (italic). The batched built-in
-        # detection must honour the shadow (in built-in AND in user => user),
+        # detection must honor the shadow (in built-in AND in user => user),
         # matching source() semantics.
         from uitk.widgets.comboBox import ComboBox
 
@@ -1499,7 +1499,7 @@ class TestBuiltinTier(QtBaseTestCase):
         self.assertEqual(combo.maximumHeight(), 19, "explicit max height clobbered")
 
     def test_menu_is_cursor_centred_without_chrome(self):
-        # The ⋯ menu (Rename / Open / Delete) is a plain action list: centred on
+        # The ⋯ menu (Rename / Open / Delete) is a plain action list: centered on
         # the cursor, no header / footer / apply-defaults chrome.
         from uitk.widgets.optionBox.options.option_menu import ContextMenuOption
 

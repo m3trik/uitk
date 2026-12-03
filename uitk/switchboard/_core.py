@@ -110,7 +110,7 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
     # Emitted from ``_resolve_ui`` after a UI has been loaded and added
     # to ``loaded_ui``. Distinct from ``on_ui_registered`` (registry
     # population) — this one fires once per UI when it actually
-    # materialises, regardless of which code path triggered the load
+    # materializes, regardless of which code path triggered the load
     # (browser launch button, marking menu, direct loaded_ui access).
     # UiHandler uses it to wire visibility-change tracking centrally,
     # so a UI shown via *any* path participates in row-state refresh.
@@ -168,7 +168,7 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
             on_missing_slot: ``callable(widget)`` invoked when ``connect_slot``
                 finds no slot for a signal-bearing widget. ``None`` is silent
                 (production default); set ``UITK_MARK_MISSING_SLOTS`` to install
-                the built-in grey-out marker.
+                the built-in gray-out marker.
         """
         super().__init__(parent)
         self.logger.setLevel(log_level)
@@ -199,7 +199,7 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
 
         # Missing-slot policy hook: callable(widget) invoked when connect_slot finds no
         # slot for a signal-bearing widget. None = silent (production default). Setting
-        # UITK_MARK_MISSING_SLOTS in the environment installs the built-in grey-out
+        # UITK_MARK_MISSING_SLOTS in the environment installs the built-in gray-out
         # marker (a live "not-yet-built" map for development).
         if on_missing_slot is None and os.getenv("UITK_MARK_MISSING_SLOTS"):
             on_missing_slot = self.mark_missing_slot
@@ -1844,7 +1844,7 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
         A thin batch wrapper over the option-box ``ResetOption`` (see
         ``widget.option_box.set_reset``): for every resolved widget it adds a
         small icon button beside the field that resets it to its registry
-        default on click, or *bypasses* it to default (greyed, restorable) on
+        default on click, or *bypasses* it to default (grayed, restorable) on
         Alt/Ctrl+click. The default is resolved from the UI's ``StateManager``
         at click time, so no per-field wiring is needed. Bypass is
         non-persistent — each session starts with every field active.
@@ -2010,7 +2010,7 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
         """Keep *targets* enabled exactly while *trigger*'s value satisfies
         *condition* — a declarative dependency, wired once.
 
-        The one-line answer to "grey this out when it can't apply": a lower-level
+        The one-line answer to "gray this out when it can't apply": a lower-level
         choice (output format, a master checkbox, a mode combo) makes some other
         control irrelevant, and the panel should say so instead of leaving a
         live dial the export ignores. Replaces the pattern of a per-trigger slot
@@ -2082,9 +2082,9 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
         """Keep *targets* on screen exactly while *trigger*'s value satisfies
         *condition* -- :meth:`enable_when`'s visibility twin.
 
-        Greying out says "this exists but does not apply"; hiding says "this
+        Graying out says "this exists but does not apply"; hiding says "this
         does not exist for what you chose". A KTX2 encoder dial with PNG
-        selected, a GLB-only optimisation with no GLB being written, an FBX
+        selected, a GLB-only optimization with no GLB being written, an FBX
         preset on a USD export: the panel is smaller and reads truer without
         them. Same rule grammar, same order-independence, same bulk refresh
         (:meth:`refresh_dependencies`), same conflict report::
@@ -2119,12 +2119,12 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
             Union[Callable[[Any], Any], Dict[str, Callable[[Any], Any]]]
         ] = None,
     ) -> Callable[[], None]:
-        """Keep *targets*' text derived from *sources* — a self-labelling widget,
+        """Keep *targets*' text derived from *sources* — a self-labeling widget,
         wired once.
 
-        The text counterpart of :meth:`enable_when`: that one answers "grey this out
+        The text counterpart of :meth:`enable_when`: that one answers "gray this out
         when it can't apply", this one answers "say what this will do". A control
-        whose behaviour is configured elsewhere — an option box, a mode combo —
+        whose behavior is configured elsewhere — an option box, a mode combo —
         reads as a mystery until it names its own outcome, and on a marking menu
         there is no dialog to read first::
 
@@ -2192,7 +2192,7 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
         """Keep *targets*' VALUE derived from *sources* — a control that follows
         the dials it stands for, wired once.
 
-        The third of the declarative family: :meth:`enable_when` answers "grey
+        The third of the declarative family: :meth:`enable_when` answers "gray
         this out when it can't apply", :meth:`text_from` "say what this will
         do", and this one "say WHICH of my presets you are on". The case it
         exists for is a summary control the user can also drive around: a
@@ -2314,7 +2314,7 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
 
         Yields:
             ``update(value=None, text=None) -> bool`` — returns ``False``
-            if the user cancelled (Esc-hold). In task-indicator mode,
+            if the user canceled (Esc-hold). In task-indicator mode,
             call with no arguments to advance the marquee.
 
         Determinate example::
@@ -2323,7 +2323,7 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
                 for i, item in enumerate(items):
                     process(item)
                     if not update(i + 1):
-                        break  # user cancelled
+                        break  # user canceled
 
         Task-indicator example::
 
@@ -2406,7 +2406,7 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
                 ``None`` or ``0`` keeps it up until dismissed. A box with
                 buttons always waits for its answer.
             background (bool/float/str): Controls the label background.
-                ``True`` uses default dark grey at 50% opacity,
+                ``True`` uses default dark gray at 50% opacity,
                 ``False`` disables the background,
                 a ``float`` 0–1 sets opacity (default 0.5),
                 a CSS color ``str`` is used verbatim.
@@ -2463,7 +2463,7 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
             monospace: Use a monospace body font. Default ``False``.
             word_wrap: Wrap long lines. ``False`` enables horizontal
                 scrolling for tabular content. Default ``True``.
-            background: Body background colour. Same semantics as
+            background: Body background color. Same semantics as
                 :meth:`message_box`. Default ``False`` (widget default).
             parent: Anchor widget. Defaults to ``self.parent()``. The
                 viewer reparents to ``parent.window()`` so it survives
@@ -2561,7 +2561,7 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
         size=(720, 560),
         parent=None,
     ):
-        """Show structured *data* as colour-coded JSON in a text viewer.
+        """Show structured *data* as color-coded JSON in a text viewer.
 
         The shared viewer for tool-authored data -- scene metadata, manifests,
         records -- so every caller gets the same look
@@ -2601,7 +2601,7 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
         a value json cannot encode is written as its ``str``.
 
         Returns:
-            The written path, or ``None`` when the user cancelled.
+            The written path, or ``None`` when the user canceled.
         """
         return self._dialogs.save_data_dialog(data, title, path, parent)
 
@@ -2666,7 +2666,7 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
             filter_description: Label for the file-type filter.
 
         Returns:
-            The chosen file path, or *None* if the dialog was cancelled.
+            The chosen file path, or *None* if the dialog was canceled.
 
         Example:
             path = save_file_dialog(
@@ -2702,7 +2702,7 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
             text: Pre-filled text (e.g. the current value for rename).
             parent: Optional parent widget for correct modality and
                 positioning.  Accepts any ``QWidget``.
-            placeholder: Greyed-out hint shown when the field is empty.
+            placeholder: Grayed-out hint shown when the field is empty.
             validate: Optional ``callable(text) -> bool``.  While it
                 returns ``False`` the OK button stays disabled and a
                 brief *error_text* is shown beneath the field.
@@ -2711,7 +2711,7 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
 
         Returns:
             str: The stripped text the user entered, or ``None`` if the
-            dialog was cancelled or closed.
+            dialog was canceled or closed.
         """
         return _Dialogs.input_dialog(
             title, label, text, parent, placeholder, validate, error_text
@@ -2744,7 +2744,7 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
 
         Returns:
             list[str]: The selected entries, or ``[]`` if the dialog was
-                cancelled or nothing was picked.
+                canceled or nothing was picked.
         """
         return _Dialogs.list_input_dialog(items, title, label, parent, multi, selected)
 
@@ -2757,7 +2757,7 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
         validate: Callable = None,
         message: str = "",
     ) -> Optional[dict]:
-        """Show a modal form of labelled rows and return ``{name: value}``.
+        """Show a modal form of labeled rows and return ``{name: value}``.
 
         The multi-field twin of :meth:`input_dialog`, for the case a sequence
         of single-purpose dialogs handles badly: **two or more answers the
@@ -2765,7 +2765,7 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
         to back are the same widget with different captions, so which one is
         "search here" and which is "write here" lives entirely in a title
         bar — and the answer changes when one of them is skipped. Side by
-        side and labelled, there is nothing to confuse and no order to
+        side and labeled, there is nothing to confuse and no order to
         remember.
 
         The window is a :class:`~uitk.widgets.formPanel.FormPanel`, so it
@@ -2795,7 +2795,7 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
 
         Returns:
             dict|None: ``{name: value}`` for every row, or None when the
-            dialog was cancelled or closed.
+            dialog was canceled or closed.
 
         Example:
             paths = sb.form_dialog(
@@ -3383,7 +3383,7 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
             clearable: When False, the editor never offers to *clear* this
                 command's key to resolve a collision (it reports the conflict as
                 coexisting, non-breaking). For an externally-owned binding whose
-                ``on_rebind`` cannot honour an empty sequence — e.g. the marking
+                ``on_rebind`` cannot honor an empty sequence — e.g. the marking
                 menu's activation key, which must always stay bound — so the
                 "Clear conflicting" path doesn't silently no-op.
             bind: When False the register does **not** create a host ``QShortcut``
@@ -3400,7 +3400,7 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
             value_getter: ``() -> str`` returning the command's live current
                 sequence, read from the external owner rather than command
                 settings (which are never written for a ``bind=False`` entry). So
-                the editor shows + colours the real, externally-held state.
+                the editor shows + colors the real, externally-held state.
 
         Returns:
             The command *name*.
@@ -3428,7 +3428,7 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
         """Registry entries for every command, in the slot-shortcut entry shape.
 
         Each entry carries ``"command": True`` so the editor renders it under the
-        "Commands" pseudo-UI with a colour-coded tag and routes edits through
+        "Commands" pseudo-UI with a color-coded tag and routes edits through
         :meth:`set_command_shortcut`. Reuses :meth:`_Shortcuts._build_shortcut_entries` for
         identical default/override resolution.
         """
@@ -3575,7 +3575,7 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
         return self._slots.get_slot_from_widget(widget, wrap)
 
     def mark_missing_slot(self, widget):
-        """Built-in ``on_missing_slot`` hook: grey the widget + explain in its tooltip.
+        """Built-in ``on_missing_slot`` hook: gray the widget + explain in its tooltip.
 
         Gives a live "not-yet-built" map during development (installed by setting
         ``UITK_MARK_MISSING_SLOTS`` in the environment, or passed explicitly as the

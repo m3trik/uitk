@@ -210,7 +210,7 @@ class ExternalAppHandler(BaseHandler):
 
         Apps opt in by declaring an entry point in their own package
         metadata — no host edits required to surface a new app. Two
-        groups are recognised by default:
+        groups are recognized by default:
 
         * ``uitk.external_apps`` — launched in a subprocess (safe default).
         * ``uitk.external_apps.in_process`` — launched in the current
@@ -1421,7 +1421,7 @@ class ExternalAppHandler(BaseHandler):
     def _show_in_process(self, widget, name: Optional[str] = None) -> None:
         """Prepare the widget then show + raise + activate.
 
-        Centralised so every launch path produces a visible window —
+        Centralized so every launch path produces a visible window —
         the browser, a slot's launch button, an ``instance.launch(...)``
         call from a Python console all behave the same.
         """

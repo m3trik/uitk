@@ -19,7 +19,7 @@ actually touches, backed by plain callables:
   *sequence* means "clear"; a provider whose store cannot represent an unbound
   entry (e.g. :class:`ShortcutManager`) simply ignores it.
 
-Cosmetic / behavioural hints (all optional) are plain attributes the editor
+Cosmetic / behavioral hints (all optional) are plain attributes the editor
 reads via ``getattr`` — the real-Switchboard path never carries them, so it is
 byte-for-byte unchanged:
 
@@ -176,7 +176,7 @@ class RegistrySwitchboardFacade:
         """Commit an editor edit for *method* in *ui*'s group.
 
         An empty *sequence* is the editor's "clear" (reset-to-unbound); whether
-        that is honoured is the provider's call — ``apply_binding`` receives it
+        that is honored is the provider's call — ``apply_binding`` receives it
         verbatim.
         """
         group = ui.objectName() if isinstance(ui, _GroupUI) else (ui or "")

@@ -41,7 +41,7 @@ class _VersionGate:
         """*spec* as a requirement when it states a version range, else None.
 
         None for a bare name and for anything the reader does not parse (a VCS
-        or file URL): those keep the unversioned behaviour.
+        or file URL): those keep the unversioned behavior.
         """
         if not spec:
             return None

@@ -24,7 +24,7 @@ class ValueBarDelegate(QtWidgets.QStyledItemDelegate):
         color: The bar's fill (any QColor spelling); default the palette's highlight.
         gradient: ``[(position 0..1, color), ...]``: the track shows this
             gradient and the value is a marker on it -- for a value that is a
-            point on a scale the gradient draws (a colour temperature).
+            point on a scale the gradient draws (a color temperature).
         decimals: Places in the text (when no *formatter*).
         formatter: ``value -> text`` instead.
         ghost_role: An item data role holding a second value, drawn as a

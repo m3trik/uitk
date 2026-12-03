@@ -548,7 +548,7 @@ class _Shortcuts:
             if override is not None:
                 current = override
             scope_override = settings_value(f"{settings_key}.scope")
-            # Only honour overrides that map to a known scope. Anything else
+            # Only honor overrides that map to a known scope. Anything else
             # (legacy bad data, manual edits, mis-typed values) is ignored so
             # the user falls back to the decorator default rather than a
             # stuck/garbage scope label.
@@ -698,7 +698,7 @@ class _Shortcuts:
 
         # Empty/None scope is treated identically: fall through to the
         # existing override (if any) or the decorator default. This keeps
-        # the read and write paths aligned — neither persists nor honours
+        # the read and write paths aligned — neither persists nor honors
         # a "" scope. Stored overrides are also validated against the
         # known scope set so legacy bad data can't sneak through.
         if scope and scope in SCOPE_NAME_TO_CONTEXT:
@@ -794,7 +794,7 @@ class _Shortcuts:
     # (``show_prev_ui``, ``repeat_last``). Registered in code via
     # :meth:`register_command`, they surface in the shortcut editor exactly
     # like slot shortcuts (the editor lists them under a "Commands"
-    # pseudo-UI with a colour-coded "no UI" tag) and persist their overrides
+    # pseudo-UI with a color-coded "no UI" tag) and persist their overrides
     # under the Switchboard's own settings, namespaced ``shortcuts.Commands.*``
     # — the same key shape a UI uses, just rooted at ``self._sb.settings``
     # instead of a per-UI branch. This is the registry path that lets a
@@ -898,7 +898,7 @@ class _Shortcuts:
             entry["command"] = True
             # An externally-owned binding (bind=False) reads its live current
             # value from the owner, not command settings (never written for it),
-            # so the editor shows + colours the real state (e.g. the marking
+            # so the editor shows + colors the real state (e.g. the marking
             # menu's current activation key).
             getter = commands.get(entry["method"], {}).get("value_getter")
             if getter is not None:
@@ -1096,7 +1096,7 @@ class _Shortcuts:
         )
         shortcut = QtWidgets.QShortcut(QtGui.QKeySequence(sequence), parent)
         shortcut.setContext(context)
-        # Match the prior GlobalShortcut behaviour: one fire per physical press,
+        # Match the prior GlobalShortcut behavior: one fire per physical press,
         # never auto-repeat while the chord is held (a held "repeat last" would
         # otherwise machine-gun the action).
         shortcut.setAutoRepeat(False)
@@ -1173,7 +1173,7 @@ class _Shortcuts:
         Reads the host-namespaced prefix (see :meth:`shortcut_ns`) so a Maya
         session's deferred-bind scan ignores Blender's overrides. One settings
         scan, so the (per-UI, XML-parsing) :meth:`get_static_shortcut_registry`
-        is only paid for UIs the user has actually customised — not every
+        is only paid for UIs the user has actually customized — not every
         registered UI. The ``commands`` branch is skipped: it's the command
         store, not a UI.
         """
@@ -1201,7 +1201,7 @@ class _Shortcuts:
         Wired to ``on_ui_loaded``; runs the scan once, the first time a visible
         host window is available (so the standins have a valid owner). Skips
         already-built UIs — their real shortcuts own the keys — and is a no-op
-        when nothing is customised.
+        when nothing is customized.
         """
         if self.deferred_slots_scanned:
             return

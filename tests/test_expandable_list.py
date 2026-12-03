@@ -583,7 +583,7 @@ class TestExpandableList(QtBaseTestCase):
         )
 
         # Deliver a Hide to the WINDOW only — the list/UI are left visible,
-        # modelling the spontaneous hide where descendants get no QHideEvent.
+        # modeling the spontaneous hide where descendants get no QHideEvent.
         QtWidgets.QApplication.sendEvent(self.window, QtCore.QEvent(QtCore.QEvent.Hide))
 
         self.assertTrue(
@@ -715,7 +715,7 @@ class TestExpandableList(QtBaseTestCase):
         list's ``showEvent`` now force-collapses the whole hierarchy before
         re-displaying, so a missed hide can never leak an open sublist forward.
 
-        Modelled by leaving a sublist explicitly shown (no hide delivered at
+        Modeled by leaving a sublist explicitly shown (no hide delivered at
         all) and then re-showing the root list — the strongest form of "the
         hide was missed".
         """
@@ -1627,7 +1627,7 @@ class TestWrappedItems(QtBaseTestCase):
 
         The list consumes the release of anything it drives so it can run the
         interaction itself. A wrapped row is NOT driven -- it keeps its own
-        button behaviour -- so consuming its release silently killed every
+        button behavior -- so consuming its release silently killed every
         option-box row in every panel. Asserted by CLICKING, because the
         membership detail this rides on is exactly what changed underneath.
         """

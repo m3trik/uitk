@@ -71,12 +71,12 @@ class AttributeColorDialog(ColorMappingDialog):
     Extends :class:`ColorMappingDialog` with sequencer-specific sections
     (Common / Scene / Display) and dynamic *active_attrs* discovery.  The
     attribute vocabulary is the host's: uitk supplies only its own display rows
-    (:data:`DISPLAY_COLORS`), so a DCC passes its channel names and colours in.
+    (:data:`DISPLAY_COLORS`), so a DCC passes its channel names and colors in.
 
     Parameters:
         defaults (Mapping[str, object]): Factory-default ``{attr_name: color}``
             for the host's attributes; a value is anything whose ``str()`` is a
-            colour (``"#E06666"``, a ``pythontk.Color``), so
+            color (``"#E06666"``, a ``pythontk.Color``), so
             ``ptk.Palette.channels()`` passes as is.
         common_attrs (list): Attribute names always displayed regardless of
             scene content.
@@ -152,7 +152,7 @@ class AttributeColorDialog(ColorMappingDialog):
         """The persisted attribute color map, without opening a dialog.
 
         Parameters:
-            defaults (Mapping[str, object]): The host's factory colours, as
+            defaults (Mapping[str, object]): The host's factory colors, as
                 :class:`AttributeColorDialog` takes them; the user's saved
                 choices win over them.
 
@@ -360,7 +360,7 @@ class _AudioScrub:
 
 
 class _HeaderPane:
-    """The left pane's behaviour: its width -- snapped closed below a
+    """The left pane's behavior: its width -- snapped closed below a
     threshold, remembered across sessions -- and the background menu that
     brings hidden tracks back."""
 
@@ -746,11 +746,11 @@ class SequencerWidget(QtWidgets.QSplitter, AttributesMixin):
         dimmed : bool
             If True the track label is rendered with reduced contrast.
         italic : bool
-            If True the track label text is italicised (e.g. missing objects).
+            If True the track label text is italicized (e.g. missing objects).
         color : str, optional
             Hex background tint for the track header (e.g. status severity).
         text_color : str, optional
-            Hex foreground colour for the track header text.
+            Hex foreground color for the track header text.
         """
         return self._rows.add_track(name, icon, dimmed, italic, color, text_color)
 
@@ -1301,7 +1301,7 @@ class SequencerWidget(QtWidgets.QSplitter, AttributesMixin):
     def snap_to_keys(self, value: bool):
         self._snapping.to_keys = bool(value)
 
-    #: Guide colour — deliberately distinct from every clip/attribute colour.
+    #: Guide color — deliberately distinct from every clip/attribute color.
     SNAP_GUIDE_COLOR = "#FFD24A"
 
     def alignment_times(
@@ -1324,7 +1324,7 @@ class SequencerWidget(QtWidgets.QSplitter, AttributesMixin):
                 falling inside the span is dropped, so a drag never aligns
                 to a stale alias of the very content it is moving.  Clips
                 and keys on the same track OUTSIDE the span stay valid
-                (end-to-start butting against neighbours still works).
+                (end-to-start butting against neighbors still works).
         """
         return self._snapping.alignment_times(
             exclude_clip_ids, exclude_times, exclude_spans
@@ -1386,7 +1386,7 @@ class SequencerWidget(QtWidgets.QSplitter, AttributesMixin):
 
     def add_flat_spans_option(self, editor: SequencerEditor) -> None:
         """Offer :attr:`mark_flat_spans` in *editor*'s Display options (an
-        editor whose curves honour it)."""
+        editor whose curves honor it)."""
         editor.add_option(
             "flat_spans",
             "Mark Flat Spans",
@@ -1404,7 +1404,7 @@ class SequencerWidget(QtWidgets.QSplitter, AttributesMixin):
 
         Set this ``True`` after connecting a slot to
         ``zone_context_menu_requested``.  For backward compatibility the
-        legacy private ``_zone_menu_connected`` attribute is still honoured
+        legacy private ``_zone_menu_connected`` attribute is still honored
         as a fallback when this property has not been set explicitly.
         """
         if self._zone_menu_enabled is not None:
@@ -1814,7 +1814,7 @@ class SequencerWidget(QtWidgets.QSplitter, AttributesMixin):
         return self._scale_box.refresh()
 
     def clear_key_scale_box(self) -> None:
-        """Remove the scale box, cancelling a drag it still owns.
+        """Remove the scale box, canceling a drag it still owns.
 
         Cheap when there is nothing up: this runs from ``_refresh_all``, on
         every zoom, scroll and rebuild.

@@ -260,12 +260,12 @@ class _DesignerPluginInternal:
             summary = summary[: cls._TOOLTIP_LIMIT - 1].rstrip() + "…"
         return summary
 
-    #: Edge length of a rasterised widget-box icon, in pixels.
+    #: Edge length of a rasterized widget-box icon, in pixels.
     _ICON_PX = 22
 
     @classmethod
     def _icon_cache_dir(cls, group: str) -> str:
-        """Directory holding one group's rasterised widget-box icons.
+        """Directory holding one group's rasterized widget-box icons.
 
         Keyed by group so two packages publishing a same-named icon (uitk's
         ``list`` and a downstream package's) can't overwrite each other's. In
@@ -287,7 +287,7 @@ class _DesignerPluginInternal:
         downstream package that called ``IconManager.register_icon_dir`` gets
         its own icons for free. An absolute path is taken as-is.
 
-        Then the rasterisation: uitk ships SVG, but ``registerCustomWidget``'s
+        Then the rasterization: uitk ships SVG, but ``registerCustomWidget``'s
         ``icon`` argument does not go through Qt's SVG icon engine — hand it an
         ``.svg`` and the entry renders with no icon at all, silently. Bitmaps
         load, so the resolved icon is written out as a PNG.

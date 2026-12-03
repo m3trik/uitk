@@ -1,6 +1,6 @@
 # !/usr/bin/python
 # coding=utf-8
-"""A form any layout can hold: labelled rows built the way a Menu is built.
+"""A form any layout can hold: labeled rows built the way a Menu is built.
 
 The form region of :class:`~uitk.widgets.windowPanel.WindowPanel`, lifted out
 so it can sit inside a window rather than only BE one -- a page of a stacked
@@ -40,7 +40,7 @@ class FormRows(QtWidgets.QWidget, AttributesMixin):
 
     def __init__(self, parent: Optional[QtWidgets.QWidget] = None):
         super().__init__(parent)
-        # A QFormLayout, so a labelled row's caption sits to the LEFT of its
+        # A QFormLayout, so a labeled row's caption sits to the LEFT of its
         # control and every caption shares one column (the fields line up).
         self._rows_layout = QtWidgets.QFormLayout(self)
         self._rows_layout.setContentsMargins(0, 0, 0, 0)
@@ -54,7 +54,7 @@ class FormRows(QtWidgets.QWidget, AttributesMixin):
             QtWidgets.QFormLayout.AllNonFixedFieldsGrow
         )
         self._rows_layout.setRowWrapPolicy(QtWidgets.QFormLayout.DontWrapRows)
-        #: widget -> the widgets that grey out WITH it: its caption, then any
+        #: widget -> the widgets that gray out WITH it: its caption, then any
         #: companions sharing its cell (what a host keeping rows in step reads).
         self._row_widgets: Dict[QtWidgets.QWidget, list] = {}
         #: Every row caption, in add order -- the label column, sized as one
@@ -73,7 +73,7 @@ class FormRows(QtWidgets.QWidget, AttributesMixin):
         return self._rows_layout
 
     def row_widgets(self, widget: QtWidgets.QWidget) -> list:
-        """The widgets that grey out with *widget*: its caption, then its
+        """The widgets that gray out with *widget*: its caption, then its
         companions."""
         return list(self._row_widgets.get(widget, ()))
 
@@ -115,7 +115,7 @@ class FormRows(QtWidgets.QWidget, AttributesMixin):
                 ``label``/``hint`` composition.
             companions: Widgets that share the field cell (a Browse button
                 beside a path field, an action beside the button it belongs
-                to) and grey out with it.
+                to) and gray out with it.
             label_align: Where the caption's TEXT sits inside the column its
                 plate fills -- ``"left"`` (default), ``"right"``, ``"center"``,
                 or a Qt alignment.
@@ -295,7 +295,7 @@ class FormRows(QtWidgets.QWidget, AttributesMixin):
         the base QLabel's border but keeps its opaque plate (a panel body is
         translucent; a transparent caption would read against the viewport
         behind the window) -- and mirrors the control's enabled state at add
-        time so a settled row greys out whole.
+        time so a settled row grays out whole.
         """
         companions = list(companions)
         tip = self._row_tooltip(label, hint, tooltip)

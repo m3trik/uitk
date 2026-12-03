@@ -33,7 +33,7 @@ class TestValueBarDelegate(QtBaseTestCase):
         return table, item
 
     def pixel(self, table, fraction):
-        """The colour at *fraction* along the cell's bar track, mid-height."""
+        """The color at *fraction* along the cell's bar track, mid-height."""
         rect = table.visualItemRect(table.item(0, 0))
         track = rect.adjusted(3, 4, -3, -4)
         x = int(track.left() + fraction * track.width())

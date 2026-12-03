@@ -63,8 +63,8 @@ class _CenteredIconDelegate(QtWidgets.QStyledItemDelegate):
     inconsistently when the row height changes.
 
     This delegate lets the base draw the cell background (selection,
-    focus, alternating colours), but suppresses the default icon /
-    text paint and renders the icon manually at the cell's centre.
+    focus, alternating colors), but suppresses the default icon /
+    text paint and renders the icon manually at the cell's center.
     """
 
     def paint(self, painter, option, index):
@@ -165,15 +165,15 @@ class TableActions:
             contain:
 
             - **icon** (*str*) — SVG icon name (required).
-            - **color** (*str | None*) — Hex colour for the icon;  ``None``
-              uses the current theme colour.
+            - **color** (*str | None*) — Hex color for the icon;  ``None``
+              uses the current theme color.
             - **tooltip** (*str*) — Tooltip text.
             - **action** (*callable(row, col)*) — Called on click.
             - **icon_size** (*tuple[int, int]*) — Override icon size
               (default ``(14, 14)``).
-            - **background** (*str | None*) — Hex colour for the cell
+            - **background** (*str | None*) — Hex color for the cell
               background.
-            - **foreground** (*str | None*) — Hex colour for the cell
+            - **foreground** (*str | None*) — Hex color for the cell
               foreground / text.
         header_icon : str, optional
             Icon name displayed in the column header.

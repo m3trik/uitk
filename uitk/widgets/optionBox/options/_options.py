@@ -496,9 +496,9 @@ class GatingMixin:
     * it swaps its own icon to a "disabled" tint while inactive,
     * it reports state changes via a ``toggled(bool)`` signal.
 
-    These are exactly the behaviours :class:`ToggleOption` and
+    These are exactly the behaviors :class:`ToggleOption` and
     :class:`DisableOption` need, and that :class:`ResetOption`'s bypass mode
-    re-implements by hand. Centralising them here keeps the "disable the parent
+    re-implements by hand. Centralizing them here keeps the "disable the parent
     widget but keep my button live" pattern correct and DRY everywhere.
 
     Consumers must:
@@ -524,9 +524,9 @@ class GatingMixin:
     ) -> None:
         self._gated_widgets = list(gated_widgets)
         self._gate_wrapped = bool(gate_wrapped)
-        # Both state colours are centralized here (disabled defaults to the
+        # Both state colors are centralized here (disabled defaults to the
         # project error red) yet fully overridable per option; ``active_color``
-        # ``None`` keeps the auto theme colour.
+        # ``None`` keeps the auto theme color.
         self._disabled_color = disabled_color or _DEFAULT_DISABLED_COLOR
         self._active_color = active_color
         self._keep_enabled_when_wrapped_disabled = bool(

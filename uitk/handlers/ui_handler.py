@@ -176,7 +176,7 @@ class UiHandler(BaseHandler):
     def _on_ui_loaded(self, name: str) -> None:
         """Hook for ``Switchboard.on_ui_loaded`` — wire visibility tracking.
 
-        Fires once per UI when it first materialises in ``loaded_ui``.
+        Fires once per UI when it first materializes in ``loaded_ui``.
         We grab the just-loaded widget and connect its ``on_show`` /
         ``on_hide`` to ``_notify_entries_changed`` so the browser
         receives row-refresh signals regardless of who triggered the
@@ -218,7 +218,7 @@ class UiHandler(BaseHandler):
         """True if :meth:`get` would resolve *name* to a UI — without building it.
 
         Hook for the switchboard's :meth:`Switchboard.ui_name_resolves`
-        so destination resolution (nav-button click + auto-hide) can recognise UIs
+        so destination resolution (nav-button click + auto-hide) can recognize UIs
         this handler produces. Base = a registered file stem; subclasses extend it
         for non-file sources (``MayaUiHandler`` adds its native-menu names), and
         the switchboard's ``get_ui`` then builds such a name through :meth:`get`
@@ -796,7 +796,7 @@ class UiHandler(BaseHandler):
         Tags are split into inherited (filename + source-directory) and
         file-backed (``<uitk_tags>`` XML) so the browser can render them
         with the existing inherited-vs-file UX. Only file tags are
-        editable; that's signalled by passing ``file_tags`` (vs ``None``).
+        editable; that's signaled by passing ``file_tags`` (vs ``None``).
         The description is the file's root ``accessibleDescription``. A UI
         built in code (kind ``"ui_built"``) has no file: no file tags, no
         description, and it is never built to find them.

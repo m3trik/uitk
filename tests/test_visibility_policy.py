@@ -7,7 +7,7 @@
 2. Nav auto-hide — a ``MenuButton`` whose ``target`` doesn't resolve against the UI
    registry hides itself.
 3. Missing-slot policy hook — ``connect_slot``'s no-slot branch invokes the switchboard's
-   ``on_missing_slot`` hook (production default: None/no-op; ``mark_missing_slot`` greys).
+   ``on_missing_slot`` hook (production default: None/no-op; ``mark_missing_slot`` grays).
 4. ``Switchboard.gate`` — the explicit, slot-called availability gate for a tool whose
    external app / plugin / optional package isn't installed, rendered per the persisted
    ``unmet_policy`` ("hide" / "disable" / "show").

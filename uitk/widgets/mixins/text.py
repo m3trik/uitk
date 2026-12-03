@@ -12,7 +12,7 @@ from typing import Optional, Union
 
 from qtpy import QtWidgets, QtCore
 
-#: A region whose newlines HTML already honours, so a ``<br>`` would double
+#: A region whose newlines HTML already honors, so a ``<br>`` would double
 #: them. Captured (not consumed) so :func:`re.split` hands the block back.
 _PRESERVED_REGION = re.compile(r"(<pre\b.*?</pre>)", re.IGNORECASE | re.DOTALL)
 
@@ -70,10 +70,10 @@ class RichTextFormatter:
     def _load_log_colors() -> dict:
         """Return pythontk's logging severity palette, or ``{}`` if unavailable.
 
-        Sourced from pythontk's logging colours so the message boxes, text
+        Sourced from pythontk's logging colors so the message boxes, text
         views, footers, and console logs all share one palette. Optional at
         this layer — a minimal environment without pythontk falls back to the
-        per-token literal colours in :attr:`PREFIX_SEVERITY`.
+        per-token literal colors in :attr:`PREFIX_SEVERITY`.
         """
         try:
             from pythontk.core_utils.logging_mixin import LoggingMixin
@@ -82,7 +82,7 @@ class RichTextFormatter:
         except Exception:  # noqa: BLE001 -- pythontk logging optional at this layer.
             return {}
 
-    #: Severity -> colour. SSoT = pythontk's logging colours; ``{}`` falls
+    #: Severity -> color. SSoT = pythontk's logging colors; ``{}`` falls
     #: back to the per-token literals in :attr:`PREFIX_SEVERITY`.
     # ``.__func__`` unwraps the staticmethod: a bare ``staticmethod`` object is
     # not directly callable before Python 3.10, and this runs at class-body time.
@@ -114,7 +114,7 @@ class RichTextFormatter:
 
     @classmethod
     def prefix_styles(cls) -> dict:
-        """Map each level-prefix token to its coloured ``<hl>`` span."""
+        """Map each level-prefix token to its colored ``<hl>`` span."""
         return {
             token: f'<hl style="color:{cls.LOG_COLORS.get(key, fallback)};">{token}</hl>'
             for token, (key, fallback) in cls.PREFIX_SEVERITY.items()
@@ -143,7 +143,7 @@ class RichTextFormatter:
         break is lost silently. Measured across the six packages 2026-09-10:
         667 rich-text strings carry a real newline, 665 of which want the
         break. The two that do not are one ``__main__`` demo, whose newlines
-        sit inside ``<pre>`` where HTML already honours them.
+        sit inside ``<pre>`` where HTML already honors them.
 
         Two things are therefore left alone: a ``<pre>`` region, and a newline
         an author already wrote a ``<br>`` for (three extapps tooltips wrap
@@ -151,7 +151,7 @@ class RichTextFormatter:
 
         Line endings are normalised first. ``TextViewBox`` shows captured
         subprocess output, which on Windows arrives CRLF, and absorbing before
-        normalising would leave the bare CR to become a second break of its
+        normalizing would leave the bare CR to become a second break of its
         own -- a blank line between every line of a build log.
 
         Parameters:
@@ -233,13 +233,13 @@ class RichTextFormatter:
 
     @classmethod
     def resolve_background(cls, background) -> Optional[str]:
-        """Convert a background parameter to a CSS colour string or ``None``.
+        """Convert a background parameter to a CSS color string or ``None``.
 
         Parameters:
             background: ``False`` / ``0`` -> ``None`` (no background);
-                ``True`` -> opaque default dark grey;
-                ``float`` in [0, 1] -> that opacity on the default dark grey;
-                ``str`` -> returned verbatim (any valid CSS colour).
+                ``True`` -> opaque default dark gray;
+                ``float`` in [0, 1] -> that opacity on the default dark gray;
+                ``str`` -> returned verbatim (any valid CSS color).
         """
         if background is False or background == 0:
             return None
@@ -271,7 +271,7 @@ class RichTextFormatter:
         Parameters:
             string: Raw HTML or plain text.
             align: Alignment used only when *string* has no ``align=``.
-            font_color: Foreground colour. Pass ``None`` or ``""`` to skip.
+            font_color: Foreground color. Pass ``None`` or ``""`` to skip.
             font_size: ``<font size=N>`` value. Pass ``None`` to leave the
                 host widget's native font size in effect.
         """

@@ -135,7 +135,7 @@ class _ParamPanelSlotsInternal(object):
         """Hook: option-box buttons for the output-dir field.
 
         Default = a persisted recent-values history + a directory-browse button.
-        Subclasses override to customise (the Unity bridge uses an option menu of
+        Subclasses override to customize (the Unity bridge uses an option menu of
         project actions instead of the lone browse button).
         """
         self._output_dir_part.configure_options(edit)
@@ -179,7 +179,7 @@ class _ParamPanelSlotsInternal(object):
         self._params_part.fold_section(section, folded)
 
     def _refresh_param_enablement(self) -> None:
-        """Re-evaluate which rows are *in effect*, and grey the rest.
+        """Re-evaluate which rows are *in effect*, and gray the rest.
 
         Called on every template change, every panel show, and every edit of a
         supersession trigger; panels also call it themselves after an action
@@ -416,7 +416,7 @@ class ParamPanelSlots(_ParamPanelSlotsInternal):
     TALL_KINDS: Tuple[str, ...] = ("path", "file", "files", "file_list", "check_list")
 
     # ``(trigger key, governed keys, reason)`` triples: while *trigger* reads
-    # truthy, the *governed* rows grey out with *reason* as their tooltip --
+    # truthy, the *governed* rows gray out with *reason* as their tooltip --
     # the "an Auto toggle takes over the controls it replaces" shape, declared
     # as data. Read from the parameter REGISTRY (``params_module.SUPERSESSIONS``)
     # when it declares them, because which knob supersedes which is a property
@@ -877,14 +877,14 @@ class ParamPanelSlots(_ParamPanelSlotsInternal):
         return {}
 
     def set_param_enabled(self, key: str, enabled: bool, reason: str = "") -> None:
-        """Grey out (or re-enable) one parameter row, with *reason* as its tooltip.
+        """Gray out (or re-enable) one parameter row, with *reason* as its tooltip.
 
         For parameters whose relevance depends on live session state rather
         than on the template -- e.g. a suffix-pairing fallback that the scene's
         explicit set makes moot. Visibility already answers "does this template
         use the knob?" (:meth:`_refresh_param_visibility`); this answers "is it
         in effect right now?", which is a different question and reads better
-        greyed than hidden -- the user can still see the value that *would*
+        grayed than hidden -- the user can still see the value that *would*
         apply, and why it doesn't.
 
         The row container itself stays enabled and carries *reason*: Qt does
@@ -894,8 +894,8 @@ class ParamPanelSlots(_ParamPanelSlotsInternal):
         without every panel registering it.
 
         Another parameter's inline cell (see :meth:`_build_inline_cell`) lives
-        inside this row but is NOT part of it, so it is skipped: greying the
-        value an "Auto" toggle superseded must not grey the toggle sitting
+        inside this row but is NOT part of it, so it is skipped: graying the
+        value an "Auto" toggle superseded must not gray the toggle sitting
         beside it, or the user cannot turn it back off.
         """
         self._params_part.set_param_enabled(key, enabled, reason)
@@ -1160,7 +1160,7 @@ class ParamPanelSlots(_ParamPanelSlotsInternal):
         :meth:`header_menu_items` (each wired to a handler method on this slot),
         and the rich-text help from :meth:`help_spec`.
 
-        Subclasses customise by setting :attr:`HEADER_MENU_ITEMS` /
+        Subclasses customize by setting :attr:`HEADER_MENU_ITEMS` /
         :attr:`HELP_SPEC` (or overriding the two hooks) -- *data, not code*. A
         bridge that needs extra wiring can still override this method wholesale.
         """

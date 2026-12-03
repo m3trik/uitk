@@ -7,7 +7,7 @@ state. Unlike a bare :class:`ToggleOption`, ``DisableOption`` is the semantic
 *inverse*: its "on" state means the wrapped widget is **enabled**, and clicking
 **disables** it (plus any extra ``gated_widgets``). Crucially, the button itself
 stays clickable while the widget is disabled — so the user can always re-enable
-it. The icon tints to the project's "error" colour while disabled, so a disabled
+it. The icon tints to the project's "error" color while disabled, so a disabled
 control reads at a glance.
 
 It uses the universal ``ban`` glyph (a circle with a diagonal slash) by default.
@@ -49,15 +49,15 @@ from .toggle import BinaryToggleOption
 class DisableOption(BinaryToggleOption):
     """Universal disable button — toggles the wrapped widget's enabled state.
 
-    A thin specialisation of :class:`BinaryToggleOption` (a *sibling* of
+    A thin specialization of :class:`BinaryToggleOption` (a *sibling* of
     :class:`ToggleOption`, not a subclass — see the base for why): it defaults to
     gating the wrapped widget (``gate_wrapped=True``), the universal ``ban`` icon,
     and "Enabled / Disabled" tooltips. The button stays live while the widget is
-    disabled (inherited keep-alive behaviour), so re-enabling is always possible.
+    disabled (inherited keep-alive behavior), so re-enabling is always possible.
 
     Args:
         wrapped_widget: The widget to enable/disable.
-        icon: Icon name (default ``"ban"``). Theme-coloured while enabled,
+        icon: Icon name (default ``"ban"``). Theme-colored while enabled,
             tinted ``disabled_color`` while disabled.
         tooltip_on: Tooltip while the widget is enabled.
         tooltip_off: Tooltip while the widget is disabled.
@@ -74,7 +74,7 @@ class DisableOption(BinaryToggleOption):
         disabled_color: Hex tint for the icon while disabled. ``None`` uses the
             project error red.
         active_color: Hex tint for the icon while enabled. ``None`` uses the
-            auto theme colour.
+            auto theme color.
         settings_key: Persistence namespace (see :class:`ToggleOption`). Backs
             both the on/off flag and the held value.
         order: Explicit sort position. See :class:`BaseOption`.

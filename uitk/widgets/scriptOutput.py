@@ -501,7 +501,7 @@ class ScriptOutput(ShortcutGuardMixin, QtWidgets.QTextEdit):
             text: The raw chunk to append.
             level: The ``logging`` level this chunk came from, when the host knows it.
                 Takes precedence over the word/block rules for the lines it creates —
-                so a DEBUG record that merely mentions "error" stays grey. ``None``
+                so a DEBUG record that merely mentions "error" stays gray. ``None``
                 (Maya's reporter mirror, plain ``stdout``) leaves the rules in charge.
         """
         text = ptk.strip_ansi(text)
@@ -632,7 +632,7 @@ if __name__ == "__main__":
         "          \x1b[1;31m^^^^^^^^^^^^^^^^\x1b[0m\n"
         "\x1b[1;35mAttributeError\x1b[0m: \x1b[35m'NoneType' object has no attribute 'data'\x1b[0m\n"
     )
-    # Level beats the words: grey despite saying "error", red despite saying nothing.
+    # Level beats the words: gray despite saying "error", red despite saying nothing.
     w.append_text("DEBUG: checking for error conditions\n", level=logging.DEBUG)
     w.append_text("something went wrong\n", level=logging.ERROR)
     w.show()

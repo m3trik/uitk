@@ -8,7 +8,7 @@ each of these (the same shape as ``widgets/menu_parts/`` for ``Menu``), every
 one owning its own state and reaching the table's public methods through it:
 
 * ``_cell_formats`` -- ``_CellFormats``: the formatters per cell, column and
-  header, column display truncation, and each cell's pre-format colours.
+  header, column display truncation, and each cell's pre-format colors.
 * ``_gestures`` -- the mouse: ``_ScrubInput`` (middle-mouse and wheel scrub),
   ``_RowDrag`` (the left-button drag down a column and its drag-edit fill) and
   ``_CellClicks`` (click actions, click-to-edit, cell-widget forwarding), which

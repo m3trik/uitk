@@ -45,7 +45,7 @@ class _MenuPersistentMode:
 
         self.active = True
 
-        # Block auto-hiding behaviour while in persistent mode
+        # Block auto-hiding behavior while in persistent mode
         menu.prevent_hide = True
         menu.hide_on_leave = False
 
@@ -69,7 +69,7 @@ class _MenuPersistentMode:
 
         original = self.state or {}
 
-        # Restore behaviour flags before removing the hide guard
+        # Restore behavior flags before removing the hide guard
         menu.prevent_hide = original.get("prevent_hide", False)
         menu.hide_on_leave = original.get("hide_on_leave", False)
 
@@ -141,6 +141,6 @@ class _MenuPersistentMode:
     def on_hide_clicked(self) -> None:
         """Handle clicks on the injected Hide button."""
         menu = self._menu
-        # Restore default behaviour, then hide immediately
+        # Restore default behavior, then hide immediately
         menu.disable_persistent_mode()
         menu.hide(force=True)

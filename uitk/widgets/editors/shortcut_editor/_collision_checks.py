@@ -71,7 +71,7 @@ class _CollisionChecksMixin:
 
         ``ui`` may be a UI object or name. Returns:
             True when the caller should proceed with the assignment, False when
-            the user cancelled.
+            the user canceled.
         """
         ui_name = ui if isinstance(ui, str) else self.sb.get_ui(ui).objectName()
         conflicts = self._collect_conflicts(ui_name, method_name, sequence, scope)
@@ -203,7 +203,7 @@ class _CollisionChecksMixin:
         """Detect collisions against other UIs + commands in this Switchboard.
 
         Loaded UIs are checked against their live registry. Unloaded UIs are
-        deliberately *not* skipped: a UI the user has customised carries a
+        deliberately *not* skipped: a UI the user has customized carries a
         **persisted** binding that becomes a real ``QShortcut`` the moment the
         UI loads — or next session — so an application-scoped one silently
         collides into an ambiguous overload that kills *both* shortcuts (the
@@ -235,7 +235,7 @@ class _CollisionChecksMixin:
             if self.sb.loaded_ui.peek(other_ui_name) is None:
                 # Unbuilt UI: its *persisted* bindings still become live
                 # shortcuts on load / next session, so they must be checked —
-                # but only when the user has actually customised the UI (a
+                # but only when the user has actually customized the UI (a
                 # single cheap settings scan), so the static (XML) read isn't
                 # paid for every registered UI. _registry_for never builds.
                 if overridden_unloaded is None:
@@ -307,7 +307,7 @@ class _CollisionChecksMixin:
             ):
                 continue
             # A non-clearable command (e.g. the marking-menu activation key, whose
-            # on_rebind can't honour an empty sequence) keeps its key: report the
+            # on_rebind can't honor an empty sequence) keeps its key: report the
             # conflict as coexisting rather than offering a clear that no-ops.
             clearable = entry.get("clearable", True)
             clear = (
