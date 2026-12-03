@@ -3567,6 +3567,12 @@ _PROBE_UI = """<?xml version="1.0" encoding="UTF-8"?>
 """
 
 
+def _write_probe_ui(folder):
+    """Write :data:`_PROBE_UI` to *folder* as ``probe#submenu.ui``."""
+    with open(os.path.join(folder, "probe#submenu.ui"), "w", encoding="utf-8") as f:
+        f.write(_PROBE_UI)
+
+
 class ProbeSlots:
     """Keeps its window, as a panel's Slots class does."""
 
@@ -3586,8 +3592,7 @@ class TestOverwriteReplacesTheWindow(QtBaseTestCase):
         super().setUp()
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        with open(os.path.join(tmp.name, "probe#submenu.ui"), "w", encoding="utf-8") as f:
-            f.write(_PROBE_UI)
+        _write_probe_ui(tmp.name)
         self.sb = Switchboard(ui_source=tmp.name, slot_source=ProbeSlots)
         self.addCleanup(lambda: [ui.close() for ui in list(self.sb.loaded_ui.values())])
         self.old = self.sb.loaded_ui.probe_submenu  # kept under both names
@@ -3657,8 +3662,7 @@ class TestADuplicateUiNameLoadsTheFirstFile(QtBaseTestCase):
         for _ in range(2):
             tmp = tempfile.TemporaryDirectory()
             self.addCleanup(tmp.cleanup)
-            with open(os.path.join(tmp.name, "probe#submenu.ui"), "w", encoding="utf-8") as f:
-                f.write(_PROBE_UI)
+            _write_probe_ui(tmp.name)
             dirs.append(tmp.name)
         sb = Switchboard(ui_source=dirs, slot_source=ProbeSlots)
         logger = sb.logger
@@ -3688,8 +3692,7 @@ class TestALoadedUiIsNotBuiltAgain(QtBaseTestCase):
         super().setUp()
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        with open(os.path.join(tmp.name, "probe#submenu.ui"), "w", encoding="utf-8") as f:
-            f.write(_PROBE_UI)
+        _write_probe_ui(tmp.name)
         self.sb = Switchboard(ui_source=tmp.name)
         self.addCleanup(lambda: [ui.close() for ui in list(self.sb.loaded_ui.values())])
         self.announced = []

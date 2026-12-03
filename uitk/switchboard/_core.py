@@ -614,7 +614,7 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
         empty window its Slots class fills), else to the UI the active UI handler
         builds on demand (a name
         :meth:`ui_name_resolves` reports through the handler's ``can_resolve``,
-        e.g. a Maya handler's native menus). A UI with no Slots class is the normal
+        e.g. a host's native menus). A UI with no Slots class is the normal
         case: such a name needs none to resolve. A claimed name the handler fails
         to build raises an ``AttributeError`` naming the handler, not the Slots
         miss. Whichever builds it, the UI is announced once, on
@@ -1057,7 +1057,9 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
                     isinstance(existing, QtWidgets.QMainWindow)
                     and widget is existing.centralWidget()
                 ):
-                    self.logger.debug(f"[{name}] UI already exists. Returning existing.")
+                    self.logger.debug(
+                        f"[{name}] UI already exists. Returning existing."
+                    )
                 else:
                     self.logger.warning(
                         f"[{name}] already loaded: the widget handed to add_ui is "
@@ -2954,7 +2956,7 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
 
         The explicit counterpart to :meth:`apply_visibility_policy`: a slot calls
         this from its ``*_init`` with a plain bool it computed however it likes --
-        an application's install check, ``cmds.pluginInfo(..., loaded=True)``,
+        an application's install check, whether a host plug-in is loaded,
         ``OptionalPackageManager.available("pkg>=1.0")``. Nothing here knows
         about apps, plugins, or packages; the caller owns the question and this
         owns the answer's *presentation*, per :attr:`unmet_policy`.
@@ -3027,8 +3029,8 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
 
         Broader than :meth:`is_registered_ui`: a name resolves if it is a
         registered file stem OR a name the active UI handler can build on demand
-        — e.g. a native Maya menu (``"key"``), which is not a ``.ui`` file but is
-        built by the Maya UI handler on demand.
+        — e.g. a host application's native menu, which is not a ``.ui`` file but
+        is built by that host's UI handler on demand.
         The file-stem-only ``is_registered_ui`` missed those handler-backed,
         lazily-built UIs, which is why a nav button whose ``target`` is a native
         menu fell back to its ``#submenu`` overlay on release (instead of opening
@@ -3047,9 +3049,10 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
         here is what let a click resolve a different (or dead) target than the auto-hide saw.
         Two candidates, the registered base ``target`` preferred:
 
-        * **Base-panel launcher** — a ``target`` that itself resolves to a UI (e.g. the
-          polygons component buttons → the ``"polygons"`` panel; or a category button like
-          ``"key"`` → the native Maya ``key`` menu the Maya UI handler builds on demand).
+        * **Base-panel launcher** — a ``target`` that itself resolves to a UI (e.g. a
+          component button → the panel of that name; or a category button like
+          ``"key"`` → a host's native ``key`` menu, which its UI handler builds on
+          demand).
           This is the original click behavior; preferred so a button that has both a base
           panel and a submenu still opens the base panel on click. Resolvability uses
           :meth:`ui_name_resolves` (file stem OR handler-backed) — not the file-stem-only

@@ -209,10 +209,9 @@ class _Widgets:
         """Every registered UI name: the ``.ui`` files', then the builders' (a
         name both register is listed once; its file wins when it loads)."""
         ui_registry = getattr(self._sb.registry, "ui_registry", None)
+        files = ui_registry.get("filename") if ui_registry is not None else None
         # Two files of a name are listed once: the first registered loads.
-        names = list(
-            dict.fromkeys((ui_registry.get("filename") if ui_registry is not None else None) or [])
-        )
+        names = list(dict.fromkeys(files or []))
         listed = set(names)
         return names + [name for name in self.builders if name not in listed]
 

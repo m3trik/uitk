@@ -1957,23 +1957,9 @@ def _delete_cpp(obj):
     Qt-method access on the wrapper then raises RuntimeError, while plain Python
     attributes (e.g. ``_minimized``) still read off the surviving wrapper.
     """
-    for modname in ("shiboken6", "shiboken2"):
-        try:
-            shiboken = __import__(modname)
-        except ImportError:
-            continue
-        shiboken.delete(obj)
-        return
-    try:  # PyQt fallback
-        import sip
+    from qtpy import shiboken
 
-        sip.delete(obj)
-        return
-    except ImportError:
-        pass
-    # Last resort: deferred-delete + flush.
-    obj.deleteLater()
-    QtCore.QCoreApplication.sendPostedEvents(None, QtCore.QEvent.DeferredDelete)
+    shiboken.delete(obj)
 
 
 class TestHeaderMinimizedRegistryPruning(QtBaseTestCase):

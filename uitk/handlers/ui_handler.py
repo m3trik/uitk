@@ -843,21 +843,12 @@ class UiHandler(BaseHandler):
         return self._descriptions[filepath]
 
     def _inherited_tags_for(self, name: str, filepath: Optional[str]) -> set:
-        """Filename-derived + source-directory inherited tags.
-
-        Mirrors the same computation the browser model used to perform
-        directly; lifted here so handler entries are the source of truth.
+        """Filename-derived + source-directory inherited tags: the ones a
+        loaded window inherits (``Switchboard._source_tags_for``), read
+        without loading it, so handler entries are the source of truth.
         """
         tags = set(self.sb.get_tags_from_name(name) or set())
-        if filepath and self.sb._source_tags:
-            norm = os.path.normpath(os.path.abspath(filepath))
-            for src_dir, src_tags in self.sb._source_tags.items():
-                # is_under also normalizes case, so a registered source dir
-                # whose casing differs from the resolved path still matches.
-                if ptk.FileUtils.is_under(norm, src_dir):
-                    tags.update(src_tags)
-                    break
-        return tags
+        return tags | self.sb._source_tags_for(filepath)
 
     def hosting_handler(self, name: str):
         """Return the registered handler that claims windowing ownership of *name*.

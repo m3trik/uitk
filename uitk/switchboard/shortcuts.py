@@ -757,7 +757,7 @@ class _Shortcuts:
         return disposed
 
     def dispose_slots_shortcuts(self, slots_instance: object) -> int:
-        """Dispose every shortcut bound to *slots_instance*'s slots; returns the count."""
+        """Dispose the shortcuts bound to *slots_instance*'s slots; returns how many."""
         bound = getattr(slots_instance, "_connected_shortcuts", None)
         if not bound:
             return 0
