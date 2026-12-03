@@ -957,11 +957,40 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
         ]
         if dead:
             self._ui_history.remove(dead)
+        self._retire_slots(gone)
+
+    def _retire_slots(self, names) -> None:
+        """Retire the slots instance of each of *names*' base names that no
+        window left in :attr:`loaded_ui` shares, its shortcuts disposed."""
         left = {self.get_base_name(name) for name in self.loaded_ui.keys()}
-        for key in {self.get_base_name(name) for name in gone} - left:
+        for key in {self.get_base_name(name) for name in names} - left:
             if self.slots_instantiated(key):
                 self._shortcuts.dispose_slots_shortcuts(self.slot_instances[key])
                 del self.slot_instances[key]
+
+    def _retire_ui(self, name: str, keep: Optional[QtWidgets.QWidget] = None) -> None:
+        """Take the UI *name* out, for :meth:`add_ui`'s ``overwrite``: every key
+        its window is kept under (attribute access caches a legal name too), the
+        current UI, the history, and its slots instance unless another window of
+        its name is open; the window is closed and deleted when the event loop
+        next runs, after its replacement took any widget of it. *keep*, the
+        widget added under the name again, only leaves the keys.
+        """
+        old = self.loaded_ui.peek(name)
+        del self.loaded_ui[name]
+        if old is None:
+            return
+        for key in [k for k, ui in self.loaded_ui.items() if ui is old]:
+            del self.loaded_ui[key]
+        if old is keep:
+            return
+        if self._current_ui is old:
+            self._current_ui = None
+        self._ui_history.remove([old])
+        self._retire_slots([name])
+        if self._widget_is_alive(old):
+            old.close()
+            old.deleteLater()
 
     def register_ui(self, name: str, build) -> None:
         """Register a UI built in code, as a ``.ui`` file registers one built in
@@ -1001,13 +1030,19 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
         overwrite: bool = False,
         **kwargs,
     ) -> QtWidgets.QMainWindow:
+        """Add *widget* as the UI *name*, wrapped in a ``MainWindow``, and
+        return the window.
+
+        A name already loaded returns its window, unless *overwrite*: then the
+        new window replaces the old one whole (:meth:`_retire_ui`).
+        """
         if name in self.loaded_ui:
             if not overwrite:
                 self.logger.debug(f"[{name}] UI already exists. Returning existing.")
                 return self.loaded_ui[name]
 
             self.logger.debug(f"[{name}] Overwriting existing UI")
-            del self.loaded_ui[name]
+            self._retire_ui(name, keep=widget)
 
         if isinstance(widget, self.registered_widgets.MainWindow):
             return self._add_existing_wrapped_ui(widget, name=name)

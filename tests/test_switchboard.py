@@ -14,10 +14,12 @@ This module tests the Switchboard functionality including:
 Run standalone: python -m tests.test_switchboard
 """
 
+import os
+import tempfile
 import unittest
 from unittest import mock
 
-from conftest import QtBaseTestCase, setup_qt_application
+from conftest import QtBaseTestCase, QtWait, setup_qt_application
 
 # Ensure QApplication exists before importing Qt widgets
 app = setup_qt_application()
@@ -3491,6 +3493,99 @@ class TestFacadeCharacterization(QtBaseTestCase):
             self.assertIsNone(self.sb.save_data_dialog({"a": 1}, "T", "p.json"))
         args = fd.getSaveFileName.call_args[0]
         self.assertEqual(args[1:], ("Save T As", "p.json", "JSON (*.json)"))
+
+
+_PROBE_UI = """<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>probe</class>
+ <widget class="QWidget" name="probe">
+  <layout class="QVBoxLayout" name="verticalLayout">
+   <item>
+    <widget class="QPushButton" name="b000"/>
+   </item>
+  </layout>
+ </widget>
+</ui>
+"""
+
+
+class ProbeSlots:
+    """Keeps its window, as a panel's Slots class does."""
+
+    def __init__(self, **kwargs):
+        self.sb = kwargs["switchboard"]
+        self.ui = self.sb.loaded_ui.probe_submenu
+
+
+class TestOverwriteReplacesTheWindow(QtBaseTestCase):
+    """``add_ui(name, overwrite=True)`` replaces the UI *name* whole: the old
+    window leaves every key it was kept under (the legal name attribute access
+    caches it under too), the current UI and the history, and is deleted once
+    the new one is in place; its Slots instance goes with it unless another
+    window of its name is open, so the new window gets its own."""
+
+    def setUp(self):
+        super().setUp()
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        with open(os.path.join(tmp.name, "probe#submenu.ui"), "w", encoding="utf-8") as f:
+            f.write(_PROBE_UI)
+        self.sb = Switchboard(ui_source=tmp.name, slot_source=ProbeSlots)
+        self.addCleanup(lambda: [ui.close() for ui in list(self.sb.loaded_ui.values())])
+        self.old = self.sb.loaded_ui.probe_submenu  # kept under both names
+
+    def _overwrite(self, widget=None):
+        return self.sb.add_ui(
+            "probe#submenu", widget=widget or QtWidgets.QWidget(), overwrite=True
+        )
+
+    def test_the_old_window_leaves_every_key_and_is_deleted(self):
+        from qtpy import shiboken
+
+        self.sb.current_ui = self.old
+        new = self._overwrite()
+        self.assertIsNot(new, self.old)
+        self.assertIs(self.sb.loaded_ui.peek("probe#submenu"), new)
+        self.assertIs(self.sb.loaded_ui.probe_submenu, new)
+        self.assertIsNot(self.sb.active_ui, self.old)
+        self.assertNotIn(self.old, self.sb.ui_history(inc="probe*"))
+        # A host's event loop runs the deleteLater; the test's pump never does.
+        QtCore.QCoreApplication.sendPostedEvents(None, QtCore.QEvent.DeferredDelete)
+        self.assertFalse(shiboken.isValid(self.old), "the old window was not deleted")
+
+    def test_the_new_window_gets_its_own_slots(self):
+        old_slots = self.sb.get_slots_instance(self.old)
+        new = self._overwrite()
+        slots = self.sb.get_slots_instance(new)
+        self.assertIsNot(slots, old_slots)
+        self.assertIs(slots.ui, new)
+
+    def test_the_slots_stay_while_another_window_of_the_name_is_open(self):
+        old_slots = self.sb.get_slots_instance(self.old)
+        self.sb.add_ui("probe", widget=QtWidgets.QWidget())
+        self._overwrite()
+        self.assertIs(self.sb.slot_instances.peek("probe"), old_slots)
+
+    def test_its_own_widget_moves_to_the_new_window(self):
+        """A host re-wraps the widget it built once (Maya's native menus on
+        ``get(name, reload=True)``): the widget outlives the old window."""
+        from qtpy import shiboken
+
+        inner = self.old.centralWidget()
+        new = self._overwrite(widget=inner)
+        QtCore.QCoreApplication.sendPostedEvents(None, QtCore.QEvent.DeferredDelete)
+        self.assertFalse(shiboken.isValid(self.old))
+        self.assertTrue(shiboken.isValid(inner))
+        self.assertIs(new.centralWidget(), inner)
+
+    def test_a_window_added_again_under_its_own_name_is_kept(self):
+        from qtpy import shiboken
+
+        again = self._overwrite(widget=self.old)
+        self.assertIs(again, self.old)
+        QtWait.pump()
+        self.assertTrue(shiboken.isValid(self.old))
+        self.assertIs(self.sb.loaded_ui.peek("probe#submenu"), self.old)
 
 
 # -----------------------------------------------------------------------------
