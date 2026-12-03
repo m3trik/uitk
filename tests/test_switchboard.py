@@ -585,6 +585,19 @@ class TestSwitchboardDefaultSignals(QtBaseTestCase):
         signals = self.sb.get_default_signals(combo)
         self.assertTrue(len(signals) > 0)
 
+    def test_a_reassigned_table_reaches_the_slot_wiring(self):
+        """A table reassigned on one switchboard is the one its slot wiring
+        reads, as the facade promises -- not the class's. Here it names no
+        signal a button has, so the button gets none."""
+        self.sb.default_signals = {QtWidgets.QPushButton: "no_such_signal"}
+        button = self.track_widget(QtWidgets.QPushButton())
+        self.assertEqual(self.sb.get_default_signals(button), set())
+
+        class _Registered:  # what connect_slot asks: the widget's derived type
+            derived_type = QtWidgets.QPushButton
+
+        self.assertEqual(self.sb._slots._slot_signal(_Registered()), "no_such_signal")
+
 
 class TestSwitchboardAvailableSignals(QtBaseTestCase):
     """Tests for _Slots available signal discovery."""
