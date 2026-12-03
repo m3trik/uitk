@@ -901,15 +901,6 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
                 if source_tags_changed:
                     self.on_handler_entries_changed.emit("ui")
 
-    def load_all_ui(self) -> list:
-        """Extends the 'load_ui' method to load all UI from a given path.
-
-        Returns:
-            (list) QWidget(s).
-        """
-        filepaths = self.registry.ui_registry.get("filepath")
-        return [self.load_ui(f) for f in filepaths]
-
     def load_ui(self, file: str) -> QtWidgets.QMainWindow:
         """Load a UI from the given .ui path via the configured loader delegate."""
         return self._loader.load(file)

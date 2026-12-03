@@ -3296,7 +3296,10 @@ class TestRetiredMixinNames(unittest.TestCase):
     def test_each_mixin_name_points_at_the_switchboard(self):
         import uitk
 
-        mixins = [n for n in uitk.MOVED_NAMES if n.startswith("Switchboard")]
+        # Root names: a ``Switchboard.<member>`` key is a member's move.
+        mixins = [
+            n for n in uitk.MOVED_NAMES if n.startswith("Switchboard") and "." not in n
+        ]
         self.assertEqual(len(mixins), 13)
         for name in mixins:
             with self.subTest(name=name):

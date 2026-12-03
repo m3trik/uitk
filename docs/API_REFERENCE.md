@@ -71,7 +71,6 @@ INIT_SUFFIX = "_init"
 | Method | Purpose |
 |:---|:---|
 | `load_ui(file: str) -> QMainWindow` | Load a `.ui` file via the configured loader delegate (runtime QUiLoader or compiled `_ui.py`) |
-| `load_all_ui() -> list` | Load every UI in the registry |
 | `add_ui(name, widget=None, parent=None, tags=None, path=None, overwrite=False, **kwargs) -> MainWindow` | Wrap a loaded widget in `MainWindow` and register it |
 | `get_ui(ui=None) -> QWidget` | Resolve by name, return current if `None`, pass-through if already a widget |
 | `get_ui_relatives(ui, upstream=False, exact=False, downstream=False, reverse=False) -> list` | Tag-depth-based relatives via shared base name |

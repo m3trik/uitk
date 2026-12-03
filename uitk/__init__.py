@@ -387,6 +387,10 @@ MOVED_NAMES = {
         "uitk.managers.recent_values_store.PinnedValueEntry",
         "1.10.0",
     ),
+    # Removed with no caller left (2026-12-03): the body of a constructor
+    # ``preload`` option dropped in 2023. It loaded every file unregistered,
+    # with no Slots; ``get_ui`` takes a list of names and adds each one.
+    "Switchboard.load_all_ui": ("uitk.Switchboard.get_ui", "1.14.0"),
 }
 
 bootstrap_package(
