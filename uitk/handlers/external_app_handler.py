@@ -1351,7 +1351,9 @@ class ExternalAppHandler(BaseHandler):
 
         if run_mode == "in_process":
             cached = self._in_process_widgets.get(name) if name else None
-            if cached is not None and self._widget_alive(cached):
+            # Qt deletes a widget whatever Python holds (WA_DeleteOnClose,
+            # deleteLater), so a cached one may be a dead wrapper.
+            if cached is not None and Switchboard._widget_is_alive(cached):
                 widget = cached
             else:
                 widget = self._import_entry(cfg["module"], cfg.get("entry"))
@@ -1453,26 +1455,6 @@ class ExternalAppHandler(BaseHandler):
             )
             return result.returncode == 0
         except (OSError, subprocess.TimeoutExpired):
-            return False
-
-    @staticmethod
-    def _widget_alive(widget) -> bool:
-        """Return True if the underlying C++ widget hasn't been deleted.
-
-        Qt deletes C++ widgets independently of Python references (e.g. via
-        ``WA_DeleteOnClose`` or explicit ``deleteLater``); accessing a
-        method on a dead wrapper raises ``RuntimeError``.
-
-        ``AttributeError`` is caught for the same reason
-        ``Switchboard._widget_is_alive`` catches it: some shiboken
-        builds raise that instead for a PARTIALLY-disposed wrapper, and this
-        copy used to let it escape -- so the one case a liveness probe exists
-        for could still propagate out of the cache lookup at :meth:`_cached`.
-        """
-        try:
-            widget.objectName()
-            return True
-        except (RuntimeError, AttributeError):
             return False
 
     @staticmethod
