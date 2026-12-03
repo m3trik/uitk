@@ -1024,15 +1024,7 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
         ui_file_path = path if (path and os.path.isfile(path)) else None
         path = ptk.format_path(path, "path") if path else None
 
-        # Merge source tags from registered directories
-        if path and self._source_tags:
-            norm_path = os.path.normpath(os.path.abspath(path))
-            for src_dir, src_tags in self._source_tags.items():
-                # is_under also normalizes case, so a registered source dir
-                # whose casing differs from the resolved path still matches.
-                if ptk.FileUtils.is_under(norm_path, src_dir):
-                    tags.update(src_tags)
-                    break
+        tags.update(self._source_tags_for(path))
 
         # Merge tags parsed from the .ui file's <property name="uitk_tags">
         # (lazy: read on first request, cached thereafter).
@@ -1243,6 +1235,19 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
         self._ui_tags[name] = tags
         return tags
 
+    def _source_tags_for(self, path: Optional[str]) -> set:
+        """The tags :meth:`register` gave the folder *path* (a ``.ui`` file or
+        its folder) was registered from (``register(tags=...)``); empty for
+        none."""
+        if path and self._source_tags:
+            norm_path = os.path.normpath(os.path.abspath(path))
+            for src_dir, src_tags in self._source_tags.items():
+                # is_under also normalizes case, so a registered source dir
+                # whose casing differs from the resolved path still matches.
+                if ptk.FileUtils.is_under(norm_path, src_dir):
+                    return set(src_tags)
+        return set()
+
     def save_ui_tags(self, path: str, tags: Iterable[str]) -> None:
         """Persist tags into a .ui file as a Designer-safe dynamic property.
 
@@ -1254,10 +1259,15 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
         If ``tags`` is empty, removes the property entirely.
 
         Updates the cached XML tag set, the live MainWindow.tags if the UI
-        is currently loaded, and emits ``on_ui_tags_changed``.
+        is currently loaded -- its file's tags alone: a tag it has from its
+        name, the folder it was registered from or a later edit stays -- and
+        emits ``on_ui_tags_changed``.
         """
         if not path or not os.path.isfile(path):
             raise FileNotFoundError(f"UI file not found: {path}")
+        ui_name = ptk.format_path(path, "name")
+        # Read before the write: the tags a loaded window has from the file.
+        was = set(self._get_ui_tags(ui_name, path))
 
         # Strip leading "#" — the prefix is display-only formatting added
         # by the browser's delegate. Storing "#foo" would round-trip to
@@ -1328,13 +1338,15 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
             )
 
         # Update caches and live state
-        ui_name = ptk.format_path(path, "name")
         self._ui_tags[ui_name] = set(tag_set)
 
         if ui_name in self.loaded_ui:
             ui = self.loaded_ui[ui_name]
+            # A tag the name or the folder gives too stays when the file drops
+            # it: a tool panel's folder tag is what keeps it open.
+            kept = self.get_tags_from_name(ui_name) | self._source_tags_for(path)
             try:
-                ui.edit_tags(reset=True, add=list(tag_set))
+                ui.edit_tags(remove=list(was - tag_set - kept), add=list(tag_set))
             except Exception:
                 self.logger.debug(
                     f"[save_ui_tags] failed to update live tags on '{ui_name}'",

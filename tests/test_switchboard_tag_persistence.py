@@ -193,6 +193,40 @@ class SaveUiTags(QtBaseTestCase):
             )
 
 
+class SaveUiTagsChangesOnlyTheFilesTags(QtBaseTestCase):
+    """A loaded window's tags come from its file, its name, the folder it was
+    registered from and later edits; saving its file's tags changes only the
+    file's. A tool panel's folder tag (``panel``) is what keeps it open."""
+
+    def setUp(self):
+        super().setUp()
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = self.tmp.name
+        self.path = os.path.join(self.dir, "tool.ui")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+        super().tearDown()
+
+    def _loaded(self, file_tags):
+        _write_ui(self.path, "tool", file_tags)
+        sb = Switchboard(log_level="WARNING")
+        sb.register(ui_location=self.dir, tags={"panel"})
+        return sb, sb.loaded_ui.tool
+
+    def test_a_loaded_window_keeps_the_tags_it_has_from_elsewhere(self):
+        sb, ui = self._loaded("old")
+        ui.edit_tags(add="later")
+        self.assertEqual(ui.tags, {"panel", "old", "later"})
+        sb.save_ui_tags(self.path, ["new"])
+        self.assertEqual(ui.tags, {"panel", "new", "later"})
+
+    def test_a_tag_its_folder_gives_stays_when_the_file_drops_it(self):
+        sb, ui = self._loaded("panel,old")
+        sb.save_ui_tags(self.path, [])
+        self.assertEqual(ui.tags, {"panel"})
+
+
 class AddUiMergesXmlTags(QtBaseTestCase):
     def setUp(self):
         super().setUp()
