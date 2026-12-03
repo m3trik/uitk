@@ -614,7 +614,7 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
         empty window its Slots class fills), else to the UI the active UI handler
         builds on demand (a name
         :meth:`ui_name_resolves` reports through the handler's ``can_resolve``,
-        e.g. mayatk's native Maya menus). A UI with no Slots class is the normal
+        e.g. a Maya handler's native menus). A UI with no Slots class is the normal
         case: such a name needs none to resolve. A claimed name the handler fails
         to build raises an ``AttributeError`` naming the handler, not the Slots
         miss. Whichever builds it, the UI is announced once, on
@@ -2351,11 +2351,11 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
         """Adapt the footer ``update`` callable to the shape downstream
         ``progress_callback`` parameters typically expect.
 
-        Handles both ecosystem shapes with one adapter:
+        Handles both shapes with one adapter:
 
-        * ``cb(current, total, message)`` — mayatk pattern
-          (``SceneAnalyzer.analyze``, ``MatUtils.get_mat_info``…).
-        * ``cb(percent)`` — pythontk pattern
+        * ``cb(current, total, message)`` — a stepped task's (the step of a
+          known total, with a line to show).
+        * ``cb(percent)`` — pythontk's
           (``MapCompositor``; expects ``0..100``).
 
         **Auto-syncs the bar's max from the callback's ``total``** so
@@ -2963,8 +2963,8 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
 
         The explicit counterpart to :meth:`apply_visibility_policy`: a slot calls
         this from its ``*_init`` with a plain bool it computed however it likes --
-        ``mtk.MarmosetBridge.APP.available``, ``cmds.pluginInfo(..., loaded=True)``,
-        ``OptionalPackageManager.available("unitytk>=0.0.8")``. Nothing here knows
+        an application's install check, ``cmds.pluginInfo(..., loaded=True)``,
+        ``OptionalPackageManager.available("pkg>=1.0")``. Nothing here knows
         about apps, plugins, or packages; the caller owns the question and this
         owns the answer's *presentation*, per :attr:`unmet_policy`.
 
@@ -3036,8 +3036,8 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
 
         Broader than :meth:`is_registered_ui`: a name resolves if it is a
         registered file stem OR a name the active UI handler can build on demand
-        — e.g. a mayatk native Maya menu (``"key"``), which is not a ``.ui`` file
-        but is produced by ``MayaUiHandler`` from ``MayaNativeMenus.MENU_MAPPING``.
+        — e.g. a native Maya menu (``"key"``), which is not a ``.ui`` file but is
+        built by the Maya UI handler on demand.
         The file-stem-only ``is_registered_ui`` missed those handler-backed,
         lazily-built UIs, which is why a nav button whose ``target`` is a native
         menu fell back to its ``#submenu`` overlay on release (instead of opening
@@ -3058,7 +3058,7 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
 
         * **Base-panel launcher** — a ``target`` that itself resolves to a UI (e.g. the
           polygons component buttons → the ``"polygons"`` panel; or a category button like
-          ``"key"`` → the native Maya ``key`` menu the mayatk handler builds on demand).
+          ``"key"`` → the native Maya ``key`` menu the Maya UI handler builds on demand).
           This is the original click behavior; preferred so a button that has both a base
           panel and a submenu still opens the base panel on click. Resolvability uses
           :meth:`ui_name_resolves` (file stem OR handler-backed) — not the file-stem-only
@@ -3338,7 +3338,7 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
         parented QObject does not die with the Python wrapper that made it.
 
         That is only a leak until the UI is rebuilt in the same session — the
-        dev-reload path (tentacle's ``Settings > Reload Scripts``). Then the
+        dev-reload path (a launcher's Reload Scripts). Then the
         rebuild arms a SECOND shortcut on the same sequence and the same parent,
         which Qt reports as an ambiguous overload and answers by firing NEITHER.
         The binding dies silently and stays dead until the host restarts.
