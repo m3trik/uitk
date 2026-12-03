@@ -830,44 +830,6 @@ class TestPinValuesOptionSignals(QtBaseTestCase):
         self.assertTrue(hasattr(self.pin_option, "value_restored"))
 
 
-class TestPinRetiredKeywords(QtBaseTestCase):
-    """``double_click_to_edit`` / ``single_click_restore`` had no reader, but
-    a released caller passes them (tentacle's Reference Manager:
-    ``option_box.pin(settings_key=..., single_click_restore=True)``): both
-    ``pin()``s and the option take them with a warning until 1.11.0, and the
-    option's positional order is its 1.9.0 one."""
-
-    RETIRED = {"double_click_to_edit": True, "single_click_restore": True}
-
-    def _field(self):
-        from uitk.widgets.lineEdit import LineEdit
-
-        return self.track_widget(LineEdit())
-
-    def test_the_manager_pin_takes_them(self):
-        field = self._field()
-        for name, value in self.RETIRED.items():
-            with self.subTest(name), self.assertWarns(DeprecationWarning):
-                field.option_box.pin(settings_key=None, **{name: value})
-        self.assertIsNotNone(field.option_box.find_option(PinValuesOption))
-
-    def test_the_chainable_pin_takes_them(self):
-        field = self._field()
-        with self.assertWarns(DeprecationWarning):
-            field.options.pin(None, **self.RETIRED)
-        self.assertIsNotNone(field.option_box.find_option(PinValuesOption))
-
-    def test_the_option_takes_them(self):
-        with self.assertWarns(DeprecationWarning):
-            option = PinValuesOption(self._field(), **self.RETIRED)
-        self.assertEqual(option._popup_align, "right")
-
-    def test_the_released_positional_order_binds(self):
-        option = PinValuesOption(self._field(), None, 3, True, True, "left")
-        self.assertEqual(option._popup_align, "left")
-        self.assertEqual(option.store._max_pinned, 3)
-
-
 class TestPinnedValueEntryHome(unittest.TestCase):
     """The pin record moved to the store's module; the option's module still
     answers its name (the CHANGELOG promises it)."""

@@ -81,12 +81,6 @@ class OptionBoxManager(_OptionBoxMenuMixin, _OptionBoxWrapMixin, ptk.LoggingMixi
         if self._option_box:
             self._option_box.set_option_order(self._option_order)
 
-    @ptk.Deprecation.parameter(
-        "double_click_to_edit", drop=True, remove_in="1.11.0", since="2026-11-03"
-    )
-    @ptk.Deprecation.parameter(
-        "single_click_restore", drop=True, remove_in="1.11.0", since="2026-11-03"
-    )
     def pin(self, settings_key: Optional[str] = None, **kwargs):
         """Enable the pin values option: pins only, no history (fluent interface).
 
@@ -95,9 +89,7 @@ class OptionBoxManager(_OptionBoxMenuMixin, _OptionBoxWrapMixin, ptk.LoggingMixi
         Args:
             settings_key: Key for persistent settings.
             **kwargs: Forwarded to ``PinValuesOption``
-                (e.g. ``max_pinned``, ``text_align``). ``double_click_to_edit``
-                and ``single_click_restore`` are deprecated, removed in
-                1.11.0: nothing reads them, so they warn and are ignored.
+                (e.g. ``max_pinned``, ``text_align``).
         """
         from ..optionBox.options.pin_values import PinValuesOption
 

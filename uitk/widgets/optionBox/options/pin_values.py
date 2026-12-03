@@ -10,7 +10,6 @@ unchanged.
 """
 
 from qtpy import QtCore
-import pythontk as ptk
 
 # The pin record lives with the model both faces share; its old home answers.
 from uitk.managers.recent_values_store import PinnedValueEntry  # noqa: F401
@@ -44,19 +43,11 @@ class PinValuesOption(_ValueListOption):
     BUTTON_CLASS = "PinButton"
     EMPTY_TEXT = "No pinned values"
 
-    @ptk.Deprecation.parameter(
-        "double_click_to_edit", drop=True, remove_in="1.11.0", since="2026-11-03"
-    )
-    @ptk.Deprecation.parameter(
-        "single_click_restore", drop=True, remove_in="1.11.0", since="2026-11-03"
-    )
     def __init__(
         self,
         wrapped_widget=None,
         settings_key=None,
         max_pinned=10,
-        double_click_to_edit=False,
-        single_click_restore=False,
         popup_align="right",
         *,
         text_align="center",
@@ -70,11 +61,6 @@ class PinValuesOption(_ValueListOption):
                 values are saved and restored across sessions.
             max_pinned: Maximum number of pins; pinning past it drops the
                 oldest.
-            double_click_to_edit: Deprecated, removed in 1.11.0: nothing
-                reads it. Passed by keyword it warns and is ignored; it keeps
-                its place so *popup_align* stays the sixth argument.
-            single_click_restore: Deprecated, removed in 1.11.0, as
-                *double_click_to_edit*: a row restores on a single click.
             popup_align: ``"right"`` (default) aligns the popup's right edge
                 to the parent window's; ``"left"`` aligns its left edge to the
                 wrapped widget.

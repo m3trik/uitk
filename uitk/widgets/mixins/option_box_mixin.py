@@ -26,7 +26,6 @@ Example with customization:
 
 from qtpy import QtWidgets
 from typing import Optional, TYPE_CHECKING, Callable, Iterable, Tuple
-import pythontk as ptk
 
 if TYPE_CHECKING:
     from uitk.widgets.optionBox.option_box_manager import OptionBoxManager
@@ -102,12 +101,6 @@ class OptionBoxMixin:
                 mgr.enable_clear()
             return self
 
-        @ptk.Deprecation.parameter(
-            "double_click_to_edit", drop=True, remove_in="1.11.0", since="2026-11-03"
-        )
-        @ptk.Deprecation.parameter(
-            "single_click_restore", drop=True, remove_in="1.11.0", since="2026-11-03"
-        )
         def pin(
             self, settings_key: Optional[str] = None, **kwargs
         ) -> "OptionBoxMixin._OptionsWrapper":
