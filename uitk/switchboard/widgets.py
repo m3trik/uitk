@@ -447,9 +447,10 @@ class _Widgets:
         return ui.findChild(QtWidgets.QWidget, object_name)
 
     def register_widget(self, widget):
-        if widget.__name__ not in self._sb.registered_widgets.keys():
-            self._sb.registered_widgets[widget.__name__] = widget
-            return widget
+        name = widget.__name__
+        if name not in self._sb.registered_widgets.keys():
+            self._sb.registered_widgets[name] = widget
+        return self._sb.registered_widgets[name]
 
     def get_widget(self, name, ui=None):
         if ui is None or isinstance(ui, str):

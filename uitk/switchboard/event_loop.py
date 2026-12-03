@@ -12,7 +12,7 @@ class _EventLoop:
 
     def __init__(self, logger):
         self._logger = logger  # () -> the Switchboard's logger, read per call
-        self._protected = {}  # gc_protect: key -> object held alive
+        self._protected = {}  # gc_protect: id(object) -> object held alive
 
     @staticmethod
     def invert_on_modifier(value):
@@ -81,11 +81,12 @@ class _EventLoop:
             self._protected.clear()
 
         for o in ptk.make_iterable(obj):
-            key = o.objectName() or id(o)
+            key = id(o)
             self._protected[key] = o
 
-            # Remove from dict when destroyed
-            def _cleanup(key=key):
+            # Remove from dict when destroyed. ``destroyed`` passes the object:
+            # taken positionally, it would stand in for the key.
+            def _cleanup(*_destroyed, key=key):
                 self._protected.pop(key, None)
 
             try:

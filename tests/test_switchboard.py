@@ -3369,9 +3369,42 @@ class TestFacadeCharacterization(QtBaseTestCase):
         obj = QtCore.QObject()
         obj.setObjectName("held")
         protected = self.sb.gc_protect(obj)
-        self.assertIs(protected["held"], obj)
+        self.assertTrue(any(o is obj for o in protected.values()))
         self.assertIs(self.sb.gc_protect(), protected)
         self.assertEqual(self.sb.gc_protect(clear=True), {})
+
+    def test_gc_protect_holds_objects_that_share_a_name(self):
+        """Bug: held by objectName, a second object of the name took the
+        first's place, so the first was no longer held; and a deleted object
+        stayed held, because ``destroyed`` handed the cleanup the object in
+        place of its key. Fixed: 2026-12-03"""
+        a, b = QtCore.QObject(), QtCore.QObject()
+        a.setObjectName("same")
+        b.setObjectName("same")
+        held = list(self.sb.gc_protect([a, b]).values())
+        self.assertTrue(any(o is a for o in held) and any(o is b for o in held))
+        a.deleteLater()
+        QtCore.QCoreApplication.sendPostedEvents(None, QtCore.QEvent.DeferredDelete)
+        held = list(self.sb.gc_protect().values())
+        self.assertTrue(any(o is b for o in held), "b let go when a was deleted")
+        self.assertFalse(any(o is a for o in held), "a held after its deletion")
+        self.sb.gc_protect(clear=True)
+
+    def test_register_widget_returns_the_class_registered_under_its_name(self):
+        """As documented, a re-registered name too (the first class stays).
+        Bug: None came back. Fixed: 2026-12-03"""
+
+        class SwTenProbe(QtWidgets.QWidget):
+            pass
+
+        first = SwTenProbe
+        self.assertIs(self.sb.register_widget(first), first)
+
+        class SwTenProbe(QtWidgets.QWidget):  # noqa: F811 - a second class of the name
+            pass
+
+        self.assertIs(self.sb.register_widget(SwTenProbe), first)
+        self.assertIs(self.sb.register_widget(first), first)
 
     def test_defer_with_timer_validates_and_runs(self):
         with self.assertRaises(ValueError):
