@@ -1249,7 +1249,7 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
 
     UITK_TAGS_PROPERTY = "uitk_tags"
 
-    def _ingest_new_ui_entries(self, prev_ui_names, emit=True):
+    def _ingest_new_ui_entries(self, prev_ui_names):
         """Emit ``on_ui_registered`` for UI entries newly added to the registry.
 
         Called after each registry extension. Tag XML is *not* parsed here —
@@ -1260,11 +1260,8 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
 
         Listeners (e.g. the switchboard browser model) only need the
         notification — they query tags themselves when the user inspects
-        a row. Pass emit=False during __init__ where no listener exists.
+        a row.
         """
-        if not emit:
-            return
-
         if prev_ui_names is None:
             prev_ui_names = set()
 
