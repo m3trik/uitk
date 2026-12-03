@@ -320,14 +320,6 @@ class SwitchboardBrowserModel(QtCore.QAbstractTableModel):
         entry = self._by_name.get(name)
         return set(entry.all_tags) if entry is not None else set()
 
-    def _inherited_tags_for(self, name: str) -> Set[str]:
-        entry = self._by_name.get(name)
-        return set(entry.inherited_tags) if entry is not None else set()
-
-    def _path_for(self, name: str) -> Optional[str]:
-        entry = self._by_name.get(name)
-        return entry.filepath if entry is not None else None
-
     def _is_visible(self, entry: HandlerEntry) -> bool:
         try:
             return bool(entry.handler.is_visible(entry.name))

@@ -302,14 +302,6 @@ class MouseTracking(QtCore.QObject, ptk.LoggingMixin):
                 # registration, and populate registers one sublist at a time).
                 self._filter_viewport_widgets((w, *descendants))
 
-    def _update_widgets_under_cursor(self, top_widget: QtWidgets.QWidget):
-        """Updates the list of widgets currently under the cursor."""
-        self.update_child_widgets()
-        self._mouse_over = {top_widget} if top_widget in self._widgets else set()
-        self.logger.debug(
-            f"Widgets under cursor: {[f'{w.objectName()}, {type(w).__name__}' for w in self._mouse_over]}"
-        )
-
     def update_child_widgets(self):
         """Updates the set of child widgets of the parent."""
         parent = self.parent()
