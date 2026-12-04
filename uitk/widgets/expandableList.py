@@ -1812,6 +1812,12 @@ class ExpandableList(QtWidgets.QWidget, AttributesMixin):
         Returns:
             bool: False if the event should be further processed, and True if the event should be ignored.
         """
+        if not self.__dict__:
+            # A list the garbage collector freed loses its Python object first,
+            # and Qt then hands its items' teardown events to the C++ list
+            # through a fresh wrapper that never ran __init__: no state, so
+            # nothing to filter.
+            return False
         event_type = event.type()
 
         # The watched top-level window hiding (full dismiss / spontaneous host
