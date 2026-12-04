@@ -535,7 +535,7 @@ class QtBaseTestCase(BaseTestCase):
 
         diff = ImageChops.difference(baseline_img, current_img)
         # Count pixels where any channel differs.
-        diff_pixels = sum(1 for px in diff.getdata() if px != (0, 0, 0, 0))
+        diff_pixels = sum(1 for px in diff.get_flattened_data() if px != (0, 0, 0, 0))
         total_pixels = baseline_img.size[0] * baseline_img.size[1]
         diff_ratio = diff_pixels / total_pixels if total_pixels else 0.0
 
