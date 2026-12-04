@@ -1021,7 +1021,7 @@ class ColorRampEditor(QtWidgets.QWidget):
     def _preview_column(self, caption: str):
         """``(container, caption label, preview)`` -- one captioned preview."""
         # Both halves run the same arithmetic, or the comparison is between
-        # two different channels rather than two colourways of one.
+        # two different channels rather than two colorways of one.
         column = QtWidgets.QWidget(self)
         box = QtWidgets.QVBoxLayout(column)
         box.setContentsMargins(0, 0, 0, 0)
@@ -1105,7 +1105,7 @@ class ColorRampEditor(QtWidgets.QWidget):
         """Re-state the cadence on every preview, live one and reference both.
 
         Both, always: a comparison whose halves run at different cadences is
-        showing two effects rather than two colourways of one.
+        showing two effects rather than two colorways of one.
         """
         for preview in (self.preview, self.reference):
             if preview is not None:
@@ -1215,7 +1215,7 @@ class ColorEditorPopup(QtWidgets.QDialog):
     whether it is in a dialog. Mirrors ``ColorMappingDialog`` next door.
     """
 
-    def __init__(self, color=None, parent=None, title="Colour", **editor_kwargs):
+    def __init__(self, color=None, parent=None, title="Color", **editor_kwargs):
         super().__init__(parent)
         self.setWindowTitle(title)
         self.setWindowFlags(QtCore.Qt.Popup)
@@ -1248,7 +1248,7 @@ class ColorEditorPopup(QtWidgets.QDialog):
 
     @classmethod
     def get_color(
-        cls, initial=None, parent=None, title="Colour", pos=None, **editor_kwargs
+        cls, initial=None, parent=None, title="Color", pos=None, **editor_kwargs
     ):
         """Open on *initial* and answer the chosen ``QColor``, or ``None``.
 

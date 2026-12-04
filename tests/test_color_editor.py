@@ -1011,7 +1011,7 @@ class TestComparisonPreview(QtBaseTestCase):
 
     def test_both_halves_run_the_same_cadence(self):
         """A comparison whose halves run at different tempos is showing two
-        effects rather than two colourways of one."""
+        effects rather than two colorways of one."""
         ramp = self._ramp()
         ramp.set_shape(period=5.0, duty=0.25)
         ramp.set_reference([(1.0, 0.0, 0.0)])

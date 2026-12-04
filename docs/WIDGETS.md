@@ -445,7 +445,7 @@ tags.add_to_menu(menu, rows=None)               # QMenu or uitk Menu; None = the
 tags.assigned.connect(lambda rows, slot: self._save(rows, slot))  # user picks only
 ```
 
-A tag is a palette *slot* (`tag1`..`tag8`, `ptk.Palette.tags()` unless `defaults` names others), never a color: a right-click on a swatch recolours that slot, so every row holding it follows, and the palette is saved under the `settings_key` branch (`colors`). A tree row with no tag of its own shows its nearest tagged ancestor's color, fainter. Tags are kept beside the model, never in it, keyed by persistent index: a tag follows its row through sorts and moves and is dropped with it, writing one fires no `dataChanged` / `itemChanged` (a host's edit handling never hears it), and no empty table cell gains an item. The host keeps tags across reloads (`assigned` fires only on the user's picks, never on `set_tag`). The strip is an overlay above the viewport rather than a delegate, so it survives a host swapping delegates.
+A tag is a palette *slot* (`tag1`..`tag8`, `ptk.Palette.tags()` unless `defaults` names others), never a color: a right-click on a swatch recolors that slot, so every row holding it follows, and the palette is saved under the `settings_key` branch (`colors`). A tree row with no tag of its own shows its nearest tagged ancestor's color, fainter. Tags are kept beside the model, never in it, keyed by persistent index: a tag follows its row through sorts and moves and is dropped with it, writing one fires no `dataChanged` / `itemChanged` (a host's edit handling never hears it), and no empty table cell gains an item. The host keeps tags across reloads (`assigned` fires only on the user's picks, never on `set_tag`). The strip is an overlay above the viewport rather than a delegate, so it survives a host swapping delegates.
 
 ## Menu
 
@@ -620,7 +620,7 @@ Status bar with integrated size grip. Opt-in on `MainWindow`: pass `add_footer=T
 ```python
 self.ui.footer.setDefaultStatusText("Select an item to view details")  # fallback text
 self.ui.footer.setText("Loaded 42 items", level="success")  # level: info/success/warning/error
-self.ui.footer.setText("Moved 2 keys", color="#E0A0A0")  # a host's own colour outranks the level
+self.ui.footer.setText("Moved 2 keys", color="#E0A0A0")  # a host's own color outranks the level
 self.ui.footer.add_action_button("Refresh", callback=self.refresh)
 ```
 

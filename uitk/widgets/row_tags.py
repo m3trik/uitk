@@ -7,7 +7,7 @@ as much as uitk's ``TreeWidget`` and ``TableWidget``, whose ``enable_row_tags``
 option is this class -- and gives it:
 
 * a tag per row: a palette *slot* key (``"tag3"``), never a color, so
-  recolouring a slot recolours every row holding it;
+  recoloring a slot recolors every row holding it;
 * an automatic layer under it: a host's rule (color by section, say) shows
   wherever the user set no tag, and clearing a tag shows it again;
 * inheritance: a tree row with no tag of its own shows its nearest tagged
@@ -202,7 +202,7 @@ class RowTags(QtWidgets.QWidget):
         settings_key: The branch the palette is kept under: the view's
             ``objectName()`` by default, else its class name.
         app: The settings application name used when *settings* is ``None``.
-        defaults: ``{slot: colour}`` -- the slots and their default colors, in
+        defaults: ``{slot: color}`` -- the slots and their default colors, in
             order; :meth:`Palette.tags` when ``None``.
         inherit: A tree row with no tag shows its nearest tagged ancestor's.
     """
@@ -367,7 +367,7 @@ class RowTags(QtWidgets.QWidget):
         return QtGui.QColor(color) if color is not None else None
 
     def set_color(self, slot: str, color: Any) -> None:
-        """Recolour *slot* -- every row holding it -- and save the palette.
+        """Recolor *slot* -- every row holding it -- and save the palette.
 
         Parameters:
             slot: One of :attr:`slots`.

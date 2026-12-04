@@ -1214,7 +1214,7 @@ class TableWidget(QtWidgets.QTableWidget, MenuMixin, AttributesMixin, ItemFormat
                 created automatically.
             settings_key: The palette's branch.  Defaults to the widget's
                 ``objectName()`` or ``"TableWidget"``.
-            defaults: ``{slot: colour}`` in order; ``Palette.tags()`` if *None*.
+            defaults: ``{slot: color}`` in order; ``Palette.tags()`` if *None*.
 
         Returns:
             The view's :class:`~uitk.widgets.row_tags.RowTags`.

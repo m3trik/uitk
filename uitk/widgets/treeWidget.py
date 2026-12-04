@@ -1610,7 +1610,7 @@ class TreeWidget(
                 created automatically.
             settings_key: The palette's branch.  Defaults to the widget's
                 ``objectName()`` or ``"TreeWidget"``.
-            defaults: ``{slot: colour}`` in order; ``Palette.tags()`` if *None*.
+            defaults: ``{slot: color}`` in order; ``Palette.tags()`` if *None*.
             inherit: A row with no tag shows its nearest tagged ancestor's
                 color, fainter.
 

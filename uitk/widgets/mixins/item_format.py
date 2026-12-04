@@ -57,7 +57,7 @@ class ItemFormatMixin(ConvertMixin):
         *color_type* (``"fg"`` / ``"bg"``); else ``None``, with a warning.
 
         *defaults* is called only when *color* does not convert: reading the
-        defaults caches them, and an item that is recoloured must not have its
+        defaults caches them, and an item that is recolored must not have its
         current (already formatted) colors cached as its defaults.
         """
         try:

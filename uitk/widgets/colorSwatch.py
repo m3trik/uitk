@@ -273,7 +273,7 @@ class ColorSwatch(QtWidgets.QPushButton, AttributesMixin, ConvertMixin):
         from uitk.widgets.editors.color_editor import ColorEditorPopup
 
         popup = ColorEditorPopup(
-            color=self._color, parent=self, title="Colour", advanced=("rgb", "alpha")
+            color=self._color, parent=self, title="Color", advanced=("rgb", "alpha")
         )
         # Live: the swatch IS the preview, so the color lands as it is dragged
         # rather than on a confirmation the popup has no room for.
