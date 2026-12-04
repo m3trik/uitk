@@ -241,12 +241,12 @@ class TestScriptOutput(QtBaseTestCase):
         self.assertNotIn(COLOR_ERROR, self._line_colors(w, 1))
 
     def test_level_does_not_leak_to_blocks_trimmed_by_max_blocks(self):
-        """A levelled append that trips the block cap must not repaint the scrollback.
+        """A leveled append that trips the block cap must not repaint the scrollback.
 
         Enforcing `maximumBlockCount` drops blocks off the *front*, which Qt signals as
         its own contentsChange and reformats inside the same insertText call. Ambient
         state held for the duration of the insert lands on those blocks too — so the
-        oldest surviving line turned red on every levelled write past the cap.
+        oldest surviving line turned red on every leveled write past the cap.
         """
         w = self.track_widget(ScriptOutput(max_blocks=6))
         for i in range(6):
@@ -269,7 +269,7 @@ class TestScriptOutput(QtBaseTestCase):
         """Qt splits blocks on \\r and \\r\\n too, not just \\n.
 
         Counting only "\\n" undercounts the blocks a chunk wrote, so everything before a
-        bare carriage return went unstamped — a levelled record came out half-colored.
+        bare carriage return went unstamped — a leveled record came out half-colored.
         """
         w = self.track_widget(ScriptOutput())
         w.append_text("first\rsecond\r\nthird\n", level=logging.ERROR)

@@ -67,7 +67,7 @@ class Separator(QtWidgets.QFrame, AttributesMixin):
     _TITLED_HEIGHT = 18
     #: Gap between the caption's right edge and the start of the section rule.
     _RULE_GAP_X = 6
-    #: Alpha (0-255) of the section rule, drawn in the caption's text colour.
+    #: Alpha (0-255) of the section rule, drawn in the caption's text color.
     _RULE_ALPHA = 70
     #: Width reserved before the caption for a checkable separator's chevron.
     _ARROW_W = 10
@@ -187,7 +187,7 @@ class Separator(QtWidgets.QFrame, AttributesMixin):
 
         The caption is a *section header*, not another row: rendered
         small-caps (``QFont.AllUppercase`` — the theme's ``Separator > QLabel``
-        rule sets colour / size / weight and leaves capitalization alone) so
+        rule sets color / size / weight and leaves capitalization alone) so
         it reads as a group label even when it sits among rows of the same
         font, e.g. inside a ``WidgetComboBox`` popup or a ``Menu`` column.
         Capitalization is a font property so :meth:`getTitle` still returns
@@ -263,7 +263,7 @@ class Separator(QtWidgets.QFrame, AttributesMixin):
     def paintEvent(self, event) -> None:
         """Untitled: QFrame's HLine. Titled: a rule from the caption to the edge.
 
-        The rule is drawn in the caption's own text colour at reduced alpha,
+        The rule is drawn in the caption's own text color at reduced alpha,
         so it follows whatever the theme gives ``Separator > QLabel`` (light or
         dark) without a second token, and it starts AFTER the label so no
         text ever sits on the line — which is why the label needs no opaque

@@ -227,7 +227,7 @@ class KeyframeItem(DraggableItemMixin, QtWidgets.QGraphicsEllipseItem):
 
         The one mapping the key dot, its tangent handles and the clip's own
         curve preview share, so all three stay pixel-aligned.  With flat keys
-        (:attr:`ClipItem.flat_keys`) every value lands on the row's centre.
+        (:attr:`ClipItem.flat_keys`) every value lands on the row's center.
         """
         clip = self._parent_clip
         rect = clip.rect()
@@ -525,7 +525,7 @@ class KeyframeItem(DraggableItemMixin, QtWidgets.QGraphicsEllipseItem):
     # -- drag tooltip -------------------------------------------------------
 
     def _drag_tooltip_color(self) -> str:
-        """Readout colour — the guide colour while the drag is aligned."""
+        """Readout color — the guide color while the drag is aligned."""
         sq = self._parent_clip._timeline.parent_sequencer
         if self._align_hit and sq.snap_guides_enabled:
             return sq.SNAP_GUIDE_COLOR

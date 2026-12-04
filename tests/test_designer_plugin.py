@@ -9,7 +9,7 @@ Designer at all:
    popups, or internals.
 2. Each entry's ``domXml`` is well-formed and names the class, the header
    module, and the default objectName Designer needs.
-3. Every catalogued class survives ``cls(parent)`` — the single-argument
+3. Every cataloged class survives ``cls(parent)`` — the single-argument
    call Designer makes when a widget is dropped — and exposes its declared
    Qt properties on the resulting instance.
 
@@ -257,7 +257,7 @@ class TestDesignerXml(unittest.TestCase):
 
 
 class TestDesignerInstantiation(QtBaseTestCase):
-    """Every catalogued class must survive the call Designer actually makes."""
+    """Every cataloged class must survive the call Designer actually makes."""
 
     @classmethod
     def setUpClass(cls):
@@ -603,7 +603,7 @@ class TestRegisterAndEnvironment(QtBaseTestCase):
     def test_icons_become_bitmaps_designer_can_actually_load(self):
         """``registerCustomWidget``'s icon argument silently ignores SVG.
 
-        uitk ships only SVG, so an un-rasterised icon means every widget-box
+        uitk ships only SVG, so an un-rasterized icon means every widget-box
         entry renders blank — a failure with no error anywhere. Assert the
         resolved file is a bitmap that loads.
         """

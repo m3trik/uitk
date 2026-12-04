@@ -140,7 +140,7 @@ class SwitchboardBrowser(_LaunchMixin, EditorPanel):
 
     ``inc`` / ``exc`` (``pythontk.filter_list`` shell-style name patterns)
     apply a *structural* entry filter: excluded entries are never
-    materialised into the model — absent from counts, chips, presets, and
+    materialized into the model — absent from counts, chips, presets, and
     the entry-changed signal path. Distinct from the user-curated hide
     lists (row filtering the user can toggle from the Show combo). Host
     apps use it to keep non-standalone UIs out of the launcher, e.g.
@@ -229,7 +229,7 @@ class SwitchboardBrowser(_LaunchMixin, EditorPanel):
 
         # ── Search row ─────────────────────────────────────────────────
         # A single filter field covers include + exclude: include terms keep
-        # matching rows, and a term prefixed with ! excludes inline (honoured in
+        # matching rows, and a term prefixed with ! excludes inline (honored in
         # _row_passes_filter via filter_list(negate_prefix=…)) — so there's no
         # separate exclude row. The option-box carries a FilterOption (filter
         # on/off toggle + scope cycle + text persistence); its menu is never
@@ -448,7 +448,7 @@ class SwitchboardBrowser(_LaunchMixin, EditorPanel):
     ) -> None:
         """Replace the structural inc/exc entry filter (see class docstring).
 
-        Filtered entries are never materialised — absent from counts, chips,
+        Filtered entries are never materialized — absent from counts, chips,
         and the signal path — unlike the user-curated hide lists. Hosts
         typically apply this from an editors post-build hook so every build
         of the browser carries the policy::

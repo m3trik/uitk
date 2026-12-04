@@ -12,7 +12,7 @@ it:
   hidden;
 * reordering: drag the header sections (``movable``), or -- ``reorderable`` --
   drag the menu's rows, which is how a view whose header click sorts gets one;
-* a column's width behaviour kept with the column: one that takes the spare
+* a column's width behavior kept with the column: one that takes the spare
   width goes on taking it wherever it is moved, and a fixed one moved last
   stays fixed (see :meth:`ColumnConfig._settle_fill`);
 * the layout saved on every change (``hidden_columns`` and ``column_order``,

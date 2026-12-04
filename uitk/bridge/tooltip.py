@@ -51,7 +51,7 @@ class _TooltipInternal(object):
         are read by two audiences at once: the artist picking a preset in the
         panel, and whoever maintains the Lua. Taking everything up to the
         first blank line handed the artist the maintainer's half as well --
-        measured-behaviour notes, host-version constraints, why a token is
+        measured-behavior notes, host-version constraints, why a token is
         spelled without its underscores -- so switching preset dumped a wall
         of text into the log panel where two lines were wanted (live report).
 

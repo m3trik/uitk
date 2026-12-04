@@ -1,6 +1,6 @@
 # !/usr/bin/python
 # coding=utf-8
-"""Tests for MarkingMenu show/hide behaviour when standalone windows are opened."""
+"""Tests for MarkingMenu show/hide behavior when standalone windows are opened."""
 
 import unittest
 from unittest import mock
@@ -281,13 +281,13 @@ class _InitOnlyMarkingMenu(QtWidgets.QWidget):
         self.addWidget = MarkingMenu.addWidget.__get__(self, type(self))
         # _host_stacked styles the page with the menu's configured theme.
         # That's a persisted per-host setting needing a settings backend;
-        # orthogonal to the persistence behaviour under test, so pin the
+        # orthogonal to the persistence behavior under test, so pin the
         # class default rather than booting one.
         self.menu_theme = MarkingMenu.DEFAULT_MENU_THEME
 
     def add_child_event_filter(self, widgets):
         # Real impl needs self.sb / self.child_event_filter; orthogonal to
-        # the persistence behaviour under test.
+        # the persistence behavior under test.
         pass
 
 
@@ -675,7 +675,7 @@ class TestMarkingMenuBrowserEntryFilter(QtBaseTestCase):
 
     def test_hook_excludes_gesture_pages_from_built_browser(self):
         """Register the policy, build the browser via the editors registry,
-        and verify the gesture pages never materialise in its model."""
+        and verify the gesture pages never materialize in its model."""
         self.MarkingMenu._register_browser_entry_filter(self.menu_stub)
 
         browser = self.sb.editors.get("ui_browser")

@@ -47,7 +47,7 @@ _TT_KEY = "#8FD0FF"  # the bound key itself — an accent that reads at a glance
 class ShortcutEditor(_ActionCellsMixin, _CollisionChecksMixin, EditorPanel):
     """UI for editing global shortcuts with preset support.
 
-    Presets capture all user-customised shortcut bindings across every
+    Presets capture all user-customized shortcut bindings across every
     loaded UI in a single JSON file so a named snapshot can be saved,
     restored, renamed, or deleted.
     """
@@ -56,7 +56,7 @@ class ShortcutEditor(_ActionCellsMixin, _CollisionChecksMixin, EditorPanel):
     # pseudo-UI: ``_COMMANDS_LABEL`` is its combobox item; ``_COMMAND_UI`` is
     # the sentinel stored on a command row's Action item (in place of a real UI
     # name) so the edit/reset/scope/collision handlers route through
-    # ``set_command_shortcut`` instead of a UI. The colour-coded tag marks
+    # ``set_command_shortcut`` instead of a UI. The color-coded tag marks
     # command rows where the UI is normally shown.
     _COMMANDS_LABEL = "⌘ Commands"
     _COMMAND_UI = "\x00command"
@@ -66,11 +66,11 @@ class ShortcutEditor(_ActionCellsMixin, _CollisionChecksMixin, EditorPanel):
     # A second special combobox entry (not a real UI): a cross-cutting view of
     # every action that currently has a shortcut assigned, across all UIs +
     # commands — the quick "what have I bound?" filter. Special entries sort to
-    # the top of the combo and are accent-coloured to set them apart from the
+    # the top of the combo and are accent-colored to set them apart from the
     # plain UI names beneath them.
     _ASSIGNED_LABEL = "★ Assigned"
 
-    # Table columns. Named so the layout (and per-launch column customisation
+    # Table columns. Named so the layout (and per-launch column customization
     # via :meth:`set_columns_hidden`) reads by intent, not magic index. The UI
     # column is shown only in 'show all'; any column may be hidden by a caller
     # launching a focused editor (e.g. a manager view hides Description).
@@ -87,7 +87,7 @@ class ShortcutEditor(_ActionCellsMixin, _CollisionChecksMixin, EditorPanel):
     # click-action descriptor (a dict) — or ``None`` when the cell is a fixed /
     # disabled badge — consumed by :meth:`_on_action_cell_clicked`. Reading state
     # off the item (rather than a cell-widget button) lets the cells render as
-    # centered, colour-coded icons via :class:`CenteredIconActionDelegate`.
+    # centered, color-coded icons via :class:`CenteredIconActionDelegate`.
     _SCOPE_ROLE = QtCore.Qt.UserRole + 1
     _ACTION_ROLE = QtCore.Qt.UserRole + 2
 
@@ -260,7 +260,7 @@ class ShortcutEditor(_ActionCellsMixin, _CollisionChecksMixin, EditorPanel):
         # The themed ``QHeaderView::section { padding: 4px }`` pushes the default
         # minimum section size up (~30px), which would clamp the icon columns'
         # ``setColumnWidth(ROW_HEIGHT)``. Lower the floor so their fixed widths
-        # are honoured exactly (mirrors ``TableActions._apply_sizing``).
+        # are honored exactly (mirrors ``TableActions._apply_sizing``).
         header.setMinimumSectionSize(self.ROW_HEIGHT)
         header.setSectionResizeMode(
             self.COL_ACTION, QtWidgets.QHeaderView.ResizeToContents
@@ -304,7 +304,7 @@ class ShortcutEditor(_ActionCellsMixin, _CollisionChecksMixin, EditorPanel):
             QtCore.QSize(self.ACTION_ICON_SIZE, self.ACTION_ICON_SIZE)
         )
         self.table.setItemDelegate(RowSelectionBorderDelegate(self.table))
-        # Scope and Reset render as centered, colour-coded item icons (not cell-
+        # Scope and Reset render as centered, color-coded item icons (not cell-
         # widget buttons) via CenteredIconActionDelegate — the icon is painted
         # centered in the cell, so the themed ``::item`` horizontal padding can't
         # offset/clip it and no per-view padding override is needed (which would
@@ -332,7 +332,7 @@ class ShortcutEditor(_ActionCellsMixin, _CollisionChecksMixin, EditorPanel):
             self._hidden_columns.update(
                 {self.COL_SCOPE, self.COL_DESCRIPTION, self.COL_UI}
             )
-        # Per-launch column customisation (e.g. a focused manager view hides
+        # Per-launch column customization (e.g. a focused manager view hides
         # Description) is applied last so it overrides the defaults above.
         self._apply_hidden_columns()
 
@@ -392,7 +392,7 @@ class ShortcutEditor(_ActionCellsMixin, _CollisionChecksMixin, EditorPanel):
     # ------------------------------------------------------------------
 
     def export_shortcuts(self, loaded_only: bool = False) -> dict:
-        """Export all user-customised shortcuts across loaded UIs.
+        """Export all user-customized shortcuts across loaded UIs.
 
         Each binding exports as ``{"seq": str, "scope": str}``. The legacy
         string-only shape (``method_name: sequence``) remains supported on
@@ -512,7 +512,7 @@ class ShortcutEditor(_ActionCellsMixin, _CollisionChecksMixin, EditorPanel):
         Lists the registered UI names (``sb.ui_names()``) without
         instantiating any widgets — the actual UI is built only when the user
         selects it (see ``populate``). The cross-cutting special views (Assigned,
-        Commands) sort to the top and are accent-coloured; the initial *selection*
+        Commands) sort to the top and are accent-colored; the initial *selection*
         still lands on the first real UI so the editor opens on a concrete UI,
         not a filtered view. Which real UIs are listed is
         :meth:`_combo_ui_names`' call (the 'Hide empty UIs' option).
@@ -654,10 +654,10 @@ class ShortcutEditor(_ActionCellsMixin, _CollisionChecksMixin, EditorPanel):
         return entries
 
     def _style_special_items(self, specials: list) -> None:
-        """Accent-colour the leading special combo entries + attach their tooltips.
+        """Accent-color the leading special combo entries + attach their tooltips.
 
         Sets them apart from the plain UI names beneath them: the icon prefix
-        (★ / ⌘) already differentiates, and the colour reinforces it in the
+        (★ / ⌘) already differentiates, and the color reinforces it in the
         dropdown. Tints the text via ``ForegroundRole`` (keeps the themed font,
         unlike a full ``FontRole`` override).
         """
@@ -728,7 +728,7 @@ class ShortcutEditor(_ActionCellsMixin, _CollisionChecksMixin, EditorPanel):
         modified = self._modified_count(registry)
         status = f"{len(registry)} shortcuts"
         if modified:
-            status += f" ({modified} customised)"
+            status += f" ({modified} customized)"
         self._set_status(status)
 
         for i, entry in enumerate(registry):
@@ -765,7 +765,7 @@ class ShortcutEditor(_ActionCellsMixin, _CollisionChecksMixin, EditorPanel):
             pairs.extend((name, e) for e in (self._registry_for(name) or []))
         # UI-less commands round out the list, tagged via _build_row.
         pairs.extend((self._COMMAND_UI, e) for e in self._command_entries())
-        # Honour the 'Show hidden' toggle for these cross-cutting views too.
+        # Honor the 'Show hidden' toggle for these cross-cutting views too.
         return [(n, e) for (n, e) in pairs if self._entry_visible(e)]
 
     def _populate_all(self):
@@ -814,7 +814,7 @@ class ShortcutEditor(_ActionCellsMixin, _CollisionChecksMixin, EditorPanel):
         if ui_count:
             status += f" across {ui_count} UIs"
         if modified:
-            status += f" ({modified} customised)"
+            status += f" ({modified} customized)"
         self._set_status(status)
 
         for i, (name, entry) in enumerate(pairs):
@@ -826,7 +826,7 @@ class ShortcutEditor(_ActionCellsMixin, _CollisionChecksMixin, EditorPanel):
         """List only the UI-less commands (the 'Commands' pseudo-UI view)."""
         self.table.setRowCount(0)
         self.table.setSpan(0, 0, 1, 1)
-        # Reveal the UI column so the colour-coded command tag shows even in the
+        # Reveal the UI column so the color-coded command tag shows even in the
         # single-UI view (normally hidden outside 'show all') — but keep it hidden
         # in a focused launch, which drops the UI column entirely.
         if not self._focus:
@@ -841,7 +841,7 @@ class ShortcutEditor(_ActionCellsMixin, _CollisionChecksMixin, EditorPanel):
         modified = self._modified_count(registry)
         status = f"{len(registry)} commands"
         if modified:
-            status += f" ({modified} customised)"
+            status += f" ({modified} customized)"
         self._set_status(status)
 
         for i, entry in enumerate(registry):
@@ -897,7 +897,7 @@ class ShortcutEditor(_ActionCellsMixin, _CollisionChecksMixin, EditorPanel):
             item_seq.setForeground(QtGui.QBrush(QtGui.QColor("#4CAF50")))  # modified
         self.table.setItem(i, self.COL_SHORTCUT, item_seq)
 
-        # Scope (Window / Application) — a centered, colour-coded icon cell.
+        # Scope (Window / Application) — a centered, color-coded icon cell.
         # Decorator-only scopes (widget, widget_children) and not-yet-bound /
         # fixed rows render as a muted, non-interactive icon so users see what's
         # set without being able to override unsafely. Scope only means something
@@ -927,7 +927,7 @@ class ShortcutEditor(_ActionCellsMixin, _CollisionChecksMixin, EditorPanel):
         self.table.setItem(i, self.COL_DESCRIPTION, item_doc)
 
         # UI column (revealed in 'show all' and the Commands view). Command
-        # rows show a colour-coded "no UI" tag in place of a UI name.
+        # rows show a color-coded "no UI" tag in place of a UI name.
         if is_command:
             item_ui = QtWidgets.QTableWidgetItem(self._COMMAND_TAG)
             item_ui.setForeground(QtGui.QBrush(QtGui.QColor(self._COMMAND_TAG_COLOR)))
@@ -1009,7 +1009,7 @@ class ShortcutEditor(_ActionCellsMixin, _CollisionChecksMixin, EditorPanel):
     @staticmethod
     def _binding_tooltip(name: str, doc: str, seq: str) -> str:
         """Rich-text hover card for a row: bold action name, muted description,
-        then the bound key set off on its own line — colour-coded, monospaced
+        then the bound key set off on its own line — color-coded, monospaced
         and spaced so it reads at a glance.
 
         Keeps the full description reachable when the Description cell elides and
@@ -1214,7 +1214,7 @@ class ShortcutEditor(_ActionCellsMixin, _CollisionChecksMixin, EditorPanel):
             self._preset_mgr.refresh_modified_state()
 
     # ------------------------------------------------------------------
-    # Column customisation (focused launches)
+    # Column customization (focused launches)
     # ------------------------------------------------------------------
 
     def set_columns_hidden(self, columns, hidden: bool = True) -> None:
@@ -1355,7 +1355,7 @@ class ShortcutEditor(_ActionCellsMixin, _CollisionChecksMixin, EditorPanel):
 
         if not self._resolve_collisions(ui_name, method_name, new_seq, current_scope):
             # The user declined the conflict prompt (or it was otherwise
-            # blocked). Make the cancel visible: an eye-catching coloured footer
+            # blocked). Make the cancel visible: an eye-catching colored footer
             # plus a console line, so a refused duplicate isn't a silent no-op.
             conflicts = self._collect_conflicts(
                 ui_name, method_name, new_seq, current_scope
@@ -1386,7 +1386,7 @@ class ShortcutEditor(_ActionCellsMixin, _CollisionChecksMixin, EditorPanel):
         self.populate()
         # Footer the confirmation AFTER populate(): populate() sets the row-count
         # status, so a pre-populate message would be overwritten before it ever
-        # painted. The green 'success' colour is the eye-catching cue.
+        # painted. The green 'success' color is the eye-catching cue.
         self.footer.setStatusText(
             f"Assigned {new_seq or 'None'} to {label}", level="success"
         )

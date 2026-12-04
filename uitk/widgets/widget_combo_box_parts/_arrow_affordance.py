@@ -63,7 +63,7 @@ class _ArrowAffordance:
         self._combo.update()
 
     def chevron(self, direction: str, em: float) -> QtGui.QPolygonF:
-        """Build the open chevron polyline (arm, apex, arm) centred on the origin.
+        """Build the open chevron polyline (arm, apex, arm) centered on the origin.
 
         ``em`` is a font-derived reference size (``fontMetrics.ascent``), so
         the chevron scales with the font.  The apex points *direction*; the
@@ -104,7 +104,7 @@ class _ArrowAffordance:
         if not text:
             return
 
-        # Edit-field rect via the style → honours theme padding / frame.
+        # Edit-field rect via the style → honors theme padding / frame.
         opt = QtWidgets.QStyleOptionComboBox()
         combo.initStyleOption(opt)
         field_rect = combo.style().subControlRect(
@@ -139,7 +139,7 @@ class _ArrowAffordance:
             painter.setOpacity(self.alpha)
 
             if has_icon:
-                # Honour the disabled state the same way the chevron dims via
+                # Honor the disabled state the same way the chevron dims via
                 # QPalette.Disabled.
                 mode = QtGui.QIcon.Normal if combo.isEnabled() else QtGui.QIcon.Disabled
                 pixmap = icon.pixmap(QtCore.QSize(side, side), mode)

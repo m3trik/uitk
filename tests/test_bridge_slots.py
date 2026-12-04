@@ -420,7 +420,7 @@ class TestRequireOutputDir(BaseTestCase):
         _ParamPanelSlotsInternal._BRIDGE_TEMP_DIRS.pop(tag, None)
         self.assertTrue(os.path.isdir(path), "precondition: the leftover is on disk")
 
-        # Backdate it into a PREVIOUS session, which is the case being modelled.
+        # Backdate it into a PREVIOUS session, which is the case being modeled.
         # `max_age_days=0` cannot express it: `sweep_stale` skips an entry whose
         # `st_mtime >= cutoff`, and on Windows a directory created in the same
         # clock tick reports st_mtime == time.time() exactly -- so the leftover
@@ -783,7 +783,7 @@ class TestPlaceholderExplainsAnEmptyField(BaseTestCase):
                 self.assertEqual(edit.placeholderText(), "asked on use")
 
     def test_no_placeholder_leaves_the_field_bare(self):
-        # The default must not invent text: an empty grey string still paints.
+        # The default must not invent text: an empty gray string still paints.
         for kind, composite in self.CASES:
             with self.subTest(kind=kind):
                 widget = KindFactory.make_widget(AttributeSpec(key="src", kind=kind))
@@ -1014,7 +1014,7 @@ class TestActionKindIconButtons(BaseTestCase):
         self.assertIn("do_clear", w._action_buttons["do_clear"].toolTip())
 
     def test_greying_the_row_widget_takes_the_icon_buttons_with_it(self):
-        """``set_param_enabled`` greys the ROW, and the icons live inside it.
+        """``set_param_enabled`` grays the ROW, and the icons live inside it.
 
         An icon that stayed live would act on a row the panel has just
         declared inert -- the same trap the affix picker fell into by being
@@ -1113,7 +1113,7 @@ class TestAffixKind(BaseTestCase):
         Built as a bare QLineEdit, the wrap ran while the field was still
         outside any layout (the row builder adds it afterwards), so the
         container floated over the row and every row-level operation missed
-        it -- greying the row left the mode and clear icons live beside a
+        it -- graying the row left the mode and clear icons live beside a
         disabled value. Composite, like ``path``, the field is laid out
         before the wrap.
         """
@@ -1167,7 +1167,7 @@ def _bare_slot(params_module=None):
 
 
 class TestParamEnablement(BaseTestCase):
-    """``set_param_enabled`` -- grey a row whose relevance is session state.
+    """``set_param_enabled`` -- gray a row whose relevance is session state.
 
     Distinct from visibility (which answers "does this template use the
     knob?"): the row stays on screen so the user can see the value that
@@ -1201,7 +1201,7 @@ class TestParamEnablement(BaseTestCase):
         self.assertFalse(widget.isEnabled())
         self.assertTrue(row.isEnabled())
         self.assertEqual(row.toolTip(), "superseded by the explicit set")
-        # Greyed, never hidden: enablement must not touch visibility (that
+        # Grayed, never hidden: enablement must not touch visibility (that
         # belongs to _refresh_param_visibility), so the value stays readable.
         self.assertIs(row.isHidden(), was_hidden)
 
@@ -1260,7 +1260,7 @@ class TestParamSupersessions(BaseTestCase):
     """A parameter whose value takes other rows out of effect.
 
     Declared as data next to the parameters themselves, so two panels sharing
-    one registry (the Maya and Blender halves of a bridge) grey the same rows
+    one registry (the Maya and Blender halves of a bridge) gray the same rows
     without either restating the rule.
     """
 
@@ -1840,7 +1840,7 @@ class TestInlineParamRows(BaseTestCase):
 
     An "Auto" toggle belongs next to the number it overrides, not on a row of
     its own two lines down. It still has to be a separately addressable row,
-    or supersession (which greys the value while Auto is on) would grey the
+    or supersession (which grays the value while Auto is on) would gray the
     toggle with it and trap the user.
     """
 
@@ -2090,7 +2090,7 @@ class TestCheckListKind(BaseTestCase):
 
     def test_the_unchecked_box_is_visible_in_every_theme(self):
         """The dark theme draws borderless (``BORDER_W: 0px``) with the box
-        filled the list's own colour -- an unchecked row showed no box at all."""
+        filled the list's own color -- an unchecked row showed no box at all."""
         from qtpy import QtGui, QtWidgets
 
         from uitk.themes.style_sheet import StyleSheet
@@ -2181,7 +2181,7 @@ class TestEnsureOptionalPackage(unittest.TestCase):
     class _Sb:
         """Stand-in for the Switchboard: prompts, and carries a logger.
 
-        The real Switchboard has ``.logger`` — modelled here because
+        The real Switchboard has ``.logger`` — modeled here because
         ``ensure_optional_package`` logs through ``self.sb``, the slots class
         having no logger of its own until its bridge exists.
         """
@@ -2263,7 +2263,7 @@ class TestEnsureOptionalPackage(unittest.TestCase):
         split = OptionalPackageManager.split_requirement
         self.assertEqual(split("unitytk>=0.0.8"), ("unitytk", (0, 0, 8)))
         self.assertEqual(split("unitytk >= 0.0.8"), ("unitytk", (0, 0, 8)))
-        # A bare name keeps the historical "any version will do" behaviour.
+        # A bare name keeps the historical "any version will do" behavior.
         self.assertEqual(split("unitytk"), ("unitytk", None))
         # Extras / other markers are not part of the distribution name.
         self.assertEqual(split("mayatk[unity]"), ("mayatk", None))

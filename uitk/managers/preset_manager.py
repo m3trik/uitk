@@ -1099,7 +1099,7 @@ class PresetManager(_PresetWidgetScope, _PresetRootMigration, ptk.LoggingMixin):
         creates a new entry. Rename moves the selected user preset to the typed
         name (values unchanged).
 
-        Built-in (shipped, read-only) presets are shown italicised in the list;
+        Built-in (shipped, read-only) presets are shown italicized in the list;
         **Rename / Delete are hidden from the menu** while one is selected (they
         can't act on a read-only preset). *Refresh / Open / Save* stay available
         -- Save writes a user preset that shadows the built-in (the "duplicate to

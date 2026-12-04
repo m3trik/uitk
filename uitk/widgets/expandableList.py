@@ -298,7 +298,7 @@ class ExpandableList(QtWidgets.QWidget, AttributesMixin):
             # background from -- it came up transparent, showing the desktop
             # through a menu whose root was solid. The property is the QSS
             # hook; WA_StyledBackground is what makes a plain QWidget subclass
-            # honour a background-color rule at all (no paintEvent of its own).
+            # honor a background-color rule at all (no paintEvent of its own).
             self.setProperty("menuSurface", True)
             self.setAttribute(QtCore.Qt.WA_StyledBackground, True)
         self.set_attributes(**self.kwargs)
@@ -494,7 +494,7 @@ class ExpandableList(QtWidgets.QWidget, AttributesMixin):
         CONTAINER the list seats and drives. The distinction is not cosmetic:
         the list consumes the mouse release of anything it considers its own
         item so it can run the interaction itself, and a wrapped row is not
-        its own item -- the row keeps its button behaviour, and consuming its
+        its own item -- the row keeps its button behavior, and consuming its
         release is exactly what stops ``clicked`` from ever firing.
         """
         return _LayoutItems.widgets(self._layout)
@@ -1525,7 +1525,7 @@ class ExpandableList(QtWidgets.QWidget, AttributesMixin):
         is not currently on the trigger item, the sublist, or anywhere
         in its visible descendant tree.  Cascades to nested sublists.
         """
-        # Defense in depth: even with clear() cancelling timers, a queued fire
+        # Defense in depth: even with clear() canceling timers, a queued fire
         # can still land on an item/sublist whose C++ object was deleted —
         # touching it raises RuntimeError. Treat that as "nothing to hide".
         try:
@@ -1812,6 +1812,12 @@ class ExpandableList(QtWidgets.QWidget, AttributesMixin):
         Returns:
             bool: False if the event should be further processed, and True if the event should be ignored.
         """
+        if not self.__dict__:
+            # A list the garbage collector freed loses its Python object first,
+            # and Qt then hands its items' teardown events to the C++ list
+            # through a fresh wrapper that never ran __init__: no state, so
+            # nothing to filter.
+            return False
         event_type = event.type()
 
         # The watched top-level window hiding (full dismiss / spontaneous host

@@ -47,6 +47,22 @@ class TestExpandableList(QtBaseTestCase):
         self.window = QtWidgets.QMainWindow()
         self.track_widget(self.window)
 
+    def test_a_filter_call_with_no_python_state_does_nothing(self):
+        """A parentless list the garbage collector frees loses its Python
+        object first; Qt then delivers its items' teardown events (PySide's
+        ``_PySideInvalidatePtr`` property, ``Destroy``, ``ChildRemoved``) to
+        the C++ list's filter through a fresh wrapper that never ran
+        ``__init__``. Bug: each raised AttributeError (``_watched_window``)
+        into the event loop, six per such list in tentacle's suite.
+        Fixed: 2026-12-03
+        """
+        bare = ExpandableList.__new__(ExpandableList)  # what a fresh wrapper holds
+        self.assertEqual(vars(bare), {})
+        target = QtWidgets.QWidget()
+        self.track_widget(target)
+        event = QtCore.QEvent(QtCore.QEvent.DynamicPropertyChange)
+        self.assertFalse(ExpandableList.eventFilter(bare, target, event))
+
     def test_sublist_inherits_stylesheet(self):
         """Verify sublists inherit stylesheet when reparented to window.
 
@@ -583,7 +599,7 @@ class TestExpandableList(QtBaseTestCase):
         )
 
         # Deliver a Hide to the WINDOW only — the list/UI are left visible,
-        # modelling the spontaneous hide where descendants get no QHideEvent.
+        # modeling the spontaneous hide where descendants get no QHideEvent.
         QtWidgets.QApplication.sendEvent(self.window, QtCore.QEvent(QtCore.QEvent.Hide))
 
         self.assertTrue(
@@ -715,7 +731,7 @@ class TestExpandableList(QtBaseTestCase):
         list's ``showEvent`` now force-collapses the whole hierarchy before
         re-displaying, so a missed hide can never leak an open sublist forward.
 
-        Modelled by leaving a sublist explicitly shown (no hide delivered at
+        Modeled by leaving a sublist explicitly shown (no hide delivered at
         all) and then re-showing the root list — the strongest form of "the
         hide was missed".
         """
@@ -1627,7 +1643,7 @@ class TestWrappedItems(QtBaseTestCase):
 
         The list consumes the release of anything it drives so it can run the
         interaction itself. A wrapped row is NOT driven -- it keeps its own
-        button behaviour -- so consuming its release silently killed every
+        button behavior -- so consuming its release silently killed every
         option-box row in every panel. Asserted by CLICKING, because the
         membership detail this rides on is exactly what changed underneath.
         """

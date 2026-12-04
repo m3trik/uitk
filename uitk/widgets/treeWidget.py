@@ -24,14 +24,14 @@ class HierarchyIconMixin:
     guide lines that hang each row from its parent's expander, so every level
     reads as one line down from its parent, and the expander -- a thin-walled
     box with a plus or a minus filling the indentation cell, as Maya's
-    outliner draws it, or a chevron (:meth:`set_icon_style`). The colours are
-    the tree's text colour at :attr:`BRANCH_ALPHA`'s strengths, so they follow
+    outliner draws it, or a chevron (:meth:`set_icon_style`). The colors are
+    the tree's text color at :attr:`BRANCH_ALPHA`'s strengths, so they follow
     the theme; the expander under the pointer is drawn at full strength.
     Off (:meth:`enable_hierarchy_icons`): the style's own branches.
 
     Weighed: the sheet's ``::branch`` rules with an SVG per branch state, the
     route this replaced. An image fills one branch cell, so a child's line
-    could not run from its parent's box, and a file has one colour, so the
+    could not run from its parent's box, and a file has one color, so the
     guides could not follow the theme (``#555`` on ``#393939``).
 
     The tree's own sheet (:meth:`_apply_hierarchy_stylesheet`) sets its
@@ -41,7 +41,7 @@ class HierarchyIconMixin:
     _HIER_START = "/* __HIERARCHY_START__ */"
     _HIER_END = "/* __HIERARCHY_END__ */"
 
-    #: How much of the text colour each part shows: the guide lines, the
+    #: How much of the text color each part shows: the guide lines, the
     #: expander's box and its sign (a hovered expander: all of it).
     BRANCH_ALPHA = {"line": 0.3, "box": 0.55, "sign": 0.85}
     #: The expander's styles: a box with a plus or minus, or a chevron.
@@ -70,8 +70,8 @@ class HierarchyIconMixin:
                 gridline-color: transparent;
             }}
 
-            /* No colour here: the widget rule above gives the text its colour.
-               A colour on ::item would beat every cell's own foreground brush. */
+            /* No color here: the widget rule above gives the text its color.
+               A color on ::item would beat every cell's own foreground brush. */
             QTreeWidget::item {{
                 padding: 0px 2px;
                 border: none;
@@ -157,7 +157,7 @@ class HierarchyIconMixin:
     # -- painting ------------------------------------------------------------
 
     def _branch_pen(self, part: str, full: bool = False) -> QtGui.QPen:
-        """A 1 px pen in the text colour at *part*'s strength (all of it where *full*)."""
+        """A 1 px pen in the text color at *part*'s strength (all of it where *full*)."""
         color = QtGui.QColor(self.palette().color(QtGui.QPalette.Text))
         color.setAlphaF(1.0 if full else self.BRANCH_ALPHA[part])
         pen = QtGui.QPen(color, 1)
@@ -304,7 +304,7 @@ class HierarchyIconMixin:
             painter.fillRect(box, ground)
         painter.setPen(self._branch_pen("box", hot))
         painter.drawRect(box)
-        # The sign as whole pixels: 2 px clear of the walls, on the centre pixel.
+        # The sign as whole pixels: 2 px clear of the walls, on the center pixel.
         sign = self._branch_pen("sign", hot).color()
         px, py = int(cx), int(cy)
         reach = (int(box.width()) - 5) // 2
@@ -316,7 +316,7 @@ class HierarchyIconMixin:
 class TreeFormatMixin(ItemFormatMixin):
     """Generic item/column formatting for QTreeWidget.
 
-    The colour map, formatter store and colour resolution are
+    The color map, formatter store and color resolution are
     :class:`~uitk.widgets.mixins.item_format.ItemFormatMixin`'s, shared with
     ``TableWidget`` (one ``ACTION_COLOR_MAP``: mayatk's
     reference_manager reads ``widget.ACTION_COLOR_MAP["current"]`` off either).
@@ -505,7 +505,7 @@ class _RowTintDelegate(QtWidgets.QStyledItemDelegate):
         if isinstance(fg, QtGui.QBrush) and fg.color().isValid():
             option.palette.setColor(QtGui.QPalette.Text, fg.color())
 
-    #: How much of the cell's text colour a tail's lead shows (``set_cell_tail``).
+    #: How much of the cell's text color a tail's lead shows (``set_cell_tail``).
     LEAD_ALPHA = 0.55
 
     @staticmethod
@@ -522,7 +522,7 @@ class _RowTintDelegate(QtWidgets.QStyledItemDelegate):
     def _paint_tail(self, painter, option, index, start: int, ground) -> None:
         """The cell with its text as a muted lead and a semi-bold tail
         (``TreeWidget.set_cell_tail``), every part drawn by the style, so the
-        text takes the colour the sheet gives the cell's state
+        text takes the color the sheet gives the cell's state
         (``::item:selected``, ``::item:hover``): the style resolves it only
         while it draws the cell (``CE_ItemViewItem``), never for
         ``drawItemText`` or the palette. The cell's panel is drawn once:
@@ -533,8 +533,8 @@ class _RowTintDelegate(QtWidgets.QStyledItemDelegate):
         alone, faded.
 
         Weighed: the styled delegate's own paint writes one string in one
-        font; text drawn with the palette's colours loses the sheet's
-        selected and hovered colours that a plain cell beside it shows.
+        font; text drawn with the palette's colors loses the sheet's
+        selected and hovered colors that a plain cell beside it shows.
         """
         opt = QtWidgets.QStyleOptionViewItem(option)
         self.initStyleOption(opt, index)
@@ -831,7 +831,7 @@ class TreeWidget(
         self._header_actions = None
 
         # Row and column tinting (composited by _RowTintDelegate). A sheet's
-        # qproperty is set again at every polish, over the colour a panel set,
+        # qproperty is set again at every polish, over the color a panel set,
         # so the theme sets none of these: the child rows' default is set
         # here, and the alternate ground's is a property of its own
         # (defaultAlternateRowColor) under the panel's (alternateRowColor).
@@ -950,12 +950,12 @@ class TreeWidget(
     def set_cell_tail(self, item, column: int, start: Optional[int]) -> None:
         """Draw *item*'s cell in *column* as a lead and a tail from *start*,
         so a long name reads by its end: the lead (a path's parents) in the
-        cell's colour, faded, and cut from its left when the column is
+        cell's color, faded, and cut from its left when the column is
         narrow, so the tail (the leaf, ``len(path) - len(leaf)`` on) always
-        shows whole, in the cell's colour, semi-bold. Start 0: all of it is
+        shows whole, in the cell's color, semi-bold. Start 0: all of it is
         tail. ``None``: plain text again. Qt's own
         ``setTextElideMode(Qt.ElideLeft)`` cuts from the left too, but in one
-        font and one colour, so the leaf would read no apart from its parents.
+        font and one color, so the leaf would read no apart from its parents.
 
         Parameters:
             item: The row's ``QTreeWidgetItem``.
@@ -1063,7 +1063,7 @@ class TreeWidget(
         """Set the alternate ground shown while none is set
         (:attr:`alternateRowColor`): the theme's ``ALTERNATE_BACKGROUND``,
         set again at every polish -- a property of its own, so a repolish
-        never resets the colour a panel set (Qt-property setter)."""
+        never resets the color a panel set (Qt-property setter)."""
         self._default_alternate_row_color = QtGui.QColor(color)
         self.viewport().update()
 
@@ -1299,7 +1299,7 @@ class TreeWidget(
                 item.setSelected(False)
 
     def mouseReleaseEvent(self, event):
-        """Handle Ctrl+click toggle after Qt finalises selection."""
+        """Handle Ctrl+click toggle after Qt finalizes selection."""
         super().mouseReleaseEvent(event)
 
         item = self._last_clicked_item
@@ -1592,12 +1592,12 @@ class TreeWidget(
         if config is not None:
             config.restore()
 
-    # -- Row colour tags ---------------------------------------------------
+    # -- Row color tags ---------------------------------------------------
 
     def enable_row_tags(
         self, settings=None, settings_key=None, defaults=None, inherit=True
     ):
-        """Show per-row colour tags as a strip down the left edge.
+        """Show per-row color tags as a strip down the left edge.
 
         The shared :class:`~uitk.widgets.row_tags.RowTags` --
         ``TableWidget.enable_row_tags`` is the same option: tag rows with
@@ -1610,9 +1610,9 @@ class TreeWidget(
                 created automatically.
             settings_key: The palette's branch.  Defaults to the widget's
                 ``objectName()`` or ``"TreeWidget"``.
-            defaults: ``{slot: colour}`` in order; ``Palette.tags()`` if *None*.
+            defaults: ``{slot: color}`` in order; ``Palette.tags()`` if *None*.
             inherit: A row with no tag shows its nearest tagged ancestor's
-                colour, fainter.
+                color, fainter.
 
         Returns:
             The view's :class:`~uitk.widgets.row_tags.RowTags`.

@@ -237,7 +237,7 @@ class _CurrentItemIndicatorDelegate(QtWidgets.QStyledItemDelegate):
     rendered on top of the standard item paint, so item geometry is
     unchanged across all states.
 
-    Colour is sourced from the theme's ``BUTTON_CHECKED`` token (the same
+    Color is sourced from the theme's ``BUTTON_CHECKED`` token (the same
     accent used elsewhere for "this is the active selection"), with a
     hardcoded orange fallback if the theme can't be resolved.
     """
@@ -655,7 +655,7 @@ class ComboBox(
         # _is_second_click_of_body_double_click.
         self._body_press_stamp = None
         # Timestamp of the second click once it has been acted on, so its
-        # replay (see _is_replayed_second_click) is recognised and dropped.
+        # replay (see _is_replayed_second_click) is recognized and dropped.
         self._consumed_click_ts = None
         self._replay_guard = None  # EventFactoryFilter on the rename's line edit
         self._enter_commit_filter = None  # ... and on a rename session's, for Enter
@@ -1050,7 +1050,7 @@ class ComboBox(
         (dropping the pre-selected text, so typing appends to the old name)
         or, earlier, on the combo (re-opening the popup). The replay keeps
         the original event's timestamp, which is what was recorded when the
-        click was recognised — that is the whole test.
+        click was recognized — that is the whole test.
         """
         ts = self._consumed_click_ts
         return ts is not None and event.timestamp() == ts
@@ -1146,7 +1146,7 @@ class ComboBox(
         ``WA_NoMouseReplay`` so the press is not replayed onto the combo —
         normally; :meth:`_is_replayed_second_click` covers when it is).
 
-        Recognises the second click — a left press or double-click over the
+        Recognizes the second click — a left press or double-click over the
         combo's own rect within ``mouseDoubleClickInterval`` of the press that
         opened the popup — and starts the rename. Never consumes the event:
         the container's dismiss path is left intact (that is what closes the
@@ -1788,7 +1788,7 @@ class ComboBox(
         ``propagate_to_children=True`` because the targets (popup container,
         line edit) are Qt-created: their Python wrappers are transient, so the
         filter's per-widget install registry (a WeakSet of wrappers) would not
-        recognise them. The filter is only ever installed on those targets, so
+        recognize them. The filter is only ever installed on those targets, so
         skipping that registry costs nothing.
         """
         return EventFactoryFilter(

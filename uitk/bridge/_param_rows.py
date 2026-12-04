@@ -374,7 +374,7 @@ class _ParamRows(object):
         """Append *spec* to the right of *host_row*'s widget, as its own cell.
 
         The cell (label + widget) is what gets registered as this key's "row",
-        so ``set_param_enabled`` greys only this control and
+        so ``set_param_enabled`` grays only this control and
         ``_refresh_param_visibility`` can hide it without taking the host
         control with it. The label carries no minimum width -- an inline
         modifier reads as a suffix to the value beside it, not as a second
@@ -516,7 +516,7 @@ class _ParamRows(object):
 
         Enablement keys off LIVE session state, which can change while the
         panel is closed (a new scene, a set deleted from the outliner). The
-        template-change trigger alone would leave a row greyed for the
+        template-change trigger alone would leave a row grayed for the
         PREVIOUS scene locked out in the next one -- worse than merely stale,
         because the control it hides is the one now in effect.
 

@@ -365,7 +365,7 @@ class TrackHeaderWidget(QtWidgets.QWidget):
 
             if btn == QtCore.Qt.RightButton:
                 # Preserve multi-selection on right-click (matching
-                # standard OS behaviour):  only switch when the
+                # standard OS behavior):  only switch when the
                 # right-clicked track is not already selected.
                 if idx not in self._selected:
                     self._selected = [idx]
@@ -592,7 +592,7 @@ class TimelineView(QtWidgets.QGraphicsView):
         """Re-run the live drag's last move under the chord now held.
 
         A modifier pressed or let go mid-drag changes what the drag does (a
-        host's Ctrl trims, Shift retimes; Alt works about the centre), and
+        host's Ctrl trims, Shift retimes; Alt works about the center), and
         without a move to carry it the drag would show the old mode until
         the pointer next moved.  Every move derives from the drag's origin,
         so a replay at the same position changes nothing else.  The chord is
@@ -948,7 +948,7 @@ class TimelineView(QtWidgets.QGraphicsView):
             # a press the scene does not accept CLEARS it, which is how a
             # multi-key selection collapsed to the one dot under the cursor
             # before its menu had even opened.  An UNSELECTED item under the
-            # cursor becomes the selection (standard OS behaviour).
+            # cursor becomes the selection (standard OS behavior).
             item = self.itemAt(event.pos())
             # A key selection outranks the clip under the cursor: the menu
             # that follows is the KEYS' (see :meth:`contextMenuEvent`), so
@@ -1134,7 +1134,7 @@ class TimelineView(QtWidgets.QGraphicsView):
         # move (the transport buttons and a host's navigation all go through it),
         # and it emits the playhead's stored time rather than the raw input --
         # so a hand-rolled pair here would be a fourth copy and could report a
-        # value the setter had normalised away.
+        # value the setter had normalized away.
         self.parent_sequencer._move_playhead(float(value))
 
     def mouseDoubleClickEvent(self, event):

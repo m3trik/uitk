@@ -3,7 +3,7 @@
 """The pages the overlay hosts: stacking, theming, and warm-up.
 
 Start/submenu UIs are stacked as non-window pages of the fullscreen
-overlay and centred on the gesture anchor; standalone windows are handed
+overlay and centered on the gesture anchor; standalone windows are handed
 to the UI handler. Also the two persisted hosted-window themes and the
 scoped preload that makes the first activation, and the first hover into
 each submenu, behave like every later one.

@@ -737,16 +737,16 @@ class Menu(QtWidgets.QWidget, AttributesMixin, ptk.LoggingMixin):
 
                 *action* may be ``"accept"`` (set accepted, close),
                 ``"reject"`` (close), or a ``callable(menu, state)`` for
-                fully custom behaviour (the callable decides whether to
+                fully custom behavior (the callable decides whether to
                 close).  Defaults to ``{"OK": "accept", "Cancel": "reject"}``.
 
                 When *action* is ``"accept"`` or ``"reject"``, an optional
                 *callback* ``(menu, state) -> bool | None`` runs before
-                the default behaviour.  Returning ``False`` vetoes the
+                the default behavior.  Returning ``False`` vetoes the
                 default (e.g. prevents closing on validation failure).
             size (tuple[int, int], optional): Initial ``(width, height)``.
             min_size (tuple[int, int], optional): Minimum ``(width, height)``.
-            center (bool): Centre the popup on the screen at the cursor.
+            center (bool): Center the popup on the screen at the cursor.
                 Default ``True``.
             **menu_kwargs: Extra keyword arguments forwarded to :class:`Menu`.
 
@@ -819,7 +819,7 @@ class Menu(QtWidgets.QWidget, AttributesMixin, ptk.LoggingMixin):
 
             When *custom_cb* is provided alongside a standard action
             (``"accept"`` / ``"reject"``), it runs first.  If it returns
-            ``False``, the default behaviour is skipped.
+            ``False``, the default behavior is skipped.
             """
             if act == "accept":
 
@@ -1902,9 +1902,9 @@ class Menu(QtWidgets.QWidget, AttributesMixin, ptk.LoggingMixin):
     def enable_persistent_mode(self, hide_button_tooltip: str = "Hide menu") -> None:
         """Keep the menu visible until the user explicitly hides it.
 
-        This temporarily disables all automatic hide behaviour and injects a
+        This temporarily disables all automatic hide behavior and injects a
         dedicated Hide button into the header. Call :meth:`disable_persistent_mode`
-        to restore the original behaviour.
+        to restore the original behavior.
 
         Args:
             hide_button_tooltip: Tooltip shown on the injected Hide button.
@@ -1912,7 +1912,7 @@ class Menu(QtWidgets.QWidget, AttributesMixin, ptk.LoggingMixin):
         self._persistent.enable(hide_button_tooltip)
 
     def disable_persistent_mode(self) -> None:
-        """Restore default hide behaviour after persistent mode."""
+        """Restore default hide behavior after persistent mode."""
         self._persistent.disable()
 
     @property

@@ -202,7 +202,7 @@ class MarkingMenuRuntimeBench:
 
         Dragging across the page would cross its nav buttons, and the drag's
         own hover tracking would then open submenus mid-sample (real
-        behaviour, but it folds hover-nav and cold loads into the paint
+        behavior, but it folds hover-nav and cold loads into the paint
         timing). Beside the page, the samples time the trail paint and the
         tracking dispatch alone.
         """

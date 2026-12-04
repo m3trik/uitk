@@ -623,7 +623,7 @@ class _DetailedTestResult(unittest.TextTestResult):
         # appending the instance here defeated that and pinned all ~4k of them,
         # plus their widgets, for the whole run. Measured over 537 tests:
         # 263 live QWidget wrappers pinned vs 39 unpinned. `_collect_results`
-        # only ever reads ``str(test)``, so this is behaviour-identical.
+        # only ever reads ``str(test)``, so this is behavior-identical.
         self.successes.append(str(test))
         self._note_module(test, True)
 
@@ -759,7 +759,7 @@ def main(args=None):
     # routinely runs against whichever build is installed. One predating
     # ProcessExit would raise AttributeError from the last statement of a
     # FINISHED run, reporting a green suite as a crash. Degrade to the old
-    # behaviour instead; the exit code still stands, only the detach
+    # behavior instead; the exit code still stands, only the detach
     # suppression is lost.
     code = 0 if success else 1
     try:

@@ -301,7 +301,7 @@ class GlobalShortcut(QtCore.QObject):
         Symmetric with ``__init__`` adding ``self`` to the static
         ``_instances`` set: that strong self-reference keeps the wrapper alive,
         so ``deleteLater`` alone can never collect it — every caller that drops
-        a ``GlobalShortcut`` must drop the static ref too. Centralised here so
+        a ``GlobalShortcut`` must drop the static ref too. Centralized here so
         the lifecycle stays in one place (forgetting the discard was a real
         leak).
 
@@ -446,7 +446,7 @@ class ShortcutManager:
                (:meth:`register_host_window`).
             2. The nearest visible top-level ancestor of *widget*.
             3. Any visible top-level window.
-            4. *widget* itself (last resort — preserves prior behaviour).
+            4. *widget* itself (last resort — preserves prior behavior).
         """
         app = QtWidgets.QApplication.instance()
         if app is None:
@@ -473,7 +473,7 @@ class ShortcutManager:
             if w.isWindow() and w.isVisible():
                 return w
 
-        # 4. Last resort: keep prior behaviour rather than dropping the shortcut.
+        # 4. Last resort: keep prior behavior rather than dropping the shortcut.
         return widget
 
     @staticmethod

@@ -431,7 +431,7 @@ class TestDefaultSurvivesWrapperSwap(QtBaseTestCase):
 
 
 class TestLegacyIndexMigration(_ComboPersistBase):
-    """A combo switched to ``text`` still honours an index saved under the old mode.
+    """A combo switched to ``text`` still honors an index saved under the old mode.
 
     Switching a registry-derived combo from index to text persistence is the
     right fix -- an index saved against one population selects the WRONG item
@@ -480,7 +480,7 @@ class TestLegacyIndexMigration(_ComboPersistBase):
         self.assertEqual(c2.currentText(), "update_mesh", "kept its own selection")
 
     def test_an_out_of_range_legacy_index_is_ignored(self):
-        """A shrunk list must not resolve to a neighbour by accident."""
+        """A shrunk list must not resolve to a neighbor by accident."""
         c1 = self.make_combo(LIST_ORIG)
         c1.setCurrentIndex(2)
         self.sm.save(c1)

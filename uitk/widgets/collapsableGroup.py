@@ -33,8 +33,16 @@ class CollapsableGroup(QtWidgets.QGroupBox, AttributesMixin):
         self.setProperty("class", self.__class__.__name__)
         self.set_attributes(**kwargs)
 
-        # Ensure state is applied after UI loading (fixes uic loading issue)
-        QtCore.QTimer.singleShot(0, self._enforce_state)
+        # Ensure state is applied after UI loading (fixes uic loading issue), on
+        # a timer the group owns: it dies with the group, so a group deleted
+        # before the loop turns (its window torn down at once) is never called.
+        # (The context-object form of QTimer.singleShot is missing from older
+        # PySide6 builds, Maya 2025's among them.)
+        timer = QtCore.QTimer(self)
+        timer.setSingleShot(True)
+        timer.timeout.connect(self._enforce_state)
+        timer.timeout.connect(timer.deleteLater)
+        timer.start(0)
 
     def _enforce_state(self, suppress_resize=False):
         """Ensure the visibility matches the checked state.

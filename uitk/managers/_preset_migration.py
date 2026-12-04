@@ -195,7 +195,7 @@ class _PresetRootMigration:
         function, unlike ``TestLegacyMigration``). An explicit override means "use
         exactly this location", never "hoover the machine into it", so there is
         nothing legitimate to drain. The guard lives *here*, inside the seam tests
-        already replace, so a test that patches this function keeps its behaviour
+        already replace, so a test that patches this function keeps its behavior
         while every test that merely sets the env var is protected by default.
         """
         if os.environ.get(ptk.UserConfig.CONFIG_ROOT_ENV_VAR):

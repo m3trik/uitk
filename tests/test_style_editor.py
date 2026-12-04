@@ -694,7 +694,7 @@ class TestStyleEditorTheming(_PresetRootSandboxCase):
         check.setChecked(False)
         self.assertEqual(check.text(), "Off")
         self.editor.reset_variable("WINDOW_SHADOW")
-        self.assertEqual(check.text(), "On", "a refreshed row is relabelled too")
+        self.assertEqual(check.text(), "On", "a refreshed row is relabeled too")
 
     # Effect gating ------------------------------------------------------
 
@@ -721,7 +721,7 @@ class TestStyleEditorTheming(_PresetRootSandboxCase):
         return enabled, item.toolTip()
 
     def test_a_switched_off_effect_disables_its_settings(self):
-        """They can't take effect, so their rows grey out, saying why; turning
+        """They can't take effect, so their rows gray out, saying why; turning
         the switch back on (or resetting it) enables them again."""
         self._with_effects()
         check = self._cell_for("WINDOW_SHADOW").findChild(QtWidgets.QCheckBox)

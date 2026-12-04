@@ -481,7 +481,7 @@ class TransportControls(QtWidgets.QWidget):
             attach(self, side=side)
             return
         # Fallback: raw insert into main_layout, for a host footer that
-        # predates add_widget (it has no centre concept, so centre reads as
+        # predates add_widget (it has no center concept, so center reads as
         # "after the status area", the nearest thing available).
         if side == "left":
             footer.main_layout.insertWidget(0, self)

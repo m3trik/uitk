@@ -18,7 +18,7 @@ class ItemRetirement:
     """Deferred destruction for scene items removed mid-event.
 
     A class rather than two module functions over two module globals: the
-    parked-item list and the drain flag ARE this behaviour's state, and the
+    parked-item list and the drain flag ARE this behavior's state, and the
     ecosystem keeps implementation on a class namespace rather than flat in a
     module (root ``CLAUDE.md``, "Encapsulate").  The state stays class-level,
     not per-instance -- see :attr:`_retired`.
@@ -134,7 +134,7 @@ class DraggableItemMixin:
     _grab_armed: bool = False
 
     def _past_drag_threshold(self, event) -> bool:
-        """True once the pointer has travelled far enough to mean a drag.
+        """True once the pointer has traveled far enough to mean a drag.
 
         Qt's own ``startDragDistance``, measured in SCREEN pixels rather than
         scene units: a scene-space threshold would be a different physical
@@ -146,7 +146,7 @@ class DraggableItemMixin:
         things: the grab cursor, the floating frame tooltip, and the undo
         snapshot.  ``_press_screen_pos`` unset means the press was not
         recorded, in which case there is nothing to measure from and the
-        gesture is treated as a drag (the pre-threshold behaviour).
+        gesture is treated as a drag (the pre-threshold behavior).
         """
         origin = self._press_screen_pos
         if origin is None:

@@ -1,6 +1,6 @@
 # !/usr/bin/python
 # coding=utf-8
-"""A slider whose track shows the colour it is about to set."""
+"""A slider whose track shows the color it is about to set."""
 
 from typing import Optional
 
@@ -9,28 +9,28 @@ from qtpy import QtCore
 from uitk.widgets.slider import Slider
 from uitk.managers.color_model import ColorModel
 
-#: Integer steps a channel is divided into. QSlider is integral, and a colour
+#: Integer steps a channel is divided into. QSlider is integral, and a color
 #: channel is a float, so the widget works in thousandths: finer than the
-#: 8-bit value anything downstream stores, so quantisation never shows up as a
+#: 8-bit value anything downstream stores, so quantization never shows up as a
 #: slider that will not sit where it was dropped.
 STEPS = 1000
 
 
 class GradientSlider(Slider):
-    """A :class:`Slider` whose groove is the live ramp of one colour channel.
+    """A :class:`Slider` whose groove is the live ramp of one color channel.
 
     Bind it to a :class:`ColorModel` and name a channel; it then draws that
-    channel's ramp THROUGH the model's current colour (the saturation track
-    greys out at the model's own hue, the value track darkens the model's own
-    colour) and writes back to the model as it is dragged.
+    channel's ramp THROUGH the model's current color (the saturation track
+    grays out at the model's own hue, the value track darkens the model's own
+    color) and writes back to the model as it is dragged.
 
     **The track is a stylesheet gradient, not a custom paint.** The theme
-    already styles ``QAbstractSlider::groove`` with a solid colour and paints
+    already styles ``QAbstractSlider::groove`` with a solid color and paints
     ``::sub-page``/``::add-page`` over it, so a ``paintEvent`` would be
     fighting three rules it cannot see. An attribute selector outranks the bare
     type rule, so the ramp is stated as QSS and the theme keeps its handle.
 
-    The gradient depends on the live colour, so it CANNOT live in ``style.qss``
+    The gradient depends on the live color, so it CANNOT live in ``style.qss``
     and is set inline on the instance -- the same arrangement as
     ``ColorSwatch``, and with the same hazard: a stylesheet re-applied over the
     tree wipes it. :meth:`refresh` puts it back, and is called on every polish
@@ -50,7 +50,7 @@ class GradientSlider(Slider):
         super().__init__(parent)
         if channel not in self.CHANNELS:
             raise ValueError(
-                f"Unknown colour channel {channel!r}. Known: {', '.join(self.CHANNELS)}."
+                f"Unknown color channel {channel!r}. Known: {', '.join(self.CHANNELS)}."
             )
         self._channel = channel
         self._model: Optional[ColorModel] = None
@@ -139,7 +139,7 @@ class GradientSlider(Slider):
         (:meth:`event`) fires on the next turn of the loop, and ``destroyed``
         is emitted DURING destruction, so a sibling widget's notification can
         arrive between the two. It unsubscribes itself on the way out rather
-        than raising into whoever happened to set the colour.
+        than raising into whoever happened to set the color.
         """
         if self._model is None:
             return
@@ -176,7 +176,7 @@ class GradientSlider(Slider):
 
         Asked before swallowing a ``RuntimeError``: shiboken raises it for a
         deleted object, but so does plenty of honest Qt misuse, and treating
-        those alike would silently unbind a live widget from its colour.
+        those alike would silently unbind a live widget from its color.
         """
         try:
             self.objectName()

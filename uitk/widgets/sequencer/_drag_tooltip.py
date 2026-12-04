@@ -2,7 +2,7 @@
 # coding=utf-8
 """Floating scene-text that tracks the cursor during timeline drags.
 
-Centralises the "show the current frame next to the cursor while dragging"
+Centralizes the "show the current frame next to the cursor while dragging"
 pattern used by keyframes, markers, clip move/resize handles, gap overlays,
 and range-highlight handles.
 

@@ -5,7 +5,7 @@
 ``can_resolve`` is the handler-side contract behind
 ``Switchboard.ui_name_resolves``: it reports whether ``get(name)``
 would resolve to a UI *without building it*, so marking-menu destination
-resolution (nav-button click + auto-hide) can recognise a handler's UIs. The
+resolution (nav-button click + auto-hide) can recognize a handler's UIs. The
 base implementation resolves registered ``.ui`` file stems (stripping any
 ``#submenu`` suffix); subclasses extend it for non-file sources (e.g.
 ``MayaUiHandler`` adds its native-menu names — see mayatk's
@@ -182,7 +182,7 @@ class TestUiHandlerLaunchDelegation(unittest.TestCase):
 class TestLaunchDelegationIntegration(unittest.TestCase):
     """End-to-end over a real Switchboard: a registered ``*#startmenu`` .ui
     launched through the real UiHandler is delegated to the hosting handler
-    (without ever materialising standalone); a plain tool still launches
+    (without ever materializing standalone); a plain tool still launches
     standalone and the claimant is not consulted into showing it."""
 
     @classmethod
@@ -216,7 +216,7 @@ class TestLaunchDelegationIntegration(unittest.TestCase):
         self.assertEqual(self.host.shown, ["cameras#startmenu"])
         self.assertEqual(result, "hosted:cameras#startmenu")
         # Delegation resolves at the registry level — the standalone path
-        # never materialised the UI into loaded_ui.
+        # never materialized the UI into loaded_ui.
         self.assertIsNone(self.sb.loaded_ui.peek("cameras#startmenu"))
 
     def test_plain_tool_still_launches_standalone(self):

@@ -142,7 +142,7 @@ class _TemplateCombo(object):
 
         ``itemData`` stores a ``(template, mode)`` tuple, but some PySide
         bindings round-trip it back through ``QVariant`` as a *list* --
-        so accept either and normalise to a tuple.
+        so accept either and normalize to a tuple.
         """
         idx = widget.currentIndex()
         if idx < 0:

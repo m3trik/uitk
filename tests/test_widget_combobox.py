@@ -332,7 +332,7 @@ class TestWidgetComboBoxActionsSection(QtBaseTestCase):
         self.assertEqual(combo._action_row_count, 2)
 
     def test_button_mirrors_action_enabled_state(self):
-        """Toggling ``action.setEnabled`` greys out / restores its button."""
+        """Toggling ``action.setEnabled`` grays out / restores its button."""
         from uitk.widgets.widgetComboBox import WidgetComboBox
 
         combo = self.track_widget(WidgetComboBox())
@@ -426,7 +426,7 @@ class TestWidgetComboBoxActionsSection(QtBaseTestCase):
 
 
 class TestWidgetComboBoxRowVisibility(QtBaseTestCase):
-    """Rows the current settings make irrelevant are hidden, not greyed
+    """Rows the current settings make irrelevant are hidden, not grayed
     (2026-09-14): the model row, its container, and the titled separator
     over a section whose every row is hidden. The rows register on the
     combo's own FieldVisibility under their objectNames, so a dependency rule

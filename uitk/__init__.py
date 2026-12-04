@@ -49,7 +49,7 @@ from pythontk.core_utils.module_resolver import (
 )
 
 __package__ = "uitk"
-__version__ = "1.13.6"
+__version__ = "1.14.0"
 
 
 DEFAULT_INCLUDE = {
@@ -140,7 +140,7 @@ DEFAULT_INCLUDE = {
     "widgets.context_menu": ["ContextMenu", "MenuRow"],
     # A view header's show / hide / reorder menu (TableWidget / TreeWidget option).
     "widgets.column_config": "ColumnConfig",
-    # Per-row colour tags, a strip down a view's left edge (TableWidget / TreeWidget option).
+    # Per-row color tags, a strip down a view's left edge (TableWidget / TreeWidget option).
     "widgets.row_tags": "RowTags",
     "widgets.header": "Header",
     "widgets.footer": ["Footer", "FooterStatusController", "FooterApply"],
@@ -387,6 +387,10 @@ MOVED_NAMES = {
         "uitk.managers.recent_values_store.PinnedValueEntry",
         "1.10.0",
     ),
+    # Removed with no caller left (2026-12-03): the body of a constructor
+    # ``preload`` option dropped in 2023. It loaded every file unregistered,
+    # with no Slots; ``get_ui`` takes a list of names and adds each one.
+    "Switchboard.load_all_ui": ("uitk.Switchboard.get_ui", "1.14.0"),
 }
 
 bootstrap_package(

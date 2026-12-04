@@ -635,7 +635,7 @@ class TestShortcutEditor(QtBaseTestCase):
 
 
 class TestShortcutScope(QtBaseTestCase):
-    """Test scope persistence and live-rebind behaviour."""
+    """Test scope persistence and live-rebind behavior."""
 
     @classmethod
     def setUpClass(cls):
@@ -1249,7 +1249,7 @@ class TestShortcutManagerRebindAfterRemap(QtBaseTestCase):
             sorted(mgr.shortcuts), ["Backspace"], "one entry, on the user's key"
         )
         entry = mgr.shortcuts["Backspace"]
-        # Qt normalises the spelling ("Delete" -> "Del"), so ask it rather
+        # Qt normalizes the spelling ("Delete" -> "Del"), so ask it rather
         # than hard-coding which spelling the registry keeps.
         self.assertEqual(
             entry["default_key"],

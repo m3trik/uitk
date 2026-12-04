@@ -488,7 +488,7 @@ class TestAttributeColors(BaseTestCase):
         self.w.deleteLater()
 
     def test_the_widget_starts_with_only_its_own_display_colors(self):
-        """No host vocabulary in uitk: channel colours are injected, so a bare
+        """No host vocabulary in uitk: channel colors are injected, so a bare
         widget knows only its display rows."""
         self.assertEqual(self.w.attribute_colors, DISPLAY_COLORS)
 
@@ -871,7 +871,7 @@ class TestMarkerSystem(BaseTestCase):
     def test_an_escaped_colour_pick_leaves_the_marker_alone(self):
         """Escape reverts the picker, so nothing may be written: the marker was
         rewritten and ``marker_changed`` emitted, which dirties a DCC's shot
-        store for a pick the user cancelled."""
+        store for a pick the user canceled."""
         from unittest.mock import patch
         from qtpy import QtCore, QtGui
         from uitk.widgets.editors.color_editor import ColorEditorPopup
@@ -1351,7 +1351,7 @@ class TestCurvePreviewRendering(BaseTestCase):
         painter.end()
 
     def test_paint_flat_value_range(self):
-        """Flat keys (val_min == val_max) render a centred line."""
+        """Flat keys (val_min == val_max) render a centered line."""
         from qtpy import QtGui, QtWidgets
 
         preview = {
@@ -3283,7 +3283,7 @@ class TestGraphEditor(BaseTestCase):
         )
 
     def test_a_moved_block_stops_whole_at_its_neighbour(self):
-        """Bug: each moved key was clamped against its own unmoved neighbour,
+        """Bug: each moved key was clamped against its own unmoved neighbor,
         so keys 0 and 10 dragged past key 20 both landed on 19.999.  The
         block stops together, its spacing kept (as ``KeyCurve.with_keys_moved``
         clamps a move).
@@ -3814,7 +3814,7 @@ class TestSceneRectIsAlwaysExplicit(BaseTestCase):
         dependently; native trace: ``sceneEffectiveBoundingRect`` ->
         ``storePythonOverrideErrorOrPrint``).
         Fixed: 2026-10-11"""
-        import shiboken6
+        from qtpy import shiboken
         from qtpy import QtCore
 
         w = SequencerWidget()
@@ -3823,7 +3823,7 @@ class TestSceneRectIsAlwaysExplicit(BaseTestCase):
         self.assertIs(scene.parent(), w._timeline)
         w.deleteLater()
         app.sendPostedEvents(None, QtCore.QEvent.DeferredDelete)
-        self.assertFalse(shiboken6.isValid(scene), "the scene outlived its view")
+        self.assertFalse(shiboken.isValid(scene), "the scene outlived its view")
 
     def test_an_editors_page_goes_with_its_sequencer(self):
         """Bug: an editor's page (the graph's curve list) was parented only
@@ -3833,7 +3833,7 @@ class TestSceneRectIsAlwaysExplicit(BaseTestCase):
         widget's events -- crashed the process (``test_sequencer.py`` faulted
         in unrelated tests, order-dependent).
         Fixed: 2026-10-11"""
-        import shiboken6
+        from qtpy import shiboken
         from qtpy import QtCore
 
         w = SequencerWidget()
@@ -3841,7 +3841,7 @@ class TestSceneRectIsAlwaysExplicit(BaseTestCase):
         self.assertIs(page.parentWidget(), w._header_stack)
         w.deleteLater()
         app.sendPostedEvents(None, QtCore.QEvent.DeferredDelete)
-        self.assertFalse(shiboken6.isValid(page), "the page outlived its sequencer")
+        self.assertFalse(shiboken.isValid(page), "the page outlived its sequencer")
 
 
 class TestEditorOptions(BaseTestCase):
@@ -3920,7 +3920,7 @@ class TestEditorOptions(BaseTestCase):
 
     def test_the_combobox_runs_the_panes_full_width_and_reads_options(self):
         """2026-10-11: "change the options combobox to a widget combobox and
-        have it run the full width ... so we can better organise options"."""
+        have it run the full width ... so we can better organize options"."""
         from uitk.widgets.widgetComboBox import WidgetComboBox
 
         band = self.w._options_band
@@ -5570,7 +5570,7 @@ class TestShortcutDispatch(BaseTestCase):
 
 
 class TestMarqueeSelection(BaseTestCase):
-    """Verify custom rubber-band selection behaviour."""
+    """Verify custom rubber-band selection behavior."""
 
     SAMPLE_PREVIEW = {
         "keys": [(10, 0.0), (50, 0.5), (90, 1.0)],
@@ -6655,7 +6655,7 @@ class TestMarkerRemoveEmitContract(BaseTestCase):
 class TestZoneMenuEnabledAPI(BaseTestCase):
     """The zone context-menu routing was gated on the private, undocumented
     ``_zone_menu_connected`` attribute.  A public ``zone_menu_enabled``
-    property now controls it, with the legacy attr honoured as a fallback."""
+    property now controls it, with the legacy attr honored as a fallback."""
 
     def setUp(self):
         self.w = SequencerWidget()
@@ -7687,7 +7687,7 @@ class TestAClickIsNotADrag(BaseTestCase):
         self.assertEqual(self.item._drag_mode, "move")
 
     def test_a_cancel_clears_the_pending_press(self):
-        """A gesture cancelled before it armed must leave nothing behind.
+        """A gesture canceled before it armed must leave nothing behind.
 
         Cancellation is gated on "is a drag active", and an unarmed press
         holds the mouse grab plus the origin state a later move would arm
@@ -7713,7 +7713,7 @@ class TestAClickIsNotADrag(BaseTestCase):
 
         self._move_by(origin, self.QtW.QApplication.startDragDistance() + 20)
 
-        self.assertIsNone(self.item._drag_mode, "the gesture was cancelled")
+        self.assertIsNone(self.item._drag_mode, "the gesture was canceled")
         self.assertEqual(self.item.clip_data.start, 10.0, "so nothing moved")
 
     def test_the_armed_move_travels_from_the_PRESS_not_the_arming_point(self):
@@ -7764,7 +7764,7 @@ class TestGroupDragKeepsItsShape(BaseTestCase):
 
     def test_a_left_drag_reports_the_earliest_clip_first(self):
         """A consumer commits by time RANGE, so the clip that frees space has
-        to go first; otherwise its neighbour's commit re-grabs the arrival."""
+        to go first; otherwise its neighbor's commit re-grabs the arrival."""
         a = self.w.add_clip(self.tid, start=100, duration=10)
         b = self.w.add_clip(self.tid, start=130, duration=10)
         payload = self._drag(b, [a], -25)
@@ -7796,7 +7796,7 @@ class TestGroupDragKeepsItsShape(BaseTestCase):
 
 
 class TestFooterCenterSide(BaseTestCase):
-    """``Footer.add_widget(side="center")`` centres a widget horizontally."""
+    """``Footer.add_widget(side="center")`` centers a widget horizontally."""
 
     def setUp(self):
         from uitk.widgets.footer import Footer
@@ -7819,7 +7819,7 @@ class TestFooterCenterSide(BaseTestCase):
 
     def test_the_two_stretches_match_so_the_widget_sits_on_the_midline(self):
         """An expanding spacer left at stretch 0 loses every spare pixel to a
-        stretch-1 neighbour -- which parks the widget on the right again."""
+        stretch-1 neighbor -- which parks the widget on the right again."""
         from qtpy import QtWidgets
         from uitk.widgets._layout_items import _LayoutItems
 
@@ -7846,7 +7846,7 @@ class TestFooterCenterSide(BaseTestCase):
 
 
 class TestSelectedClipIsVisiblyMarked(BaseTestCase):
-    """Selection has to read on the clip colours a real scene produces."""
+    """Selection has to read on the clip colors a real scene produces."""
 
     def setUp(self):
         self.w = SequencerWidget()
@@ -8786,7 +8786,7 @@ class TestKeyContextMenuAndTangentHandles(BaseTestCase):
 class TestBoundHandleGrammar(BaseTestCase):
     """A grab of a range bound drags THAT bound under every modifier; the
     press records Ctrl and Shift so the consumer decides what else moves
-    (the shot sequencer: plain, the neighbours ripple; Ctrl, nothing else;
+    (the shot sequencer: plain, the neighbors ripple; Ctrl, nothing else;
     Shift, retime).  The whole-range move is a lane's (tentacle's shot lane)."""
 
     def setUp(self):
@@ -9241,7 +9241,7 @@ class TestShortcutOverlay(BaseTestCase):
             greens,
             [],
             # A bare list of coordinates says nothing about WHY: name the card's
-            # size, the label's own opt-out and the colours at the first few
+            # size, the label's own opt-out and the colors at the first few
             # offending points, so a failure is diagnosable from the log alone
             # rather than only under a debugger.
             "the theme's label background covers the card -- "
@@ -10907,7 +10907,7 @@ class TestTheShotBoundOwnsItsEdge(BaseTestCase):
 
     Reported 2026-10-06: at a gap of zero the end of a shot could not be
     dragged in.  The rows the user pressed in had a clip on each side of the
-    bound -- this shot's, ending on it, and the neighbour's read-only one
+    bound -- this shot's, ending on it, and the neighbor's read-only one
     starting there -- and neither press reached the bound: the clip took the
     inner half (a clip resize), and the outer half died, because the
     highlight deferred to the read-only clip that had already declined it.

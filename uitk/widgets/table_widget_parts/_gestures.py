@@ -2,7 +2,7 @@
 # coding=utf-8
 """A table's mouse gestures -- parts of
 :class:`~uitk.widgets.tableWidget.TableWidget` (see ``table_widget_parts``):
-the scrubs, the left-button row drag and the per-column click behaviour, which
+the scrubs, the left-button row drag and the per-column click behavior, which
 the table's own event handlers ask in turn."""
 
 from contextlib import contextmanager
@@ -381,7 +381,7 @@ class _RowDrag:
 
 
 class _CellClicks:
-    """A :class:`TableWidget`'s per-column click behaviour: each column's click
+    """A :class:`TableWidget`'s per-column click behavior: each column's click
     action, click-to-edit, and the forwarding of a click on a cell widget's
     dead space to that widget.
 
@@ -429,7 +429,7 @@ class _CellClicks:
     def suppressed(self, on: bool):
         """Hold click actions back for the release ending a drag (*on*): a
         drag ending on the cell it started from still emits ``clicked``, and
-        the drag's own dispatch owns every row it travelled."""
+        the drag's own dispatch owns every row it traveled."""
         self._suppress = on
         try:
             yield

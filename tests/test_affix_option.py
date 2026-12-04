@@ -5,7 +5,7 @@
 AffixOption adds a compact tri-state icon button beside a text field — click
 cycles the affix mode (Auto → Suffix → Prefix) — the single reusable home for
 the affix-picker pattern the DCC toolkits (mayatk / blendertk ``mat_utils``)
-used to each duplicate. These tests verify the headless-observable behaviour:
+used to each duplicate. These tests verify the headless-observable behavior:
 default seeding, mode read-back, the click cycle, per-state icon swap,
 ``resolve`` delegation to ``pythontk.StrUtils.split_affix``, the on-change
 callback firing only on a real change (not the initial seed), the fluent

@@ -7,7 +7,7 @@ import pythontk as ptk
 
 # Lock-toggle tints used by :meth:`Switchboard.link_spinboxes`, taken
 # from the channel-box lock column so every lock in the ecosystem reads the
-# same: desaturated blue while locked, dim grey while unlocked. Unlocked is a
+# same: desaturated blue while locked, dim gray while unlocked. Unlocked is a
 # perfectly normal state, so it must NOT use ToggleOption's error-red default
 # (which is there to flag the control that stopped something working).
 _LOCK_ACTIVE_COLOR = "#8A9BB0"

@@ -2,7 +2,7 @@
 # coding=utf-8
 """Common infrastructure for Switchboard handlers.
 
-Centralises the boilerplate that every handler used to duplicate:
+Centralizes the boilerplate that every handler used to duplicate:
 
 * the ``switchboard`` guard,
 * the ``instance()`` singleton classmethod keyed by ``(cls, id(sb))``

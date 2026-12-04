@@ -1,6 +1,6 @@
 # !/usr/bin/python
 # coding=utf-8
-"""Shared display behaviour for the spin-box widgets.
+"""Shared display behavior for the spin-box widgets.
 
 Used by :class:`uitk.widgets.spinBox.SpinBox` and
 :class:`uitk.widgets.doubleSpinBox.DoubleSpinBox` — both derive from
@@ -182,7 +182,7 @@ class PrefixColumnMixin:
         a collapsed or elided prefix reports a narrower hint, the layout hands
         the field less width, and the narrower field elides further — a spiral
         that ends with the label gone entirely (measured: a 100 px half-row
-        field collapsing to 32 px while its neighbour absorbed the slack). The
+        field collapsing to 32 px while its neighbor absorbed the slack). The
         label choice has to be an *output* of the allocated width and never an
         input to it, so the hint is normalized to the label at full length plus
         a compact separator — which is what Qt reported for the tab form

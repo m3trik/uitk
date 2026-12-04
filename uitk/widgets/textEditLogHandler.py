@@ -50,7 +50,7 @@ class TextEditLogHandler(logging.Handler):
         # route_links() for the three settings that make that so.
         self.route_links(widget)
 
-        # Set palette link colours so <a> tags are readable against the
+        # Set palette link colors so <a> tags are readable against the
         # dark background.  Uses the theme's LINK_COLOR when available,
         # otherwise falls back to a soft desaturated blue pastel.
         self._apply_link_palette(widget)

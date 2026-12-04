@@ -6,7 +6,7 @@ A ``RegistryManager`` owns any number of named ``FileRegistry`` containers
 (the Switchboard's ``ui_registry``, ``slot_registry``, ``widget_registry``
 and ``icon_registry``).  Each registry holds one named tuple per discovered
 file (or class) with queryable fields, and knows how to grow itself from raw
-paths, modules, or classes while honouring its stored filters.
+paths, modules, or classes while honoring its stored filters.
 
 Classes:
     FileRegistry: A :class:`pythontk.NamedTupleContainer` of file records
@@ -49,7 +49,7 @@ class FileRegistry(ptk.NamedTupleContainer):
     Extends the base container with file-specific growth: anything passed to
     :meth:`extend` that is not already tuple data (raw paths, directories,
     modules, classes) is routed through the owning :class:`RegistryManager`'s
-    collection logic, using the registry's stored filters and honouring its
+    collection logic, using the registry's stored filters and honoring its
     ``allow_duplicates`` metadata.
     """
 

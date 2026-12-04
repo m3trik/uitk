@@ -469,7 +469,7 @@ class _MenuActions:
         # in place (the button_manager still tracks the combo, nested inside).
         menu.presets.wire_combo(combo)
 
-        # Make the combo accessible as menu.cmb_presets (mirrors menu.add() behaviour)
+        # Make the combo accessible as menu.cmb_presets (mirrors menu.add() behavior)
         setattr(menu, "cmb_presets", combo)
 
         # Show the container

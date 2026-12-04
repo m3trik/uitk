@@ -685,7 +685,7 @@ class TestQtInternalWidgetsAreNotRegistered(QtBaseTestCase):
         self.assertEqual(duplicates, set(), f"widgets collapsed onto one key: {keys}")
 
     def test_a_stored_internal_value_cannot_leak_into_another_field(self):
-        """The behaviour the shared key produced, asserted end to end.
+        """The behavior the shared key produced, asserted end to end.
 
         A store written before this guard still holds
         "qt_spinbox_lineedit/textChanged"; restoring a panel must ignore it

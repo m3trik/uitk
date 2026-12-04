@@ -14,10 +14,12 @@ This module tests the Switchboard functionality including:
 Run standalone: python -m tests.test_switchboard
 """
 
+import os
+import tempfile
 import unittest
 from unittest import mock
 
-from conftest import QtBaseTestCase, setup_qt_application
+from conftest import QtBaseTestCase, QtWait, setup_qt_application
 
 # Ensure QApplication exists before importing Qt widgets
 app = setup_qt_application()
@@ -582,6 +584,19 @@ class TestSwitchboardDefaultSignals(QtBaseTestCase):
         combo = self.track_widget(QtWidgets.QComboBox())
         signals = self.sb.get_default_signals(combo)
         self.assertTrue(len(signals) > 0)
+
+    def test_a_reassigned_table_reaches_the_slot_wiring(self):
+        """A table reassigned on one switchboard is the one its slot wiring
+        reads, as the facade promises -- not the class's. Here it names no
+        signal a button has, so the button gets none."""
+        self.sb.default_signals = {QtWidgets.QPushButton: "no_such_signal"}
+        button = self.track_widget(QtWidgets.QPushButton())
+        self.assertEqual(self.sb.get_default_signals(button), set())
+
+        class _Registered:  # what connect_slot asks: the widget's derived type
+            derived_type = QtWidgets.QPushButton
+
+        self.assertEqual(self.sb._slots._slot_signal(_Registered()), "no_such_signal")
 
 
 class TestSwitchboardAvailableSignals(QtBaseTestCase):
@@ -1172,7 +1187,7 @@ class TestSwitchboardLinkSpinboxes(QtBaseTestCase):
         self.assertEqual([w.value() for w in self.boxes], [1.0, 1.0, 1.0])
 
     def test_lock_uses_the_channel_box_tints(self):
-        """Locked = desat blue, unlocked = dim grey. NOT ToggleOption's error
+        """Locked = desat blue, unlocked = dim gray. NOT ToggleOption's error
         red — an unlocked field is a normal state, not a fault."""
         from uitk.switchboard.control_groups import (
             _LOCK_ACTIVE_COLOR,
@@ -2602,6 +2617,176 @@ class TestSwitchboardActiveUi(QtBaseTestCase):
         self.assertIs(after, before)
 
 
+class TestADeletedWindowIsForgotten(QtBaseTestCase):
+    """A window whose C++ side is deleted (its parent torn down, ``deleteLater``,
+    a host reload) leaves the switchboard: no longer current, loaded or in the UI
+    history, and once no window of its name is left its slots instance goes with
+    its shortcuts, so asking for the UI again builds it as the first time did."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        from uitk import examples
+
+        cls.example_module = examples
+
+    def setUp(self):
+        super().setUp()
+        self.sb = Switchboard(ui_source=self.example_module, slot_source=ExampleSlots)
+
+    def tearDown(self):
+        for ui in list(self.sb.loaded_ui.values()):
+            ui.close()
+        super().tearDown()
+
+    def _two_windows(self):
+        a = self.sb.add_ui("navA", widget=QtWidgets.QWidget())
+        b = self.sb.add_ui("navB", widget=QtWidgets.QWidget())
+        self.sb.current_ui = a
+        self.sb.current_ui = b
+        return a, b
+
+    def test_the_current_window_deleted_is_no_longer_current(self):
+        from qtpy import shiboken
+
+        a, b = self._two_windows()
+        shiboken.delete(b)
+        self.assertIsNone(self.sb.active_ui)
+        self.assertIs(self.sb.get_ui(), a)  # current_ui falls back to the one UI left
+        self.assertEqual(self.sb.ui_history(inc="nav*"), [a])
+
+    def test_visible_windows_leave_out_a_deleted_window(self):
+        from qtpy import shiboken
+
+        a, b = self._two_windows()
+        a.show()
+        b.show()
+        shiboken.delete(b)
+        self.assertEqual(self.sb.visible_windows, {a})
+
+    def test_add_ui_adds_a_new_window_under_a_deleted_ones_name(self):
+        from qtpy import shiboken
+
+        a, b = self._two_windows()
+        shiboken.delete(b)
+        new = self.sb.add_ui("navB", widget=QtWidgets.QWidget())
+        self.assertTrue(shiboken.isValid(new))
+        self.assertIs(self.sb.loaded_ui.navB, new)
+
+    def test_a_deleted_window_is_built_again_with_new_slots(self):
+        from qtpy import shiboken
+
+        ui = self.sb.loaded_ui.example
+        old_slots = self.sb.get_slots_instance(ui)
+        self.sb.current_ui = ui
+        shiboken.delete(ui)
+        again = self.sb.loaded_ui.example
+        self.assertTrue(shiboken.isValid(again))
+        slots = self.sb.get_slots_instance(again)
+        self.assertIsNot(slots, old_slots)
+        self.assertIs(slots.ui, again)
+
+    def test_the_slots_instance_goes_with_its_shortcuts(self):
+        # An application-scoped shortcut sits on a host window, not on the panel,
+        # so the panel's deletion alone would leave it armed: a rebuild would then
+        # arm a second one on the same key, and Qt fires neither.
+        from qtpy import shiboken
+
+        ui = self.sb.loaded_ui.example
+        slots = self.sb.get_slots_instance(ui)
+        host = QtWidgets.QWidget()
+        shortcut = QtWidgets.QShortcut(QtGui.QKeySequence("Ctrl+Shift+F12"), host)
+        if not hasattr(slots, "_connected_shortcuts"):
+            slots._connected_shortcuts = {}
+        slots._connected_shortcuts["probe"] = shortcut
+        shiboken.delete(ui)
+        self.assertFalse(shortcut.isEnabled())
+        self.assertFalse(self.sb.slots_instantiated("example"))
+
+
+class TestOnUiLoadedFiresOnEveryPath(QtBaseTestCase):
+    """``on_ui_loaded`` fires once for each UI as it materializes, whatever path
+    builds it: its contract, and the UI handler tracks every window's visibility
+    by it. A ``.ui`` file, the lone file ``current_ui`` falls back to, a Slots
+    class with no file, a UI the active UI handler builds."""
+
+    def _sb(self, **kwargs):
+        sb = Switchboard(**kwargs)
+        seen = []
+        sb.on_ui_loaded.connect(seen.append)
+
+        def close_all():
+            for ui in list(sb.loaded_ui.values()):
+                ui.close()
+
+        self.addCleanup(close_all)
+        return sb, seen
+
+    def test_a_ui_file(self):
+        from uitk import examples
+
+        sb, seen = self._sb(ui_source=examples, slot_source=ExampleSlots)
+        sb.loaded_ui.example
+        self.assertEqual(seen, ["example"])
+
+    def test_the_lone_file_current_ui_falls_back_to(self):
+        from uitk import examples
+
+        sb, seen = self._sb(ui_source=examples, slot_source=ExampleSlots)
+        self.assertEqual(sb.current_ui.objectName(), "example")
+        self.assertEqual(seen, ["example"])
+
+    def test_a_slots_class_with_no_file(self):
+        class ProbeSlots:
+            def __init__(self, **kwargs):
+                self.sb = kwargs["switchboard"]
+
+        sb, seen = self._sb(slot_source=ProbeSlots)
+        sb.loaded_ui.probe
+        self.assertEqual(seen, ["probe"])
+
+    def test_a_ui_the_ui_handler_builds(self):
+        class NativeMenus:  # a host's UI handler building menus on demand
+            sb = None
+
+            def can_resolve(self, name):
+                return name == "native"
+
+            def get(self, name):
+                return self.sb.add_ui(name, widget=QtWidgets.QWidget())
+
+        handler = NativeMenus()
+        sb, seen = self._sb(handlers={"ui": handler, "editor": None})
+        handler.sb = sb
+        sb.loaded_ui.native
+        self.assertEqual(seen, ["native"])
+
+    def test_the_overlay_a_ui_handler_falls_back_to(self):
+        """A handler that cannot build the name it claims gives its
+        ``<name>#submenu`` overlay, looked up through the switchboard
+        (a host's native menus, where the host lacks the menu): announced by
+        that lookup, and not again by the one that asked the handler
+        (2026-12-04 review)."""
+
+        class NativeMenus:
+            sb = None
+
+            def can_resolve(self, name):
+                return name == "probe"
+
+            def get(self, name):
+                return self.sb.get_ui(f"{name}#submenu")
+
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        _write_probe_ui(tmp.name)
+        handler = NativeMenus()
+        sb, seen = self._sb(ui_source=tmp.name, handlers={"ui": handler, "editor": None})
+        handler.sb = sb
+        sb.loaded_ui.probe
+        self.assertEqual(seen, ["probe#submenu"])
+
+
 class TestDialogsYieldToBusyCursor(QtBaseTestCase):
     """Switchboard dialogs must not inherit the slot busy cursor.
 
@@ -2811,7 +2996,7 @@ class TestDialogsYieldToBusyCursor(QtBaseTestCase):
             box.close()
 
     def test_a_prompt_with_labelled_buttons_waits_for_its_answer(self):
-        """Every button labelled is no STANDARD button, and the auto-close read
+        """Every button labeled is no STANDARD button, and the auto-close read
         that as a toast: ``sb.confirm(q, yes="Open Page", no="Not Now")`` -- the
         WebXR panel's offer -- closed itself after its reading time and
         answered None, which ``confirm`` reads as "Not Now". Answered after
@@ -2841,7 +3026,7 @@ class TestDialogsYieldToBusyCursor(QtBaseTestCase):
         self.assertEqual(sb.message_box(question, "Go", "Stay"), "Go")
 
     def test_data_view_dialog_renders_colour_coded_json(self):
-        """Every token role takes its DATA_COLORS colour; markup in the data is
+        """Every token role takes its DATA_COLORS color; markup in the data is
         escaped, never rendered."""
         from uitk.widgets.textViewBox import TextViewBox
 
@@ -3149,7 +3334,10 @@ class TestRetiredMixinNames(unittest.TestCase):
     def test_each_mixin_name_points_at_the_switchboard(self):
         import uitk
 
-        mixins = [n for n in uitk.MOVED_NAMES if n.startswith("Switchboard")]
+        # Root names: a ``Switchboard.<member>`` key is a member's move.
+        mixins = [
+            n for n in uitk.MOVED_NAMES if n.startswith("Switchboard") and "." not in n
+        ]
         self.assertEqual(len(mixins), 13)
         for name in mixins:
             with self.subTest(name=name):
@@ -3222,9 +3410,42 @@ class TestFacadeCharacterization(QtBaseTestCase):
         obj = QtCore.QObject()
         obj.setObjectName("held")
         protected = self.sb.gc_protect(obj)
-        self.assertIs(protected["held"], obj)
+        self.assertTrue(any(o is obj for o in protected.values()))
         self.assertIs(self.sb.gc_protect(), protected)
         self.assertEqual(self.sb.gc_protect(clear=True), {})
+
+    def test_gc_protect_holds_objects_that_share_a_name(self):
+        """Bug: held by objectName, a second object of the name took the
+        first's place, so the first was no longer held; and a deleted object
+        stayed held, because ``destroyed`` handed the cleanup the object in
+        place of its key. Fixed: 2026-12-03"""
+        a, b = QtCore.QObject(), QtCore.QObject()
+        a.setObjectName("same")
+        b.setObjectName("same")
+        held = list(self.sb.gc_protect([a, b]).values())
+        self.assertTrue(any(o is a for o in held) and any(o is b for o in held))
+        a.deleteLater()
+        QtCore.QCoreApplication.sendPostedEvents(None, QtCore.QEvent.DeferredDelete)
+        held = list(self.sb.gc_protect().values())
+        self.assertTrue(any(o is b for o in held), "b let go when a was deleted")
+        self.assertFalse(any(o is a for o in held), "a held after its deletion")
+        self.sb.gc_protect(clear=True)
+
+    def test_register_widget_returns_the_class_registered_under_its_name(self):
+        """As documented, a re-registered name too (the first class stays).
+        Bug: None came back. Fixed: 2026-12-03"""
+
+        class SwTenProbe(QtWidgets.QWidget):
+            pass
+
+        first = SwTenProbe
+        self.assertIs(self.sb.register_widget(first), first)
+
+        class SwTenProbe(QtWidgets.QWidget):  # noqa: F811 - a second class of the name
+            pass
+
+        self.assertIs(self.sb.register_widget(SwTenProbe), first)
+        self.assertIs(self.sb.register_widget(first), first)
 
     def test_defer_with_timer_validates_and_runs(self):
         with self.assertRaises(ValueError):
@@ -3283,6 +3504,15 @@ class TestFacadeCharacterization(QtBaseTestCase):
         far = QtCore.QPoint(-100000, -100000)
         self.assertIsNone(self.sb.get_widget_at(far))
         self.assertEqual(self.sb.get_widget_at(far, top_widget_only=False), [])
+
+    def test_a_resolved_icon_is_kept_for_the_next_ask(self):
+        """Bug: held by weak reference, an icon went as soon as its caller let
+        it go, so every ask read its file again. Fixed: 2026-12-03"""
+        import gc
+
+        self.assertFalse(self.sb.get_icon("add").isNull())
+        gc.collect()
+        self.assertIsNotNone(self.sb.registered_icons.peek("add"))
 
     def test_widget_and_slot_lookups(self):
         widget = self.ui.cmb_options  # registers it
@@ -3346,6 +3576,225 @@ class TestFacadeCharacterization(QtBaseTestCase):
             self.assertIsNone(self.sb.save_data_dialog({"a": 1}, "T", "p.json"))
         args = fd.getSaveFileName.call_args[0]
         self.assertEqual(args[1:], ("Save T As", "p.json", "JSON (*.json)"))
+
+
+_PROBE_UI = """<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>probe</class>
+ <widget class="QWidget" name="probe">
+  <layout class="QVBoxLayout" name="verticalLayout">
+   <item>
+    <widget class="QPushButton" name="b000"/>
+   </item>
+  </layout>
+ </widget>
+</ui>
+"""
+
+
+def _write_probe_ui(folder):
+    """Write :data:`_PROBE_UI` to *folder* as ``probe#submenu.ui``."""
+    with open(os.path.join(folder, "probe#submenu.ui"), "w", encoding="utf-8") as f:
+        f.write(_PROBE_UI)
+
+
+class ProbeSlots:
+    """Keeps its window, as a panel's Slots class does."""
+
+    def __init__(self, **kwargs):
+        self.sb = kwargs["switchboard"]
+        self.ui = self.sb.loaded_ui.probe_submenu
+
+
+class TestOverwriteReplacesTheWindow(QtBaseTestCase):
+    """``add_ui(name, overwrite=True)`` replaces the UI *name* whole: the old
+    window leaves every key it was kept under (the legal name attribute access
+    caches it under too), the current UI and the history, and is deleted once
+    the new one is in place; its Slots instance goes with it unless another
+    window of its name is open, so the new window gets its own (a kept one
+    holds the new window where it held the old)."""
+
+    def setUp(self):
+        super().setUp()
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        _write_probe_ui(tmp.name)
+        self.sb = Switchboard(ui_source=tmp.name, slot_source=ProbeSlots)
+        self.addCleanup(lambda: [ui.close() for ui in list(self.sb.loaded_ui.values())])
+        self.old = self.sb.loaded_ui.probe_submenu  # kept under both names
+
+    def _overwrite(self, widget=None):
+        return self.sb.add_ui(
+            "probe#submenu", widget=widget or QtWidgets.QWidget(), overwrite=True
+        )
+
+    def test_the_old_window_leaves_every_key_and_is_deleted(self):
+        from qtpy import shiboken
+
+        self.sb.current_ui = self.old
+        new = self._overwrite()
+        self.assertIsNot(new, self.old)
+        self.assertIs(self.sb.loaded_ui.peek("probe#submenu"), new)
+        self.assertIs(self.sb.loaded_ui.probe_submenu, new)
+        self.assertIsNot(self.sb.active_ui, self.old)
+        self.assertNotIn(self.old, self.sb.ui_history(inc="probe*"))
+        # A host's event loop runs the deleteLater; the test's pump never does.
+        QtCore.QCoreApplication.sendPostedEvents(None, QtCore.QEvent.DeferredDelete)
+        self.assertFalse(shiboken.isValid(self.old), "the old window was not deleted")
+
+    def test_the_new_window_gets_its_own_slots(self):
+        old_slots = self.sb.get_slots_instance(self.old)
+        new = self._overwrite()
+        slots = self.sb.get_slots_instance(new)
+        self.assertIsNot(slots, old_slots)
+        self.assertIs(slots.ui, new)
+
+    def test_the_slots_stay_while_another_window_of_the_name_is_open(self):
+        old_slots = self.sb.get_slots_instance(self.old)
+        self.sb.add_ui("probe", widget=QtWidgets.QWidget())
+        self._overwrite()
+        self.assertIs(self.sb.slot_instances.peek("probe"), old_slots)
+
+    def test_slots_kept_for_another_window_hold_the_new_one(self):
+        """The Slots instance stays for the other open window, and where it
+        held the old window it holds the new one, never the deleted window
+        (2026-12-04 review)."""
+        from qtpy import shiboken
+
+        slots = self.sb.get_slots_instance(self.old)
+        self.sb.add_ui("probe", widget=QtWidgets.QWidget())
+        new = self._overwrite()
+        QtCore.QCoreApplication.sendPostedEvents(None, QtCore.QEvent.DeferredDelete)
+        self.assertIs(self.sb.get_slots_instance(new), slots)
+        self.assertIs(slots.ui, new)
+        self.assertTrue(shiboken.isValid(slots.ui))
+
+    def test_slots_kept_for_another_window_hold_the_one_built_again(self):
+        """A window deleted while another window of its name is open: the
+        Slots instance stays, and holds the window built again in its place."""
+        from qtpy import shiboken
+
+        slots = self.sb.get_slots_instance(self.old)
+        self.sb.add_ui("probe", widget=QtWidgets.QWidget())
+        shiboken.delete(self.old)
+        again = self.sb.loaded_ui.probe_submenu
+        self.assertTrue(shiboken.isValid(again))
+        self.assertIs(self.sb.get_slots_instance(again), slots)
+        self.assertIs(slots.ui, again)
+
+    def test_its_own_widget_moves_to_the_new_window(self):
+        """A host re-wraps the widget it built once (Maya's native menus on
+        ``get(name, reload=True)``): the widget outlives the old window."""
+        from qtpy import shiboken
+
+        inner = self.old.centralWidget()
+        new = self._overwrite(widget=inner)
+        QtCore.QCoreApplication.sendPostedEvents(None, QtCore.QEvent.DeferredDelete)
+        self.assertFalse(shiboken.isValid(self.old))
+        self.assertTrue(shiboken.isValid(inner))
+        self.assertIs(new.centralWidget(), inner)
+
+    def test_a_window_added_again_under_its_own_name_is_kept(self):
+        from qtpy import shiboken
+
+        again = self._overwrite(widget=self.old)
+        self.assertIs(again, self.old)
+        QtWait.pump()
+        self.assertTrue(shiboken.isValid(self.old))
+        self.assertIs(self.sb.loaded_ui.peek("probe#submenu"), self.old)
+
+
+class TestADuplicateUiNameLoadsTheFirstFile(QtBaseTestCase):
+    """Two registered ``.ui`` files of one name: the first registered loads,
+    the name is listed once, and the log names the file that does not load.
+    Bug: the name matched twice, so its lookup found no file and built an
+    empty window from the Slots class. Fixed: 2026-12-03"""
+
+    def test_the_first_file_loads_and_the_other_is_named(self):
+        dirs = []
+        for _ in range(2):
+            tmp = tempfile.TemporaryDirectory()
+            self.addCleanup(tmp.cleanup)
+            _write_probe_ui(tmp.name)
+            dirs.append(tmp.name)
+        sb = Switchboard(ui_source=dirs, slot_source=ProbeSlots)
+        logger = sb.logger
+        with mock.patch.object(logger, "warning", wraps=logger.warning) as warning:
+            ui = sb.loaded_ui.probe_submenu
+        self.addCleanup(ui.close)
+        self.assertEqual(sb.ui_names().count("probe#submenu"), 1)
+        self.assertIsNotNone(ui.centralWidget(), "an empty window")
+
+        def norm(path):
+            return os.path.normcase(os.path.normpath(path))
+
+        said = os.path.normcase(" ".join(c.args[0] for c in warning.call_args_list))
+        first, second = (norm(os.path.join(d, "probe#submenu.ui")) for d in dirs)
+        self.assertIn(second, said)
+        self.assertIn(first, said)
+
+
+class TestALoadedUiIsNotBuiltAgain(QtBaseTestCase):
+    """A UI loaded under its own name and asked for by its attribute name
+    (``loaded_ui.probe_submenu`` for ``probe#submenu``) is the window already
+    open: its file is not read again and it is not announced again. A widget
+    handed to ``add_ui`` under a loaded name is not added, and the log says
+    so."""
+
+    def setUp(self):
+        super().setUp()
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        _write_probe_ui(tmp.name)
+        self.sb = Switchboard(ui_source=tmp.name)
+        self.addCleanup(lambda: [ui.close() for ui in list(self.sb.loaded_ui.values())])
+        self.announced = []
+        self.sb.on_ui_loaded.connect(self.announced.append)
+        self.ui = self.sb.get_ui("probe#submenu")
+
+    def test_the_attribute_name_finds_the_open_window(self):
+        with mock.patch.object(self.sb, "load_ui", wraps=self.sb.load_ui) as load:
+            again = self.sb.loaded_ui.probe_submenu
+        self.assertIs(again, self.ui)
+        load.assert_not_called()
+        self.assertEqual(self.announced, ["probe#submenu"])
+
+    def test_a_widget_added_under_a_loaded_name_is_reported(self):
+        logger = self.sb.logger
+        with mock.patch.object(logger, "warning", wraps=logger.warning) as warning:
+            same = self.sb.add_ui("probe#submenu", widget=QtWidgets.QWidget())
+            self.sb.add_ui("probe#submenu", widget=self.ui)  # its own: no word
+        self.assertIs(same, self.ui)
+        self.assertEqual(warning.call_count, 1, warning.call_args_list)
+        self.assertIn("overwrite=True", str(warning.call_args))
+
+
+class TestABrokenSlotsLookupIsSaid(QtBaseTestCase):
+    """A window handed to ``add_ui`` whole, whose Slots lookup raises (a slots
+    module that fails to import), is kept with no behavior. Bug: that was
+    logged at debug only. (A Slots constructor that raises is logged at error
+    by ``create_slots_instance`` already.) Fixed: 2026-12-03"""
+
+    def test_adding_a_window_whose_slots_lookup_raises_warns(self):
+        from unittest import mock
+
+        from uitk.widgets.mainWindow import MainWindow
+
+        sb = Switchboard(log_level="WARNING")
+        window = MainWindow(
+            name="wrapped",
+            switchboard_instance=sb,
+            central_widget=QtWidgets.QWidget(),
+            restore_window_size=False,
+            ensure_on_screen=False,
+        )
+        self.track_widget(window)
+        broken = ImportError("broken slots module")
+        with mock.patch.object(sb, "get_slots_instance", side_effect=broken):
+            with self.assertLogs(Switchboard.logger, level="WARNING") as logs:
+                sb.add_ui("wrapped", widget=window)
+        said = [r for r in logs.records if "wrapped" in r.getMessage()]
+        self.assertTrue(said and said[0].exc_info, logs.output)
 
 
 # -----------------------------------------------------------------------------

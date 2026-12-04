@@ -106,7 +106,7 @@ class TestDoubleSpinBoxModifierSteps(QtBaseTestCase):
 
     def test_alt_wheel_does_not_mutate_single_step(self):
         """Alt+wheel must step the *value*, not the widget's ``singleStep``
-        setting (the original pre-symmetric-ladder behaviour).
+        setting (the original pre-symmetric-ladder behavior).
         """
         sb = self._make_spinbox(value=5.0, step=1.0, decimals=3)
         before_step = sb.singleStep()
@@ -311,7 +311,7 @@ class TestPrefixColumn(QtBaseTestCase):
         prefix reported a narrower hint, the layout handed the field less
         width, and the narrower field elided further — measured before the fix
         as a half-row field collapsing to its bare value width with the label
-        gone and its neighbour absorbing the slack. The label choice must be an
+        gone and its neighbor absorbing the slack. The label choice must be an
         *output* of the allocated width, never an input to it.
         """
         sb = self._make()

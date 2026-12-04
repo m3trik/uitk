@@ -25,7 +25,7 @@ consumed elsewhere and the user is left with the context menu. Live-Maya
 measured, with uitk's own console holding the app-scope Copy shortcut: Ctrl+C in
 a focused ``QTextBrowser`` copied **nothing at all** (the console had no
 selection, so it consumed the key and no-op'd) or the *console's* text (when it
-did). Both flavours of that bug are what this module exists to prevent.
+did). Both flavors of that bug are what this module exists to prevent.
 
 Two ways in, same policy:
 
@@ -147,7 +147,7 @@ class ShortcutGuardMixin:
         Covers both Qt text families — ``hasSelectedText`` (QLineEdit) and
         ``textCursor().hasSelection()`` (QTextEdit/QTextBrowser/QPlainTextEdit).
         A widget with neither is assumed to have something worth copying, so an
-        unrecognised widget is never silently denied its own chord.
+        unrecognized widget is never silently denied its own chord.
         """
         has_selected_text = getattr(widget, "hasSelectedText", None)
         if callable(has_selected_text):
@@ -159,7 +159,7 @@ class ShortcutGuardMixin:
 
     def event(self, event: QtCore.QEvent):
         # Called through the instance, so ``cls`` is this widget's own class and a
-        # subclass that narrowed ``guarded_shortcuts`` is honoured.
+        # subclass that narrowed ``guarded_shortcuts`` is honored.
         if self.claim_override(self, event):
             return True
         return super().event(event)

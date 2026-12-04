@@ -159,7 +159,7 @@ class TestColorMappingDialogPresets(QtBaseTestCase):
 
     def test_default_preset_not_overwritten_if_present(self):
         # Pre-write a tampered "default" preset to verify the dialog doesn't
-        # clobber a user's customised default on subsequent opens.
+        # clobber a user's customized default on subsequent opens.
         self.preset_dir.mkdir(parents=True, exist_ok=True)
         tampered = {"_meta": {"version": 1, "colors": {"info": ["#000000", "#FFFFFF"]}}}
         (self.preset_dir / "default.json").write_text(json.dumps(tampered))

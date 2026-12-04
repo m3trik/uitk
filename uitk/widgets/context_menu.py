@@ -337,10 +337,10 @@ class ContextMenu(Menu):
 
         ``Menu``'s own cache first (Qt names, ``Separator``), then the uitk
         root registry (``CheckBox``, ``ComboBox``...), then ``QtWidgets``.
-        Only an identifier-shaped, capitalised name is looked up at all, so
+        Only an identifier-shaped, capitalized name is looked up at all, so
         any multi-word label ("Trim Empty Space") stays a label.
 
-        A one-word capitalised label is NOT safe by construction: ``"Menu"``
+        A one-word capitalized label is NOT safe by construction: ``"Menu"``
         and ``"Label"`` are both real uitk widgets and resolve to them, not to
         a row reading "Menu". Pass ``setText=`` to force a label whenever the
         text could name a widget.

@@ -26,7 +26,7 @@ from uitk.widgets.delegates.row_selection import RowSelectionBorderDelegate
 
 # Optional per-item icon opacity (0..1) read by CenteredIconActionDelegate. Set
 # it on an item (``item.setData(ICON_OPACITY_ROLE, 0.4)``) to render a dimmed
-# "disabled" icon — the delegate-painted equivalent of Qt greying a disabled
+# "disabled" icon — the delegate-painted equivalent of Qt graying a disabled
 # button's icon. Absent / 1.0 paints at full opacity.
 ICON_OPACITY_ROLE = QtCore.Qt.UserRole + 200
 
@@ -50,7 +50,7 @@ class CenteredIconActionDelegate(RowSelectionBorderDelegate):
     it), and — when the row is selected — the row-spanning outline segment
     is drawn so the border stays continuous across the action cells.
 
-    The icon, its colour, and any background tint come from the item's
+    The icon, its color, and any background tint come from the item's
     ``DecorationRole`` / ``BackgroundRole`` (set by the caller), so a state
     change is a plain ``setIcon`` / ``setBackground`` — no widget churn.
 
@@ -65,7 +65,7 @@ class CenteredIconActionDelegate(RowSelectionBorderDelegate):
 
         A delegate that paints its own content (a centered icon) and lets the style
         draw the cell chrome must fill the item brush itself: the stylesheet style's
-        ``CE_ItemViewItem`` drops the item's ``BackgroundRole`` in favour of the QSS
+        ``CE_ItemViewItem`` drops the item's ``BackgroundRole`` in favor of the QSS
         ``::item`` rules, so a per-state tint (a ``TableActions`` ``background``
         state, a "modified" cue) silently vanishes otherwise. Call this *before*
         ``drawControl`` (and clear ``opt.backgroundBrush`` so the style doesn't

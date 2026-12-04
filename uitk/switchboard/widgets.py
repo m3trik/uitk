@@ -14,7 +14,7 @@ class _Gates:
 
     # ------------------------------------------------------------------ gating
     #: How a widget whose requirement is unmet is presented. ``"hide"`` removes it
-    #: (the shipped default -- an unusable tool is clutter), ``"disable"`` greys it
+    #: (the shipped default -- an unusable tool is clutter), ``"disable"`` grays it
     #: and explains why in the tooltip (discoverable: the user learns the tool
     #: exists and what to install), ``"show"`` leaves it alone (dev/passthrough).
     UNMET_POLICIES = ("hide", "disable", "show")
@@ -209,7 +209,9 @@ class _Widgets:
         """Every registered UI name: the ``.ui`` files', then the builders' (a
         name both register is listed once; its file wins when it loads)."""
         ui_registry = getattr(self._sb.registry, "ui_registry", None)
-        names = list((ui_registry.get("filename") if ui_registry is not None else None) or [])
+        files = ui_registry.get("filename") if ui_registry is not None else None
+        # Two files of a name are listed once: the first registered loads.
+        names = list(dict.fromkeys(files or []))
         listed = set(names)
         return names + [name for name in self.builders if name not in listed]
 
@@ -447,9 +449,10 @@ class _Widgets:
         return ui.findChild(QtWidgets.QWidget, object_name)
 
     def register_widget(self, widget):
-        if widget.__name__ not in self._sb.registered_widgets.keys():
-            self._sb.registered_widgets[widget.__name__] = widget
-            return widget
+        name = widget.__name__
+        if name not in self._sb.registered_widgets.keys():
+            self._sb.registered_widgets[name] = widget
+        return self._sb.registered_widgets[name]
 
     def get_widget(self, name, ui=None):
         if ui is None or isinstance(ui, str):

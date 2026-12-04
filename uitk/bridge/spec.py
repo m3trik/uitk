@@ -1,6 +1,6 @@
 # !/usr/bin/python
 # coding=utf-8
-"""Kind-handler registry for parameterised forms (the Qt half of the contract).
+"""Kind-handler registry for parameterized forms (the Qt half of the contract).
 
 :class:`~uitk.bridge.attribute_spec.AttributeSpec`, the Qt-free description
 each handler builds from, lives in :mod:`uitk.bridge.attribute_spec`.
@@ -195,7 +195,7 @@ class _KindFactoryInternal(object):
     #    is an unambiguous secondary indicator that always survives.
     # 2. Unifying the bridge bool widget (which historically did this) with
     #    AttributeWindow's bool widget (which historically used plain
-    #    QCheckBox) -- both now show the same artefact for any consumer that
+    #    QCheckBox) -- both now show the same artifact for any consumer that
     #    builds via :meth:`KindFactory.make_widget`. AttributeWindow callers
     #    that want a label-less checkbox can ``widget.setText("")`` after
     #    construction or register a custom kind.
@@ -308,7 +308,7 @@ class _KindFactoryInternal(object):
         """Normalize one ``choices`` entry to ``(label, value, tooltip)``.
 
         A bare entry yields ``_NO_VALUE`` so the combo keeps its historical
-        "itemData stays None" behaviour (``read`` then falls back to the text)
+        "itemData stays None" behavior (``read`` then falls back to the text)
         rather than round-tripping ``str(entry)`` as the value.
         """
         if isinstance(entry, tuple):
@@ -852,7 +852,7 @@ class _KindFactoryInternal(object):
         # before the wrap. Returning a bare QLineEdit meant the wrap happened
         # while the field was still parentless-in-layout (the row builder adds
         # it afterwards) -- the container then floated over the row instead of
-        # joining it, and every row-level operation missed it: greying the row
+        # joining it, and every row-level operation missed it: graying the row
         # left the mode and clear icons live beside a disabled value.
         container = QtWidgets.QWidget(parent)
         hl = QtWidgets.QHBoxLayout(container)

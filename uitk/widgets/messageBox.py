@@ -192,7 +192,7 @@ class MessageBox(QtWidgets.QMessageBox, AttributesMixin):
         Each is a Qt ``StandardButton`` or its name (case-insensitive,
         ``"YesToAll"``), or any other string, which becomes a button wearing
         that label -- so a prompt can name what each answer does
-        (``"Override All"``) instead of borrowing Yes/No. Labelled buttons sit
+        (``"Override All"``) instead of borrowing Yes/No. Labeled buttons sit
         after the standard ones' roles in the platform's order, among
         themselves in the order given, and :meth:`exec_` answers with the
         label. Calling again replaces every button.
@@ -230,7 +230,7 @@ class MessageBox(QtWidgets.QMessageBox, AttributesMixin):
     def set_default_button(self, name: str) -> None:
         """Make the button called *name* the one Enter answers.
 
-        *name* is a standard button's name or a labelled button's label, as
+        *name* is a standard button's name or a labeled button's label, as
         given to :meth:`setStandardButtons`. Left unset, Qt picks one itself
         -- for a prompt that can waive a safety check, name the safe answer.
 
@@ -318,9 +318,9 @@ class MessageBox(QtWidgets.QMessageBox, AttributesMixin):
             fontColor (str): The text color.
             background (bool/float/str/None): Optional inline override for
                 the label background. ``None`` (default) leaves the uitk
-                theme styling in place. ``True`` uses default dark grey at
+                theme styling in place. ``True`` uses default dark gray at
                 100% opacity; ``False`` / ``0`` forces transparent; a
-                ``float`` 0–1 sets opacity on the default dark grey;
+                ``float`` 0–1 sets opacity on the default dark gray;
                 a CSS color ``str`` is used verbatim. Override is applied
                 to the inner ``qt_msgbox_label`` directly so the host
                 MessageBox's themed QSS is preserved.
@@ -332,7 +332,7 @@ class MessageBox(QtWidgets.QMessageBox, AttributesMixin):
         super().setText(s)
         # A reused, still-showing box gets no showEvent from show(): time and
         # place the new text here, or it inherits what was left of the old
-        # one's time and grows off-centre from the old one's position.
+        # one's time and grows off-center from the old one's position.
         if self.isVisible():
             self._present()
 
@@ -353,7 +353,7 @@ class MessageBox(QtWidgets.QMessageBox, AttributesMixin):
 
     def autoClose(self):
         # Only a buttonless box closes itself. Asked of buttons(), not
-        # standardButtons(): a prompt whose buttons are all labelled has no
+        # standardButtons(): a prompt whose buttons are all labeled has no
         # standard one, and was closed before it was answered.
         if not self.buttons():
             self.accept()
@@ -370,7 +370,7 @@ class MessageBox(QtWidgets.QMessageBox, AttributesMixin):
     def as_prompt(self):
         """Re-flag this box as an interactive prompt rather than a toast.
 
-        Idempotent, and applied before the window is realised so the change
+        Idempotent, and applied before the window is realized so the change
         costs no flicker. Kept separate from :meth:`exec_` so the flag
         contract is assertable without entering a modal event loop -- a test
         that has to spin ``exec_()`` to check a window flag is a test that
@@ -393,7 +393,7 @@ class MessageBox(QtWidgets.QMessageBox, AttributesMixin):
         # Call the original exec_ method and store the result
         resultEnum = super().exec_()
 
-        # A labelled button answers with its label. Asked FIRST: Qt returns an
+        # A labeled button answers with its label. Asked FIRST: Qt returns an
         # opaque index for a non-standard button, which could collide with a
         # standard button's enum value.
         clicked = self.clickedButton()

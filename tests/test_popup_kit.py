@@ -13,7 +13,7 @@ They now share
 The consumer tests below show the real widget, click it, press Escape, move or
 hide its host, and assert what the gesture DID. They were written against the
 pre-extraction code and pinned green there, so they are the proof that the
-extraction changed no behaviour. The kit's own unit tests follow them.
+extraction changed no behavior. The kit's own unit tests follow them.
 """
 
 import unittest
@@ -78,7 +78,7 @@ def _window_type(widget):
 
 
 # -----------------------------------------------------------------------------
-# Consumer behaviour (pinned before the extraction)
+# Consumer behavior (pinned before the extraction)
 # -----------------------------------------------------------------------------
 
 
@@ -247,7 +247,7 @@ def _far_x(screen):
 class TestClampPicksTheOverlappedScreen(_PopupCase):
     """Two monitors side by side, the primary on the LEFT.
 
-    A flyout that opens past the right monitor's far edge has its centre on no
+    A flyout that opens past the right monitor's far edge has its center on no
     screen at all. The clamp must slide it back onto the monitor it overlaps
     (beside its trigger), never onto the primary one across the desk -- which
     is what ExpandableList's trimmed copy of the clamp did.

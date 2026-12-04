@@ -830,44 +830,6 @@ class TestPinValuesOptionSignals(QtBaseTestCase):
         self.assertTrue(hasattr(self.pin_option, "value_restored"))
 
 
-class TestPinRetiredKeywords(QtBaseTestCase):
-    """``double_click_to_edit`` / ``single_click_restore`` had no reader, but
-    a released caller passes them (tentacle's Reference Manager:
-    ``option_box.pin(settings_key=..., single_click_restore=True)``): both
-    ``pin()``s and the option take them with a warning until 1.11.0, and the
-    option's positional order is its 1.9.0 one."""
-
-    RETIRED = {"double_click_to_edit": True, "single_click_restore": True}
-
-    def _field(self):
-        from uitk.widgets.lineEdit import LineEdit
-
-        return self.track_widget(LineEdit())
-
-    def test_the_manager_pin_takes_them(self):
-        field = self._field()
-        for name, value in self.RETIRED.items():
-            with self.subTest(name), self.assertWarns(DeprecationWarning):
-                field.option_box.pin(settings_key=None, **{name: value})
-        self.assertIsNotNone(field.option_box.find_option(PinValuesOption))
-
-    def test_the_chainable_pin_takes_them(self):
-        field = self._field()
-        with self.assertWarns(DeprecationWarning):
-            field.options.pin(None, **self.RETIRED)
-        self.assertIsNotNone(field.option_box.find_option(PinValuesOption))
-
-    def test_the_option_takes_them(self):
-        with self.assertWarns(DeprecationWarning):
-            option = PinValuesOption(self._field(), **self.RETIRED)
-        self.assertEqual(option._popup_align, "right")
-
-    def test_the_released_positional_order_binds(self):
-        option = PinValuesOption(self._field(), None, 3, True, True, "left")
-        self.assertEqual(option._popup_align, "left")
-        self.assertEqual(option.store._max_pinned, 3)
-
-
 class TestPinnedValueEntryHome(unittest.TestCase):
     """The pin record moved to the store's module; the option's module still
     answers its name (the CHANGELOG promises it)."""
@@ -1337,9 +1299,9 @@ class TestValuePopupPinning(QtBaseTestCase):
     def _shown(menu) -> bool:
         """Whether *menu* is on screen; a closed popup is freed, so gone is
         not shown."""
-        import shiboken6
+        from qtpy import shiboken
 
-        return shiboken6.isValid(menu) and menu.isVisible()
+        return shiboken.isValid(menu) and menu.isVisible()
 
     def test_pinning_a_recent_row_moves_it_to_the_pinned_section(self):
         option, _ = self._option("current")
@@ -1531,7 +1493,7 @@ class TestValuePopupPinning(QtBaseTestCase):
         rebuilt the rows before the release: the click was lost. A user's
         click lets the event loop run between press and release; ``click()``
         never does."""
-        import shiboken6
+        from qtpy import shiboken
         from qtpy.QtTest import QTest
 
         option, field = self._option()
@@ -1546,7 +1508,7 @@ class TestValuePopupPinning(QtBaseTestCase):
 
         QTest.mousePress(face, QtCore.Qt.LeftButton)
         _drain()  # the hand between press and release
-        self.assertTrue(shiboken6.isValid(face), "the pressed row survives")
+        self.assertTrue(shiboken.isValid(face), "the pressed row survives")
         QTest.mouseRelease(face, QtCore.Qt.LeftButton)
         _drain()
         self.assertFalse(self._shown(menu), "a restore closes the popup")
@@ -2509,7 +2471,7 @@ class TestDisableOption(QtBaseTestCase):
     def test_disabled_field_reads_empty_and_restores_on_enable(self):
         """The point of the button: a disabled value must not be readable.
 
-        Every consumer reads the field through ``text()`` — a greyed-out field
+        Every consumer reads the field through ``text()`` — a grayed-out field
         that still answered "LD_" would be silently applied by any slot that
         didn't know about this button.
         """
@@ -2860,7 +2822,7 @@ class TestResetOption(QtBaseTestCase):
         app.processEvents()
         self.assertTrue(opt.is_bypassed)
         self.assertEqual(sb.value(), 0.0, "bypass -> reset to default")
-        self.assertFalse(sb.isEnabled(), "bypass -> greyed out")
+        self.assertFalse(sb.isEnabled(), "bypass -> grayed out")
 
     def test_ctrl_modifier_also_enters_bypass(self):
         sb, opt = self._make()
@@ -2936,7 +2898,7 @@ class TestResetOption(QtBaseTestCase):
         opt.set_bypassed(True)
         self.assertTrue(opt.is_bypassed)
         self.assertEqual(sb.value(), 0.0, "bypassed -> reset to default")
-        self.assertFalse(sb.isEnabled(), "bypassed -> greyed out")
+        self.assertFalse(sb.isEnabled(), "bypassed -> grayed out")
 
     def test_restore_brings_back_value_and_re_enables(self):
         sb, opt = self._make(default=0.0, start=5.0)
@@ -2947,7 +2909,7 @@ class TestResetOption(QtBaseTestCase):
         self.assertTrue(sb.isEnabled())
 
     def test_click_while_bypassed_restores_regardless_of_modifier(self):
-        # While bypassed the greyed row's only live control must not be a
+        # While bypassed the grayed row's only live control must not be a
         # confusing no-op: any click (plain or modified) restores.
         sb, opt = self._make(default=0.0, start=5.0)
         opt.set_bypassed(True)
@@ -2960,7 +2922,7 @@ class TestResetOption(QtBaseTestCase):
         self.assertTrue(sb.isEnabled())
 
     def test_bypass_button_stays_clickable_while_widget_disabled(self):
-        # Bypass greys out the wrapped widget, which cascade-disables every
+        # Bypass grays out the wrapped widget, which cascade-disables every
         # option button via the container's enabled-sync. The reset button
         # itself must stay enabled, or the user can never click it to restore.
         sb, opt = self._make(default=0.0, start=5.0)
@@ -3577,7 +3539,7 @@ class TestOptionMenuClickableRows(QtBaseTestCase):
         static = OptionMenuOption(menu_items=[("X", lambda: None)])
         self.assertIsNone(static._menu, "OptionMenuOption built its menu eagerly")
 
-        # First access materialises it (and populates static rows).
+        # First access materializes it (and populates static rows).
         self.track_widget(ctx.menu)
         self.track_widget(static.menu)
         self.assertIsNotNone(ctx._menu)

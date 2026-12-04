@@ -37,9 +37,9 @@ class _ValueButton(QtWidgets.QPushButton):
     """A popup row's flat face: its text and an optional dim *detail*.
 
     The detail -- the raw value behind a pin's name -- is painted flush right
-    in the text colour at reduced alpha, so it reads as secondary in any theme
+    in the text color at reduced alpha, so it reads as secondary in any theme
     while the whole face stays one click target with one hover highlight. The
-    style draws the face and the text (QSS hover colours and ``text-align``
+    style draws the face and the text (QSS hover colors and ``text-align``
     apply). When the face is narrower than both texts, the detail gives way
     first (down to a third of the face), then the text; both elide in the
     middle. ``text()`` is the row's text alone.
@@ -580,7 +580,7 @@ class _ValueListOption(ButtonOption):
 
     # The clock glyph is constant; its *presence* is the affordance and its
     # brightness is the state. While nothing is stored the popup would only
-    # show "No recent values", so the button is dimmed to the muted grey (the
+    # show "No recent values", so the button is dimmed to the muted gray (the
     # "locked/inactive" tier) to read as nothing-to-open; a first record or pin
     # brightens it back to the theme color. An explicit color is *pinned* in
     # IconManager, so theme sweeps and the OptionBox size re-fit preserve it.
@@ -611,7 +611,7 @@ class _ValueListOption(ButtonOption):
                 ``"auto"`` — strip common directory prefix when all
                 values are filesystem paths; otherwise truncate.
                 ``"truncate"`` — always use simple start-truncation
-                (previous default behaviour).
+                (previous default behavior).
                 ``"basename"`` — show only the last path component of a
                 path (anything else shows whole).
                 A callable ``(value) -> str`` for arbitrary formatting.

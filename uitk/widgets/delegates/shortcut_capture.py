@@ -13,7 +13,7 @@ Reusable by any ``QTableWidget`` / ``QTableView`` column via
 through the delegate's ``captured(row, col, sequence)`` signal and decide
 how to persist it (uitk shortcut registry, Maya hotkey set, etc.).
 
-Two delegate flavours:
+Two delegate flavors:
 
 * :class:`ShortcutCaptureDelegate` — default cell painting.
 * :class:`BorderedShortcutCaptureDelegate` — also paints the row-spanning
@@ -203,7 +203,7 @@ class BorderedShortcutCaptureDelegate(
     :class:`~uitk.widgets.delegates.row_selection.RowSelectionBorderDelegate`
     as their general delegate, so the captured column keeps the same
     transparent-selection outline instead of the QSS blue fill. Capture
-    behaviour resolves to :class:`ShortcutCaptureDelegate`; ``paint`` to
+    behavior resolves to :class:`ShortcutCaptureDelegate`; ``paint`` to
     :class:`RowSelectionBorderDelegate` (both share the single
     ``QStyledItemDelegate`` Qt base, so the MRO is unambiguous).
     """

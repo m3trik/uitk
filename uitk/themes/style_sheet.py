@@ -15,7 +15,7 @@ _logger = logging.getLogger(__name__)
 class _ActionTokens:
     """A theme's input-feedback tokens (``ACTION_*``, the ``actionState`` QSS)
     read from ``ptk.Palette.status`` -- the ecosystem's one severity scheme --
-    so a field marked invalid wears the same error colours as a log or a
+    so a field marked invalid wears the same error colors as a log or a
     footer. The theme names are Palette's ``STATUS_THEMES`` keys."""
 
     #: Token stem -> Palette tier.

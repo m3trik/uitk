@@ -329,7 +329,7 @@ class WidgetComboBox(ComboBox):
     def set_row_visible(self, widget: QtWidgets.QWidget, visible: bool) -> None:
         """Show or hide the row embedding *widget*.
 
-        A row a setting has made irrelevant is HIDDEN, not greyed: the model
+        A row a setting has made irrelevant is HIDDEN, not grayed: the model
         row leaves the view (so the popup no longer sizes for it) and the
         container goes with it (so a hidden row's caption cannot widen the
         caption column). Nothing about the widget's VALUE changes -- a hidden
@@ -717,7 +717,7 @@ class WidgetComboBox(ComboBox):
         if min_w > view.minimumWidth():
             view.setMinimumWidth(min_w + 4)  # Add buffer for borders
             # The popup frame (a QFrame parenting the view) was already
-            # sized by QComboBox.showPopup. Resize it to honour the new
+            # sized by QComboBox.showPopup. Resize it to honor the new
             # minimum width.
             popup = view.window()
             if popup is not self.window():
@@ -732,7 +732,7 @@ class WidgetComboBox(ComboBox):
 
         One of ``"down"``, ``"up"``, ``"left"``, ``"right"`` — or ``None``
         (default) to draw no chevron.  The chevron is a thin open stroke in
-        the text colour, not a filled triangle.  Ignored when
+        the text color, not a filled triangle.  Ignored when
         :attr:`arrow_icon` is set (the icon takes precedence).  Chevron size,
         stroke and gap auto-scale with the current font.
         """
@@ -775,8 +775,8 @@ class WidgetComboBox(ComboBox):
 
         Theme hides Qt's native ``QComboBox::down-arrow``.  When
         :attr:`arrow_icon` is set it is drawn here; otherwise a chevron
-        pointing :attr:`arrow_direction` (text palette colour) is stroked.  Both scale
-        with the font and honour :attr:`arrow_alpha`.  Draws nothing when
+        pointing :attr:`arrow_direction` (text palette color) is stroked.  Both scale
+        with the font and honor :attr:`arrow_alpha`.  Draws nothing when
         neither is set (the default).
         """
         super().paintEvent(event)

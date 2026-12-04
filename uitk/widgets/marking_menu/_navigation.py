@@ -266,7 +266,7 @@ class _NavigationMixin:
         Returns ``None`` for an unresolvable name rather than raising: ``get_ui`` resolves
         an unknown name through the slot resolver, which raises ``AttributeError`` ("Slot
         class '<name>' not found"). Callers (``child_enterEvent``, ``_resolve_button_menu``)
-        guard on a falsy result, so honouring the ``Optional`` contract is what lets a nav
+        guard on a falsy result, so honoring the ``Optional`` contract is what lets a nav
         launcher whose target doesn't resolve degrade gracefully instead of crashing the
         hover/click that triggered it. (Catching the resolver's miss — rather than gating on
         ``is_registered_ui`` — keeps programmatically-registered UIs that ``get_ui`` can load
@@ -381,7 +381,7 @@ class _NavigationMixin:
 
     def child_enterEvent(self, w, event) -> None:
         """Handle the enter event for child widgets."""
-        # Skip the gesture behaviour (submenu-open, chk hover-toggle) for a widget
+        # Skip the gesture behavior (submenu-open, chk hover-toggle) for a widget
         # shown inside an interactive Menu popup — it owns its own input.
         if not self._is_popup_menu_child(w):
             if isinstance(w, MenuButton) and w.target:

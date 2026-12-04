@@ -46,7 +46,7 @@ class ProgressBar(QtWidgets.QProgressBar, AttributesMixin):
         # Simple iteration with step()
         for i, item in enumerate(items):
             if not progress_bar.step(i, len(items)):
-                break  # Cancelled
+                break  # Canceled
 
         # Context manager with callback
         with progress_bar.task(total=100, text="Processing...") as update:
@@ -494,7 +494,7 @@ class ProgressBar(QtWidgets.QProgressBar, AttributesMixin):
             with progress_bar.task(total=100, text="Processing") as update:
                 for i in range(100):
                     if not update(i + 1):
-                        break  # Cancelled
+                        break  # Canceled
         """
         return ProgressTaskContext(self, total, text)
 

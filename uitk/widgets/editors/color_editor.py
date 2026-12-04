@@ -1,9 +1,9 @@
 # !/usr/bin/python
 # coding=utf-8
-"""An embeddable colour editor, and the popup that is merely one of its hosts.
+"""An embeddable color editor, and the popup that is merely one of its hosts.
 
-A colour picker is normally a dialog, which is why colour editing is normally
-an interruption: the tool that needs the colour cannot show it. This is a plain
+A color picker is normally a dialog, which is why color editing is normally
+an interruption: the tool that needs the color cannot show it. This is a plain
 ``QWidget`` first -- drop it into a panel, an option box, or a row beside a
 second one so two ends of a ramp can be edited side by side -- and
 :class:`ColorEditorPopup` is a thin host for the cases that genuinely want a
@@ -14,7 +14,7 @@ the same shape.
 ask" is a real requirement, and spelling it as a set of feature names the
 editor branches on means every new section edits this class. Instead each
 section is a factory keyed by name, so a consumer -- a DCC that wants a
-colour-management row, a tool that wants its own palette strip -- registers one
+color-management row, a tool that wants its own palette strip -- registers one
 and names it, and nothing here changes.
 
 Every section binds to the same :class:`ColorModel`, never to each other, so
@@ -37,20 +37,20 @@ from uitk.widgets.separator import Separator
 
 
 class ColorEditor(QtWidgets.QWidget, AttributesMixin):
-    """A colour editor built from named sections, bound to one shared model.
+    """A color editor built from named sections, bound to one shared model.
 
     Parameters:
-        color: Initial colour -- anything :meth:`ColorModel.to_rgbaf` reads.
+        color: Initial color -- anything :meth:`ColorModel.to_rgbaf` reads.
         model: An existing :class:`ColorModel` to bind to instead of making
-            one. Two editors sharing a model edit one colour; two editors with
+            one. Two editors sharing a model edit one color; two editors with
             their own models are the two ends of a ramp.
         sections: Ordered section names always shown. ``None`` takes
             :attr:`DEFAULT_SECTIONS`.
         advanced: Ordered section names shown only when the disclosure is
             open. ``None`` takes :attr:`DEFAULT_ADVANCED`; an empty sequence
             removes the disclosure entirely.
-        additive: The colour is LIGHT ADDED over an object (an emissive glow),
-            not a colour the object becomes. The swatch draws it over the
+        additive: The color is LIGHT ADDED over an object (an emissive glow),
+            not a color the object becomes. The swatch draws it over the
             transparency board at an alpha of its brightness, so black reads
             as nothing added rather than as a black surface -- which an
             additive channel can never produce.
@@ -115,7 +115,7 @@ class ColorEditor(QtWidgets.QWidget, AttributesMixin):
 
     @property
     def color(self) -> ptk.Color:
-        """The current colour as a :class:`pythontk.Color`."""
+        """The current color as a :class:`pythontk.Color`."""
         return self._model.color
 
     @color.setter
@@ -123,9 +123,9 @@ class ColorEditor(QtWidgets.QWidget, AttributesMixin):
         self._model.set_color(value)
 
     def qcolor(self) -> QtGui.QColor:
-        """The current colour as a ``QColor`` -- the Qt boundary.
+        """The current color as a ``QColor`` -- the Qt boundary.
 
-        Quantised THROUGH :attr:`color` rather than from the raw floats, so the
+        Quantized THROUGH :attr:`color` rather than from the raw floats, so the
         two ways out of this widget cannot disagree. ``QColor.fromRgbF`` and
         ``Color.from_rgbf`` round halves differently, which put the hex field
         and the Qt signal one unit apart on some values -- invisible on screen
@@ -135,7 +135,7 @@ class ColorEditor(QtWidgets.QWidget, AttributesMixin):
         return QtGui.QColor(*self._model.color.rgba)
 
     def set_mixed(self, mixed: bool = True) -> None:
-        """Show as indeterminate, for a selection whose colours disagree."""
+        """Show as indeterminate, for a selection whose colors disagree."""
         self._model.set_mixed(mixed)
 
     # ------------------------------------------------------------------
@@ -169,7 +169,7 @@ class ColorEditor(QtWidgets.QWidget, AttributesMixin):
         if not self._advanced_names:
             return
         self._disclosure = self._advanced_disclosure(
-            self, "Show or hide the advanced colour controls."
+            self, "Show or hide the advanced color controls."
         )
         layout.addWidget(self._disclosure)
 
@@ -233,7 +233,7 @@ class ColorEditor(QtWidgets.QWidget, AttributesMixin):
         slider.setObjectName(f"slider_{channel}")
         slider.sliderReleased.connect(self._emit_committed)
         # On the LANDED value, not on ``actionTriggered``: Qt emits that before
-        # the step is applied, so a commit there hands out the colour being
+        # the step is applied, so a commit there hands out the color being
         # left. A value set on the model emits no ``valueChangedF`` at all.
         slider.valueChangedF.connect(lambda _value, s=slider: self._commit_step(s))
         self._sliders.append(slider)
@@ -256,7 +256,7 @@ class ColorEditor(QtWidgets.QWidget, AttributesMixin):
         except RuntimeError:
             # Only OUR deletion is swallowed. A listener on `colorChanged` can
             # raise RuntimeError for reasons of its own, and treating those
-            # alike would silently unbind a live editor from its colour.
+            # alike would silently unbind a live editor from its color.
             if not self._is_deleted():
                 raise
             self._model.unsubscribe(self._on_model_changed)
@@ -286,7 +286,7 @@ class ColorEditor(QtWidgets.QWidget, AttributesMixin):
 
 
 class _Swatch(QtWidgets.QFrame):
-    """A flat preview of the colour, striped when the value is mixed."""
+    """A flat preview of the color, striped when the value is mixed."""
 
     def __init__(self, editor: ColorEditor):
         super().__init__(editor)
@@ -304,8 +304,8 @@ class _Swatch(QtWidgets.QFrame):
         model = self._editor.model
         rect = self.rect().adjusted(0, 0, -1, -1)
         if model.mixed:
-            # Not the first object's colour: a selection that disagrees has no
-            # single colour to show, and showing one invites overwriting the
+            # Not the first object's color: a selection that disagrees has no
+            # single color to show, and showing one invites overwriting the
             # rest with it.
             painter.fillRect(rect, QtGui.QColor(60, 60, 60))
             pen = QtGui.QPen(QtGui.QColor(140, 140, 140))
@@ -433,7 +433,7 @@ def _hex_section(editor: ColorEditor) -> QtWidgets.QWidget:
 
 
 class _PaletteStrip(QtWidgets.QWidget):
-    """A row of one-click preset colours."""
+    """A row of one-click preset colors."""
 
     def __init__(self, editor: ColorEditor, palette=None):
         super().__init__(editor)
@@ -633,19 +633,19 @@ class RampPreview(QtWidgets.QFrame):
     components`` -- hand it the exporter's function and the two cannot
     disagree by construction. How many components come back decides how the
     result is painted, exactly as it decides the glTF accessor type: three is
-    an opaque colour, four carries alpha and is drawn over a checkerboard so
+    an opaque color, four carries alpha and is drawn over a checkerboard so
     transparency reads as transparency.
 
     The defaults are a repeating pulse over a generic ramp, which is what a
     consumer with no channel of its own means by "preview this ramp".
 
     Parameters:
-        linear: The composite is LINEAR light -- a glTF factor, a DCC colour
+        linear: The composite is LINEAR light -- a glTF factor, a DCC color
             attribute -- and is painted display-encoded
             (``ptk.Color.srgb_from_linear``), so a mid value reads as the mid
-            grey a page shows rather than the darker one raw numbers paint.
+            gray a page shows rather than the darker one raw numbers paint.
             Off, the components are painted as given: a ramp of display
-            colours. See :meth:`display`.
+            colors. See :meth:`display`.
         additive: A three-lane result is light ADDED over the object, so it
             is painted over the transparency board at an alpha of its
             brightness: none shows only the board, never a black surface.
@@ -744,7 +744,7 @@ class RampPreview(QtWidgets.QFrame):
     def composite(self, sample: float):
         """The components the channel would carry at this *sample*.
 
-        Three for a colour, four when the fourth is alpha -- whatever the
+        Three for a color, four when the fourth is alpha -- whatever the
         injected ``values`` returns, which for an exporter's own function is
         whatever it writes.
         """
@@ -763,7 +763,7 @@ class RampPreview(QtWidgets.QFrame):
         The composite, display-encoded when the channel is linear, with the
         alpha the board shows through: a four-lane result carries its own (a
         fade); a three-lane one is opaque unless *additive*, where the alpha
-        is the brightness and the colour its hue at full strength. Exposed so
+        is the brightness and the color its hue at full strength. Exposed so
         a test can assert what is painted without sampling pixels at an
         unknown phase of the clock.
         """
@@ -799,8 +799,8 @@ class RampPreview(QtWidgets.QFrame):
         parts = self.composite(self.sample(elapsed))
         if self._additive or len(parts) > 3:
             # Alpha means the value is a transparency (or an amount of light
-            # added), and a flat fill of a translucent colour on a panel reads
-            # as a DARKER colour. The checkerboard makes it read as see-through.
+            # added), and a flat fill of a translucent color on a panel reads
+            # as a DARKER color. The checkerboard makes it read as see-through.
             _paint_transparency_board(painter, rect, self)
         painter.fillRect(rect, QtGui.QColor.fromRgbF(*self._display(parts)))
         # A tick showing where in the cycle this is, so a slow pulse still
@@ -824,7 +824,7 @@ class RampPreview(QtWidgets.QFrame):
 class ColorRampEditor(QtWidgets.QWidget):
     """One :class:`ColorEditor` per named end of a ramp, side by side.
 
-    A channel that rides BETWEEN two colours is edited badly one colour at a
+    A channel that rides BETWEEN two colors is edited badly one color at a
     time: the artist is choosing a RELATIONSHIP -- how far the bright end reads
     from the dim one -- and a modal that shows one end at a time hides exactly
     that. Both ends on screen is the affordance.
@@ -840,7 +840,7 @@ class ColorRampEditor(QtWidgets.QWidget):
     Parameters:
         labels: One label per end, in :class:`~pythontk.ColorStops` order
             (high first). Two by default.
-        colors: Initial colour per end; short sequences leave the rest alone.
+        colors: Initial color per end; short sequences leave the rest alone.
         preview: Show a :class:`RampPreview` above the stops, animating the
             ramp with the pulse's own waveform.
         values: The channel's ``(base, sample, stops) -> components``, handed
@@ -849,12 +849,12 @@ class ColorRampEditor(QtWidgets.QWidget):
         linear: Every channel value in and out of this widget -- the
             ``colors=`` argument, :meth:`set_colors`, :meth:`decided`,
             :meth:`set_reference` -- is LINEAR light, the channel's own space
-            (a DCC colour attribute, a glTF factor). The editors show it
+            (a DCC color attribute, a glTF factor). The editors show it
             display-encoded and hand back what the artist picked as linear,
             and the previews encode the same way; only the :attr:`colors`
             read-out stays what is displayed. What a picker shows is a display
-            colour; an editor that hands those numbers to a linear channel
-            reads a mid grey as a bright one, and the page then shows the glow
+            color; an editor that hands those numbers to a linear channel
+            reads a mid gray as a bright one, and the page then shows the glow
             brighter than the box did.
         additive: The channel is light ADDED over the object: the swatches and
             previews draw it over the transparency board at an alpha of its
@@ -925,7 +925,7 @@ class ColorRampEditor(QtWidgets.QWidget):
             self._after, self._after_caption, self.preview = self._preview_column(
                 "Revised"
             )
-            # Unlabelled until there is something to contrast it WITH: on its
+            # Unlabeled until there is something to contrast it WITH: on its
             # own it is simply the preview, and "Revised" would be a claim
             # about a comparison that is not on screen.
             self._after_caption.setVisible(False)
@@ -985,7 +985,7 @@ class ColorRampEditor(QtWidgets.QWidget):
         """One disclosure across every end, over each end's advanced rows.
 
         Each end's rows are a second :class:`ColorEditor` on that end's MODEL
-        -- two editors sharing a model edit one colour -- so they need no
+        -- two editors sharing a model edit one color -- so they need no
         wiring to the end above them; only their commits are relayed, under
         the end they speak for.
         """
@@ -993,7 +993,7 @@ class ColorRampEditor(QtWidgets.QWidget):
         if not names:
             return
         self._disclosure = ColorEditor._advanced_disclosure(
-            self, "Show or hide the advanced colour controls, for every end at once."
+            self, "Show or hide the advanced color controls, for every end at once."
         )
         grid.addWidget(self._disclosure, 2, 0, 1, len(self._labels))
         for index, (label, end) in enumerate(zip(self._labels, self._editors)):
@@ -1021,7 +1021,7 @@ class ColorRampEditor(QtWidgets.QWidget):
     def _preview_column(self, caption: str):
         """``(container, caption label, preview)`` -- one captioned preview."""
         # Both halves run the same arithmetic, or the comparison is between
-        # two different channels rather than two colourways of one.
+        # two different channels rather than two colorways of one.
         column = QtWidgets.QWidget(self)
         box = QtWidgets.QVBoxLayout(column)
         box.setContentsMargins(0, 0, 0, 0)
@@ -1078,7 +1078,7 @@ class ColorRampEditor(QtWidgets.QWidget):
         return (*ptk.Color.srgb_from_linear(rgb), min(1.0, max(0.0, rgba[3])))
 
     def _to_channel(self, rgbf):
-        """An editor's display colour as the channel's value (linear when *linear*)."""
+        """An editor's display color as the channel's value (linear when *linear*)."""
         rgb = tuple(float(c) for c in rgbf[:3])
         return ptk.Color.linear_from_srgb(rgb) if self._linear else rgb
 
@@ -1091,7 +1091,7 @@ class ColorRampEditor(QtWidgets.QWidget):
         """End *index* in the channel's space: as SET, while nobody has edited it.
 
         An end whose model still holds the state its value produced hands that
-        value back exactly: an over-range linear colour is SHOWN clamped, and
+        value back exactly: an over-range linear color is SHOWN clamped, and
         a revision that only touched the other end must not write the clamp
         over it. Once edited, it is what the artist picked.
         """
@@ -1105,7 +1105,7 @@ class ColorRampEditor(QtWidgets.QWidget):
         """Re-state the cadence on every preview, live one and reference both.
 
         Both, always: a comparison whose halves run at different cadences is
-        showing two effects rather than two colourways of one.
+        showing two effects rather than two colorways of one.
         """
         for preview in (self.preview, self.reference):
             if preview is not None:
@@ -1126,7 +1126,7 @@ class ColorRampEditor(QtWidgets.QWidget):
             self.reference.set_stops(stops)
             self.reference.set_shape(**self.preview.shape)
         if self._before.isHidden() != showing:
-            return  # Already up (or down): the colours were all that changed.
+            return  # Already up (or down): the colors were all that changed.
         self._before.setVisible(showing)
         self._after_caption.setVisible(showing)
         # The comparison adds a caption row; the window follows it both ways.
@@ -1151,7 +1151,7 @@ class ColorRampEditor(QtWidgets.QWidget):
 
     @property
     def colors(self) -> tuple:
-        """The DISPLAYED colours, ``(pythontk.Color, ...)`` in label order.
+        """The DISPLAYED colors, ``(pythontk.Color, ...)`` in label order.
 
         A read-out of the swatches (8-bit, display-encoded), whatever space
         the channel is in. A writer reads :meth:`decided`, which is in the
@@ -1163,11 +1163,11 @@ class ColorRampEditor(QtWidgets.QWidget):
         """One entry per end: its ``(r, g, b)``, or ``None`` if left MIXED.
 
         What a WRITER should read, in the channel's space (linear when the
-        editor is). An end nobody decided is not a colour to write: an artist
+        editor is). An end nobody decided is not a color to write: an artist
         who only touched Bright must not flatten every object's Dim to
         whatever this widget happened to be seeded with. Read off the model's
         floats rather than the 8-bit swatch, so a dark linear value is not
-        quantised on its way back to the channel -- and an end nobody EDITED
+        quantized on its way back to the channel -- and an end nobody EDITED
         comes back exactly as it was set, so an over-range value shown clamped
         is not written back clamped (:meth:`_channel_value`).
         """
@@ -1179,7 +1179,7 @@ class ColorRampEditor(QtWidgets.QWidget):
     def set_colors(self, colors: Sequence) -> None:
         """Set each end, in the channel's space. ``None`` leaves that end alone.
 
-        ``None`` is not "no colour" here: it is what an object that never
+        ``None`` is not "no color" here: it is what an object that never
         authored that end reads as, and overwriting it with a default would
         turn "unstated" into a deliberate choice the artist did not make.
         """
@@ -1215,7 +1215,7 @@ class ColorEditorPopup(QtWidgets.QDialog):
     whether it is in a dialog. Mirrors ``ColorMappingDialog`` next door.
     """
 
-    def __init__(self, color=None, parent=None, title="Colour", **editor_kwargs):
+    def __init__(self, color=None, parent=None, title="Color", **editor_kwargs):
         super().__init__(parent)
         self.setWindowTitle(title)
         self.setWindowFlags(QtCore.Qt.Popup)
@@ -1227,12 +1227,12 @@ class ColorEditorPopup(QtWidgets.QDialog):
         self._initial = self.editor.color
 
     def keyPressEvent(self, event):
-        """Escape reverts to the colour the popup opened on.
+        """Escape reverts to the color the popup opened on.
 
         A live picker has no OK button to press, so what is on screen when it
         closes IS the answer -- clicking away accepts. That leaves no way to
         back out of an experiment, which the dialog this replaced had as its
-        Cancel, so Escape restores the opening colour BEFORE closing. The
+        Cancel, so Escape restores the opening color BEFORE closing. The
         editor is live, so the restore reaches whoever is bound to it too.
         """
         if event.key() == QtCore.Qt.Key_Escape:
@@ -1248,15 +1248,15 @@ class ColorEditorPopup(QtWidgets.QDialog):
 
     @classmethod
     def get_color(
-        cls, initial=None, parent=None, title="Colour", pos=None, **editor_kwargs
+        cls, initial=None, parent=None, title="Color", pos=None, **editor_kwargs
     ):
         """Open on *initial* and answer the chosen ``QColor``, or ``None``.
 
         A drop-in for ``QColorDialog.getColor``, so a call site swaps one line.
         A live popup has no OK button, so what is on screen when it closes IS
-        the answer: clicking away accepts, and Escape reverts to the colour it
+        the answer: clicking away accepts, and Escape reverts to the color it
         opened on (see :meth:`keyPressEvent`). ``None`` is the answer when there
-        is nothing to write -- Escape, or a close on the opening colour -- so a
+        is nothing to write -- Escape, or a close on the opening color -- so a
         caller that writes on an answer leaves the value, and whatever writing
         it would dirty, alone.
 

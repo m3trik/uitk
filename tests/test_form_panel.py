@@ -427,7 +427,7 @@ class TestFormPanelCaptionAlignment(FormPanelTestCase):
         alignment = self._caption(panel, "src").alignment()
         self.assertTrue(alignment & QtCore.Qt.AlignRight)
         self.assertTrue(
-            alignment & QtCore.Qt.AlignVCenter, "captions centre on the row"
+            alignment & QtCore.Qt.AlignVCenter, "captions center on the row"
         )
 
     def test_an_unknown_alignment_is_refused(self):
@@ -565,7 +565,7 @@ class TestFormPanelEnabledBy(FormPanelTestCase):
 
     def test_ticking_the_driver_re_enables_the_row(self):
         """Without this the opt-in is unreachable: ticking a box beside a row
-        that stays grey does nothing at all."""
+        that stays gray does nothing at all."""
         panel = self._dependent()
         self.assertFalse(panel.editor("src").isEnabled())
         panel.editor("widen").setChecked(True)
@@ -681,7 +681,7 @@ class TestFormPanelBrowse(FormPanelTestCase):
 
     def test_browse_writes_the_picked_folder_into_its_own_row(self):
         """The native picker survives as an option button — it is subordinate
-        to a labelled field now, so its caption is no longer the only signal.
+        to a labeled field now, so its caption is no longer the only signal.
         """
         panel = self._panel()
         with patch.object(
@@ -1022,7 +1022,7 @@ class TestFormDialog(FormPanelTestCase):
         self.assertEqual(result, {"src": "C:/from", "dest": "C:/to"})
 
     def test_cancel_returns_none(self):
-        """None, not an empty dict — cancelling must be distinguishable from
+        """None, not an empty dict — canceling must be distinguishable from
         a form whose fields are all blank."""
         self.assertIsNone(self._run_modal(lambda panel: panel._on_reject()))
 

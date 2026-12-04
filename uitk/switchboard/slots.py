@@ -288,7 +288,7 @@ class SlotWrapper:
         2. :class:`Cancelable` decorator metadata — declared at the slot
            definition site (``@Cancelable(timeout=N)``).
         3. ``ui.default_slot_timeout`` — opt-in UI-wide fallback. No
-           longer set automatically by the marking menu; only honoured
+           longer set automatically by the marking menu; only honored
            when a UI explicitly sets it.
 
         Returns ``None`` when no source provides a timeout — that's the
@@ -399,7 +399,7 @@ class SlotWrapper:
         responsive between work chunks.
 
         Per-slot opt-out via ``widget.no_busy_indicator = True`` (or on
-        the UI) is honoured for rapid-fire signals.
+        the UI) is honored for rapid-fire signals.
         """
 
         # History Tracking. slot_history keeps bare methods (back-compat:
@@ -452,7 +452,7 @@ class SlotWrapper:
         """
         meta = getattr(self.slot, "_cancelable_meta", None)
         meta = meta if isinstance(meta, dict) else {}
-        # Honour a custom message from @Cancelable(message=...) when one was
+        # Honor a custom message from @Cancelable(message=...) when one was
         # supplied; otherwise build a generic one from the slot identity.
         label = meta.get("message") or (
             f"Slot '{self.slot.__name__}' on '{self.widget.objectName()}'"
@@ -560,9 +560,12 @@ class _Slots:
     """Slot resolution and signal-slot wiring behind the Switchboard: slot
     classes and their instances, deferred widget init, signal connection and the
     slot dispatch history ``repeat_last`` replays. Owns that history; reads the
-    Switchboard (registries, slot instances, the missing-slot hook) at call time.
+    Switchboard (registries, slot instances, the missing-slot hook, its
+    ``default_signals``) at call time.
     """
 
+    #: The class default of the Switchboard's ``default_signals``; the wiring
+    #: reads the Switchboard's, so one reassigned there reaches it.
     default_signals = {
         QtWidgets.QAction: "triggered",
         QtWidgets.QCheckBox: "toggled",
@@ -609,7 +612,7 @@ class _Slots:
 
     def get_default_signals(self, widget: QtWidgets.QWidget) -> set:
         signals = set()
-        for widget_type, signal_name in self.default_signals.items():
+        for widget_type, signal_name in self._sb.default_signals.items():
             if isinstance(widget, widget_type):
                 signal = getattr(widget, signal_name, None)
                 if signal is not None:
@@ -1231,9 +1234,9 @@ class _Slots:
         """The signal :meth:`connect_slot` wires a widget's slot to when the
         slot names none: the widget's own ``state_signal`` (a check list's
         value is its checked set, not the row ``itemClicked`` carries), else
-        its type's entry in :attr:`default_signals` -- the answer
-        ``widget.default_signals()`` and persistence give."""
-        return getattr(widget, "state_signal", None) or self.default_signals.get(
+        its type's entry in the Switchboard's ``default_signals`` -- the
+        answer ``widget.default_signals()`` and persistence give."""
+        return getattr(widget, "state_signal", None) or self._sb.default_signals.get(
             widget.derived_type
         )
 

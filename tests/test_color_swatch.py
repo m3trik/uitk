@@ -16,7 +16,7 @@ Run standalone: python -m tests.test_color_swatch
 import unittest
 from unittest.mock import patch, MagicMock
 
-from conftest import QtBaseTestCase, setup_qt_application
+from conftest import QtBaseTestCase, QtWait, setup_qt_application
 
 app = setup_qt_application()
 
@@ -148,7 +148,7 @@ class TestColorSwatchClickBehavior(QtBaseTestCase):
 
     @patch("uitk.widgets.editors.color_editor.ColorEditorPopup")
     def test_single_click_does_not_open_dialog(self, mock_dialog_cls):
-        """Single click must NOT open the colour editor."""
+        """Single click must NOT open the color editor."""
         from uitk.widgets.colorSwatch import ColorSwatch
 
         swatch = self.track_widget(
@@ -164,7 +164,7 @@ class TestColorSwatchClickBehavior(QtBaseTestCase):
 
     @patch("uitk.widgets.editors.color_editor.ColorEditorPopup")
     def test_double_click_opens_the_colour_editor(self, mock_dialog_cls):
-        """Double click should open uitk's colour editor.
+        """Double click should open uitk's color editor.
 
         Patched at its DEFINING module rather than at a name on ``colorSwatch``:
         the swatch imports it inside the handler, so there is no module-level
@@ -277,6 +277,20 @@ class TestColorSwatchSelectedState(QtBaseTestCase):
                     40,
                     f"the ring on {fill} is {selected.name()}, not {ring.name()}",
                 )
+
+
+class TestADeletedSwatchIsNeverCalled(QtBaseTestCase):
+    """A swatch loads its color once the event loop turns (``test_save_and_load_color``
+    covers that). A swatch deleted before then (its window torn down at once, a
+    failed build) must not be called: the deferred emit used to reach the
+    deleted swatch and raise from the event loop."""
+
+    def test_a_swatch_deleted_at_once_is_never_called(self):
+        from qtpy import shiboken
+        from uitk.widgets.colorSwatch import ColorSwatch
+
+        shiboken.delete(ColorSwatch(setObjectName="test_swatch_gone"))
+        QtWait.pump()  # raised RuntimeError: Signal source has been deleted
 
 
 class TestColorSwatchKeepSquare(QtBaseTestCase):

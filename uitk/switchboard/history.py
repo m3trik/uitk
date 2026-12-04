@@ -19,7 +19,7 @@ class History:
     """An ordered list of items with a cap, de-duplication, and filtering.
 
     De-duplication is by item *identity* (most recent occurrence wins, order
-    preserved) — matching the prior behaviour of both histories. The ``key``
+    preserved) — matching the prior behavior of both histories. The ``key``
     callable is used only for ``inc``/``exc`` filtering (UI: ``objectName``,
     slot: ``__name__``).
 
@@ -49,7 +49,7 @@ class History:
     @maxlen.setter
     def maxlen(self, value):
         # Setting the cap trims immediately (not just on the next add), so
-        # slot_history(length=N) keeps its legacy "truncate now" behaviour.
+        # slot_history(length=N) keeps its legacy "truncate now" behavior.
         self._maxlen = value
         self._cap()
 

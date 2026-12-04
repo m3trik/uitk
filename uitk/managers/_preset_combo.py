@@ -73,7 +73,7 @@ class _PresetComboWiring:
             return names, marks
 
         def mark_items(names, marks):
-            """Italicise read-only presets (built-in or locked); set tooltips.
+            """Italicize read-only presets (built-in or locked); set tooltips.
 
             Sets the model item's font/tooltip rather than its text, so
             ``itemText`` stays the raw preset name for load/rename/delete. The
@@ -279,7 +279,7 @@ class _PresetComboWiring:
                     if mgr.rename(old, name):
                         refresh(select_name=name)
                         return
-                # Invalid / unchanged / cancelled -- restore the display.
+                # Invalid / unchanged / canceled -- restore the display.
                 refresh()
 
         def on_delete():
@@ -353,7 +353,7 @@ class _PresetComboWiring:
         # Rename / Open / Delete. ActionOptions sort before the menu option, and
         # insertion order is preserved within the action group, so the rendered
         # left-to-right order is exactly [refresh][save][menu]. The menu is a
-        # cursor-centred pop-up with no header / footer / apply chrome (a plain
+        # cursor-centered pop-up with no header / footer / apply chrome (a plain
         # action list), matching a right-click context menu.
         from uitk.widgets.optionBox.options.option_menu import ContextMenuOption
 

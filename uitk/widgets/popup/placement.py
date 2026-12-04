@@ -13,7 +13,7 @@ class PopupPlacement:
     Shared by every surface that floats on its own: ``Menu``, an
     ``ExpandableList`` flyout, and ``MainWindow``. Each carried its own copy of
     the clamp, and the flyout's trimmed copy fell back to the PRIMARY screen
-    whenever its centre was off every screen, sliding a flyout that opened
+    whenever its center was off every screen, sliding a flyout that opened
     past the far edge of a secondary monitor across the desk to the primary.
     """
 
@@ -21,7 +21,7 @@ class PopupPlacement:
     def screen_for(rect: QtCore.QRect) -> Optional[QtGui.QScreen]:
         """The screen a surface with global geometry *rect* belongs to.
 
-        The screen under its centre; failing that (the centre is off every
+        The screen under its center; failing that (the center is off every
         screen) the screen it overlaps most; failing that the primary screen.
 
         Parameters:

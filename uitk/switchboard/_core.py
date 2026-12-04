@@ -3,6 +3,7 @@
 import os
 import sys
 import inspect
+import weakref
 from typing import Any, Callable, Dict, List, Union, Optional, Iterable, Type
 from xml.etree.ElementTree import ElementTree, Element, SubElement
 import xml.etree.ElementTree as ET
@@ -109,7 +110,7 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
     # Emitted from ``_resolve_ui`` after a UI has been loaded and added
     # to ``loaded_ui``. Distinct from ``on_ui_registered`` (registry
     # population) — this one fires once per UI when it actually
-    # materialises, regardless of which code path triggered the load
+    # materializes, regardless of which code path triggered the load
     # (browser launch button, marking menu, direct loaded_ui access).
     # UiHandler uses it to wire visibility-change tracking centrally,
     # so a UI shown via *any* path participates in row-state refresh.
@@ -167,7 +168,7 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
             on_missing_slot: ``callable(widget)`` invoked when ``connect_slot``
                 finds no slot for a signal-bearing widget. ``None`` is silent
                 (production default); set ``UITK_MARK_MISSING_SLOTS`` to install
-                the built-in grey-out marker.
+                the built-in gray-out marker.
         """
         super().__init__(parent)
         self.logger.setLevel(log_level)
@@ -198,7 +199,7 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
 
         # Missing-slot policy hook: callable(widget) invoked when connect_slot finds no
         # slot for a signal-bearing widget. None = silent (production default). Setting
-        # UITK_MARK_MISSING_SLOTS in the environment installs the built-in grey-out
+        # UITK_MARK_MISSING_SLOTS in the environment installs the built-in gray-out
         # marker (a live "not-yet-built" map for development).
         if on_missing_slot is None and os.getenv("UITK_MARK_MISSING_SLOTS"):
             on_missing_slot = self.mark_missing_slot
@@ -294,11 +295,12 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
             resolver=self._widgets.resolve_widget,
             use_weakref=True,
         )  # All registered widgets.
+        # Held strongly: a weak reference let an icon go as soon as its caller
+        # did, so every ask read its file again.
         self.registered_icons = ptk.NamespaceHandler(
             self,
             "registered_icons",
             resolver=self._widgets.resolve_icon,
-            use_weakref=True,
         )  # All registered icons.
 
         self.slot_instances = ptk.NamespaceHandler(
@@ -323,6 +325,11 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
         # held strong refs, pinning up to maxlen windows alive and defeating the
         # weakref design of loaded_ui).
         self._ui_history = History(maxlen=200, key=lambda u: u.objectName(), weak=True)
+        # Each window whose ``destroyed`` signal reaches _forget_dead_uis,
+        # connected once, and the name it was registered under (see _track_ui).
+        self._tracked_uis = weakref.WeakKeyDictionary()
+        # The windows on_ui_loaded announced, each once (see _resolve_ui).
+        self._announced_uis = weakref.WeakSet()
         # Commands and the cold-start slot standins bind once a host window
         # exists (see _Shortcuts), so registration order is free.
         self.on_ui_loaded.connect(self._shortcuts.bind_pending_commands)
@@ -530,13 +537,11 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
             self.current_ui = ui
             return ui
 
-        # If only one UI file exists but hasn't been loaded yet, load and set it.
+        # If only one UI file exists but hasn't been loaded yet, load and set it
+        # (by name, so it loads as every UI does and is announced).
         filepaths = self.registry.ui_registry.get("filepath")
         if filepaths and len(filepaths) == 1:
-            ui_filepath = filepaths[0]
-            newly_loaded_ui = self.load_ui(ui_filepath)
-            name = ptk.format_path(ui_filepath, "name")
-            ui = self.add_ui(name, widget=newly_loaded_ui, path=ui_filepath)
+            ui = self.loaded_ui[ptk.format_path(filepaths[0], "name")]
             self.current_ui = ui
             return ui
 
@@ -555,6 +560,7 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
 
         self._current_ui = ui
         self._ui_history.add(ui)  # History caps + holds weakly
+        self._track_ui(ui)
 
         # A UI becoming current means a window is now on screen — a reliable
         # moment to bind any command / cold-start slot standin that deferred
@@ -610,14 +616,34 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
         empty window its Slots class fills), else to the UI the active UI handler
         builds on demand (a name
         :meth:`ui_name_resolves` reports through the handler's ``can_resolve``,
-        e.g. mayatk's native Maya menus). A UI with no Slots class is the normal
+        e.g. a host's native menus). A UI with no Slots class is the normal
         case: such a name needs none to resolve. A claimed name the handler fails
         to build raises an ``AttributeError`` naming the handler, not the Slots
-        miss.
+        miss. Whichever builds it, the UI is announced once, on
+        :attr:`on_ui_loaded`. A name that finds a UI already loaded under its
+        own name (an attribute name: ``probe_submenu`` for ``probe#submenu``) is
+        that window, built and announced already.
         """
+        actual_ui_name = self.find_ui_filename(attr_name, unique_match=True)
+        if actual_ui_name:
+            open_ui = self.loaded_ui.peek(actual_ui_name)
+            if open_ui is not None:
+                return open_ui
+        ui = self._build_ui(attr_name, actual_ui_name)
+        if ui in self._announced_uis:
+            return ui  # a lookup inside the build announced it (a handler's fallback)
+        self._announced_uis.add(ui)
+        # A listener's error never reaches the emit (Qt hands it to
+        # sys.excepthook), so it cannot block the load.
+        self.on_ui_loaded.emit(ui.objectName())  # the key add_ui stored it under
+        return ui
+
+    def _build_ui(self, attr_name, actual_ui_name) -> QtWidgets.QWidget:
+        """Build the UI *attr_name* names (*actual_ui_name*: the ``.ui`` file or
+        built UI it matches, if one does), by the first of :meth:`_resolve_ui`'s
+        sources that has it, and add it."""
         self.logger.debug(f"[{attr_name}] Resolving UI")
 
-        actual_ui_name = self.find_ui_filename(attr_name, unique_match=True)
         if not actual_ui_name:
             try:
                 return self._resolve_ui_using_slots(attr_name)
@@ -635,6 +661,17 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
                 return self._resolve_built_ui(actual_ui_name)
             raise AttributeError(f"Unable to resolve filepath for '{attr_name}'.")
 
+        same_name = self.registry.ui_registry.get(filename=actual_ui_name) or ()
+        others = {os.path.normpath(e.filepath) for e in same_name} - {
+            os.path.normpath(ui_filepath)
+        }
+        if others:
+            # The first registered loads (the registry's answer); the rest never do.
+            self.logger.warning(
+                f"[{actual_ui_name}] loaded from {os.path.normpath(ui_filepath)}; "
+                f"{', '.join(sorted(others))}, of the same name, "
+                f"{'is' if len(others) == 1 else 'are'} not (rename to load each)."
+            )
         loaded_ui = self.load_ui(ui_filepath)
         name = ptk.format_path(ui_filepath, "name")
         return self._loaded(name, loaded_ui, path=ui_filepath)
@@ -651,14 +688,9 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
         return self._loaded(name, widget)
 
     def _loaded(self, name: str, widget, path: str = None) -> QtWidgets.QWidget:
-        """Add a freshly built *widget* as the UI *name* and announce it."""
+        """Add a freshly built *widget* as the UI *name*."""
         ui = self.add_ui(name, widget=widget, path=path)
         self.logger.debug(f"[{name}] UI loaded{f' from {path}' if path else ''}")
-        try:
-            self.on_ui_loaded.emit(name)
-        except Exception:
-            # Signal emission must not block the load — log and move on.
-            self.logger.debug(f"[on_ui_loaded] emit failed for {name!r}", exc_info=True)
         return ui
 
     def _resolve_ui_using_slots(self, attr_name) -> QtWidgets.QWidget:
@@ -762,8 +794,12 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
                 if inspect.ismodule(loc) and hasattr(loc, "__file__"):
                     loc = os.path.dirname(loc.__file__)
                 if isinstance(loc, str):
-                    resolved = os.path.normpath(os.path.abspath(loc))
-                    if self._source_tags.get(resolved) != tag_set:
+                    # Where extend finds the files: variables expanded, a
+                    # relative path anchored on base_dir.
+                    resolved = self.registry.resolve_path(
+                        loc, base_dir=base_dir, validate=0, path_type="UI"
+                    )
+                    if resolved and self._source_tags.get(resolved) != tag_set:
                         self._source_tags[resolved] = tag_set
                         source_tags_changed = True
         locations = {
@@ -869,15 +905,6 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
                 if source_tags_changed:
                     self.on_handler_entries_changed.emit("ui")
 
-    def load_all_ui(self) -> list:
-        """Extends the 'load_ui' method to load all UI from a given path.
-
-        Returns:
-            (list) QWidget(s).
-        """
-        filepaths = self.registry.ui_registry.get("filepath")
-        return [self.load_ui(f) for f in filepaths]
-
     def load_ui(self, file: str) -> QtWidgets.QMainWindow:
         """Load a UI from the given .ui path via the configured loader delegate."""
         return self._loader.load(file)
@@ -895,17 +922,122 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
             return self.loaded_ui[window.objectName()]
 
         self.loaded_ui[window.objectName()] = window
+        self._track_ui(window)
+        self._hand_over_slots(window)
 
         if not hasattr(window, "_slots"):
             try:
                 self.get_slots_instance(window)
             except Exception as e:
-                self.logger.debug(
-                    f"[{window.objectName()}] Failed to set slot class: {e}"
+                # None means no Slots class; a raise is one that failed, and
+                # the window it leaves has no behavior.
+                self.logger.warning(
+                    f"[{window.objectName()}] its Slots class failed, so the "
+                    f"window has no behavior: {e}",
+                    exc_info=True,
                 )
 
         self.logger.debug(f"[{window.objectName()}] Existing wrapped window added")
         return window
+
+    def _track_ui(self, window: QtWidgets.QWidget) -> None:
+        """Have *window*'s ``destroyed`` signal run :meth:`_forget_dead_uis`,
+        once, and keep the name it is registered under.
+
+        The slot is this QObject's own method, so the connection holds no
+        reference that would keep the switchboard alive.
+        """
+        if window in self._tracked_uis:
+            return
+        self._tracked_uis[window] = window.objectName()
+        window.destroyed.connect(self._forget_dead_uis)
+
+    def _hand_over_slots(self, window: QtWidgets.QWidget) -> None:
+        """Have the slots instance of *window*'s base name hold *window* where
+        it holds the window registered under *window*'s name before it.
+
+        That instance outlives a window of its name while another is open
+        (:meth:`_retire_slots`), and a Slots class keeps its windows
+        (``self.ui = sb.loaded_ui.<name>``): without this, it would keep the
+        window overwritten or deleted, whose every read raises.
+        """
+        name = window.objectName()
+        key = self.get_base_name(name)
+        if not self.slots_instantiated(key):
+            return
+        instance = self.slot_instances[key]
+        for attr, value in list(getattr(instance, "__dict__", {}).items()):
+            if (
+                value is not window
+                and isinstance(value, QtWidgets.QWidget)
+                and self._tracked_uis.get(value) == name
+            ):
+                setattr(instance, attr, window)
+
+    def _forget_dead_uis(self) -> None:
+        """Forget each UI whose window is gone (deleted, or torn down with its parent).
+
+        Its C++ side can go while its Python wrapper lives on (as the current UI,
+        in a caller, as a slots instance's ``self.ui``), and every read of that
+        wrapper raises. Run on the ``destroyed`` signal of each window this
+        switchboard holds (the probe already sees it dead then): its names leave
+        ``loaded_ui``, so the next ask builds it again, and it stops being
+        current and leaves the UI history. Once no window of its name is left,
+        its slots instance goes too, with its shortcuts, so that build is a first
+        build: an application-scoped shortcut sits on the host window and would
+        outlive the UI (the rebuild would arm a second on the same key, and Qt
+        fires neither), and the old instance's ``self.ui`` is the dead window. It
+        only disposes, never makes, so it is safe while the host is torn down.
+        """
+        gone = [n for n, ui in self.loaded_ui.items() if not self._widget_is_alive(ui)]
+        for name in gone:
+            del self.loaded_ui[name]
+        if self._current_ui is not None and not self._widget_is_alive(self._current_ui):
+            self._current_ui = None
+        dead = [
+            ui
+            for ui in self._ui_history.view(allow_duplicates=True)
+            if not self._widget_is_alive(ui)
+        ]
+        if dead:
+            self._ui_history.remove(dead)
+        self._retire_slots(gone)
+
+    def _retire_slots(self, names) -> None:
+        """Retire the slots instance of each of *names*' base names that no
+        window left in :attr:`loaded_ui` shares, its shortcuts disposed; one
+        kept holds the window next registered in their place
+        (:meth:`_hand_over_slots`)."""
+        left = {self.get_base_name(name) for name in self.loaded_ui.keys()}
+        for key in {self.get_base_name(name) for name in names} - left:
+            if self.slots_instantiated(key):
+                self._shortcuts.dispose_slots_shortcuts(self.slot_instances[key])
+                del self.slot_instances[key]
+
+    def _retire_ui(self, name: str, keep: Optional[QtWidgets.QWidget] = None) -> None:
+        """Take the UI *name* out, for :meth:`add_ui`'s ``overwrite``: every key
+        its window is kept under (attribute access caches a legal name too), the
+        current UI, the history, and its slots instance unless another window of
+        its name is open (it then holds the replacement:
+        :meth:`_hand_over_slots`); the window is closed and deleted when the
+        event loop next runs, after its replacement took any widget of it.
+        *keep*, the widget added under the name again, only leaves the keys.
+        """
+        old = self.loaded_ui.peek(name)
+        del self.loaded_ui[name]
+        if old is None:
+            return
+        for key in [k for k, ui in self.loaded_ui.items() if ui is old]:
+            del self.loaded_ui[key]
+        if old is keep:
+            return
+        if self._current_ui is old:
+            self._current_ui = None
+        self._ui_history.remove([old])
+        self._retire_slots([name])
+        if self._widget_is_alive(old):
+            old.close()
+            old.deleteLater()
 
     def register_ui(self, name: str, build) -> None:
         """Register a UI built in code, as a ``.ui`` file registers one built in
@@ -930,10 +1062,7 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
             sb.loaded_ui.editor.show()
         """
         self._widgets.register_builder(name, build)
-        try:
-            self.on_ui_registered.emit(name)
-        except Exception:
-            self.logger.debug(f"[on_ui_registered] emit failed for {name!r}", exc_info=True)
+        self.on_ui_registered.emit(name)
 
     def add_ui(
         self,
@@ -945,13 +1074,32 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
         overwrite: bool = False,
         **kwargs,
     ) -> QtWidgets.QMainWindow:
+        """Add *widget* as the UI *name*, wrapped in a ``MainWindow``, and
+        return the window.
+
+        A name already loaded returns its window (a widget handed with it is
+        not added, and the log says so), unless *overwrite*: then the new window
+        replaces the old one whole (:meth:`_retire_ui`).
+        """
         if name in self.loaded_ui:
             if not overwrite:
-                self.logger.debug(f"[{name}] UI already exists. Returning existing.")
-                return self.loaded_ui[name]
+                existing = self.loaded_ui[name]
+                if widget is None or widget is existing or (
+                    isinstance(existing, QtWidgets.QMainWindow)
+                    and widget is existing.centralWidget()
+                ):
+                    self.logger.debug(
+                        f"[{name}] UI already exists. Returning existing."
+                    )
+                else:
+                    self.logger.warning(
+                        f"[{name}] already loaded: the widget handed to add_ui is "
+                        "not added (overwrite=True replaces the window)."
+                    )
+                return existing
 
             self.logger.debug(f"[{name}] Overwriting existing UI")
-            del self.loaded_ui[name]
+            self._retire_ui(name, keep=widget)
 
         if isinstance(widget, self.registered_widgets.MainWindow):
             return self._add_existing_wrapped_ui(widget, name=name)
@@ -968,15 +1116,7 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
         ui_file_path = path if (path and os.path.isfile(path)) else None
         path = ptk.format_path(path, "path") if path else None
 
-        # Merge source tags from registered directories
-        if path and self._source_tags:
-            norm_path = os.path.normpath(os.path.abspath(path))
-            for src_dir, src_tags in self._source_tags.items():
-                # is_under also normalizes case, so a registered source dir
-                # whose casing differs from the resolved path still matches.
-                if ptk.FileUtils.is_under(norm_path, src_dir):
-                    tags.update(src_tags)
-                    break
+        tags.update(self._source_tags_for(ui_file_path or path))
 
         # Merge tags parsed from the .ui file's <property name="uitk_tags">
         # (lazy: read on first request, cached thereafter).
@@ -1005,6 +1145,8 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
             **kwargs,
         )
         self.loaded_ui[name] = main_window
+        self._track_ui(main_window)
+        self._hand_over_slots(main_window)
 
         self.logger.debug(
             f"[{main_window.objectName()}] MainWindow added with Tags={main_window.tags}, Path={main_window.path}"
@@ -1132,7 +1274,7 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
 
     UITK_TAGS_PROPERTY = "uitk_tags"
 
-    def _ingest_new_ui_entries(self, prev_ui_names, emit=True):
+    def _ingest_new_ui_entries(self, prev_ui_names):
         """Emit ``on_ui_registered`` for UI entries newly added to the registry.
 
         Called after each registry extension. Tag XML is *not* parsed here —
@@ -1143,11 +1285,8 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
 
         Listeners (e.g. the switchboard browser model) only need the
         notification — they query tags themselves when the user inspects
-        a row. Pass emit=False during __init__ where no listener exists.
+        a row.
         """
-        if not emit:
-            return
-
         if prev_ui_names is None:
             prev_ui_names = set()
 
@@ -1159,13 +1298,7 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
             name = getattr(entry, "filename", None)
             if not name or name in prev_ui_names:
                 continue
-            try:
-                self.on_ui_registered.emit(name)
-            except Exception:
-                # Signal emission shouldn't block registration on Qt errors.
-                self.logger.debug(
-                    f"[on_ui_registered] emit failed for '{name}'", exc_info=True
-                )
+            self.on_ui_registered.emit(name)
 
     def _get_ui_tags(self, name: str, path: str = None) -> set:
         """Return uitk_tags for a UI, lazy-loading from the .ui file on miss.
@@ -1186,6 +1319,19 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
         self._ui_tags[name] = tags
         return tags
 
+    def _source_tags_for(self, path: Optional[str]) -> set:
+        """The tags :meth:`register` gave the folder *path* (a ``.ui`` file or
+        its folder) was registered from (``register(tags=...)``); empty for
+        none."""
+        if path and self._source_tags:
+            norm_path = os.path.normpath(os.path.abspath(path))
+            for src_dir, src_tags in self._source_tags.items():
+                # is_under also normalizes case, so a registered source dir
+                # whose casing differs from the resolved path still matches.
+                if ptk.FileUtils.is_under(norm_path, src_dir):
+                    return set(src_tags)
+        return set()
+
     def save_ui_tags(self, path: str, tags: Iterable[str]) -> None:
         """Persist tags into a .ui file as a Designer-safe dynamic property.
 
@@ -1197,10 +1343,15 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
         If ``tags`` is empty, removes the property entirely.
 
         Updates the cached XML tag set, the live MainWindow.tags if the UI
-        is currently loaded, and emits ``on_ui_tags_changed``.
+        is currently loaded -- its file's tags alone: a tag it has from its
+        name, the folder it was registered from or a later edit stays -- and
+        emits ``on_ui_tags_changed``.
         """
         if not path or not os.path.isfile(path):
             raise FileNotFoundError(f"UI file not found: {path}")
+        ui_name = ptk.format_path(path, "name")
+        # Read before the write: the tags a loaded window has from the file.
+        was = set(self._get_ui_tags(ui_name, path))
 
         # Strip leading "#" — the prefix is display-only formatting added
         # by the browser's delegate. Storing "#foo" would round-trip to
@@ -1271,25 +1422,23 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
             )
 
         # Update caches and live state
-        ui_name = ptk.format_path(path, "name")
         self._ui_tags[ui_name] = set(tag_set)
 
         if ui_name in self.loaded_ui:
             ui = self.loaded_ui[ui_name]
+            # A tag the name or the folder gives too stays when the file drops
+            # it: a tool panel's folder tag is what keeps it open.
+            kept = self.get_tags_from_name(ui_name) | self._source_tags_for(path)
             try:
-                ui.edit_tags(reset=True, add=list(tag_set))
+                ui.edit_tags(remove=list(was - tag_set - kept), add=list(tag_set))
             except Exception:
-                self.logger.debug(
-                    f"[save_ui_tags] failed to update live tags on '{ui_name}'",
+                self.logger.warning(
+                    f"[save_ui_tags] '{ui_name}' was saved, but its open window "
+                    "keeps its old tags until it is loaded again",
                     exc_info=True,
                 )
 
-        try:
-            self.on_ui_tags_changed.emit(ui_name)
-        except Exception:
-            self.logger.debug(
-                f"[on_ui_tags_changed] emit failed for '{ui_name}'", exc_info=True
-            )
+        self.on_ui_tags_changed.emit(ui_name)
 
     def ui_history(self, index=None, allow_duplicates=False, inc=None, exc=None):
         """Get the UI history.
@@ -1324,9 +1473,10 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
                     continue
                 ui.show()
             except RuntimeError:
-                # Live Python wrapper over a deleted C++ window (DCC teardown /
-                # module reload). The weak store only prunes GC'd wrappers, so
-                # skip this stale entry and try the next.
+                # A live Python wrapper over a deleted C++ window. Each window
+                # that becomes current leaves the history on its ``destroyed``
+                # signal (_forget_dead_uis); this keeps one that slipped past
+                # from ending the walk.
                 continue
             self.logger.debug(f"[show_prev_ui] Re-showing {ui.objectName()}")
             return ui
@@ -1728,7 +1878,7 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
         A thin batch wrapper over the option-box ``ResetOption`` (see
         ``widget.option_box.set_reset``): for every resolved widget it adds a
         small icon button beside the field that resets it to its registry
-        default on click, or *bypasses* it to default (greyed, restorable) on
+        default on click, or *bypasses* it to default (grayed, restorable) on
         Alt/Ctrl+click. The default is resolved from the UI's ``StateManager``
         at click time, so no per-field wiring is needed. Bypass is
         non-persistent — each session starts with every field active.
@@ -1894,7 +2044,7 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
         """Keep *targets* enabled exactly while *trigger*'s value satisfies
         *condition* — a declarative dependency, wired once.
 
-        The one-line answer to "grey this out when it can't apply": a lower-level
+        The one-line answer to "gray this out when it can't apply": a lower-level
         choice (output format, a master checkbox, a mode combo) makes some other
         control irrelevant, and the panel should say so instead of leaving a
         live dial the export ignores. Replaces the pattern of a per-trigger slot
@@ -1966,9 +2116,9 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
         """Keep *targets* on screen exactly while *trigger*'s value satisfies
         *condition* -- :meth:`enable_when`'s visibility twin.
 
-        Greying out says "this exists but does not apply"; hiding says "this
+        Graying out says "this exists but does not apply"; hiding says "this
         does not exist for what you chose". A KTX2 encoder dial with PNG
-        selected, a GLB-only optimisation with no GLB being written, an FBX
+        selected, a GLB-only optimization with no GLB being written, an FBX
         preset on a USD export: the panel is smaller and reads truer without
         them. Same rule grammar, same order-independence, same bulk refresh
         (:meth:`refresh_dependencies`), same conflict report::
@@ -2003,12 +2153,12 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
             Union[Callable[[Any], Any], Dict[str, Callable[[Any], Any]]]
         ] = None,
     ) -> Callable[[], None]:
-        """Keep *targets*' text derived from *sources* — a self-labelling widget,
+        """Keep *targets*' text derived from *sources* — a self-labeling widget,
         wired once.
 
-        The text counterpart of :meth:`enable_when`: that one answers "grey this out
+        The text counterpart of :meth:`enable_when`: that one answers "gray this out
         when it can't apply", this one answers "say what this will do". A control
-        whose behaviour is configured elsewhere — an option box, a mode combo —
+        whose behavior is configured elsewhere — an option box, a mode combo —
         reads as a mystery until it names its own outcome, and on a marking menu
         there is no dialog to read first::
 
@@ -2076,7 +2226,7 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
         """Keep *targets*' VALUE derived from *sources* — a control that follows
         the dials it stands for, wired once.
 
-        The third of the declarative family: :meth:`enable_when` answers "grey
+        The third of the declarative family: :meth:`enable_when` answers "gray
         this out when it can't apply", :meth:`text_from` "say what this will
         do", and this one "say WHICH of my presets you are on". The case it
         exists for is a summary control the user can also drive around: a
@@ -2198,7 +2348,7 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
 
         Yields:
             ``update(value=None, text=None) -> bool`` — returns ``False``
-            if the user cancelled (Esc-hold). In task-indicator mode,
+            if the user canceled (Esc-hold). In task-indicator mode,
             call with no arguments to advance the marquee.
 
         Determinate example::
@@ -2207,7 +2357,7 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
                 for i, item in enumerate(items):
                     process(item)
                     if not update(i + 1):
-                        break  # user cancelled
+                        break  # user canceled
 
         Task-indicator example::
 
@@ -2226,11 +2376,11 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
         """Adapt the footer ``update`` callable to the shape downstream
         ``progress_callback`` parameters typically expect.
 
-        Handles both ecosystem shapes with one adapter:
+        Handles both shapes with one adapter:
 
-        * ``cb(current, total, message)`` — mayatk pattern
-          (``SceneAnalyzer.analyze``, ``MatUtils.get_mat_info``…).
-        * ``cb(percent)`` — pythontk pattern
+        * ``cb(current, total, message)`` — a stepped task's (the step of a
+          known total, with a line to show).
+        * ``cb(percent)`` — pythontk's
           (``MapCompositor``; expects ``0..100``).
 
         **Auto-syncs the bar's max from the callback's ``total``** so
@@ -2290,7 +2440,7 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
                 ``None`` or ``0`` keeps it up until dismissed. A box with
                 buttons always waits for its answer.
             background (bool/float/str): Controls the label background.
-                ``True`` uses default dark grey at 50% opacity,
+                ``True`` uses default dark gray at 50% opacity,
                 ``False`` disables the background,
                 a ``float`` 0–1 sets opacity (default 0.5),
                 a CSS color ``str`` is used verbatim.
@@ -2347,7 +2497,7 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
             monospace: Use a monospace body font. Default ``False``.
             word_wrap: Wrap long lines. ``False`` enables horizontal
                 scrolling for tabular content. Default ``True``.
-            background: Body background colour. Same semantics as
+            background: Body background color. Same semantics as
                 :meth:`message_box`. Default ``False`` (widget default).
             parent: Anchor widget. Defaults to ``self.parent()``. The
                 viewer reparents to ``parent.window()`` so it survives
@@ -2445,7 +2595,7 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
         size=(720, 560),
         parent=None,
     ):
-        """Show structured *data* as colour-coded JSON in a text viewer.
+        """Show structured *data* as color-coded JSON in a text viewer.
 
         The shared viewer for tool-authored data -- scene metadata, manifests,
         records -- so every caller gets the same look
@@ -2485,7 +2635,7 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
         a value json cannot encode is written as its ``str``.
 
         Returns:
-            The written path, or ``None`` when the user cancelled.
+            The written path, or ``None`` when the user canceled.
         """
         return self._dialogs.save_data_dialog(data, title, path, parent)
 
@@ -2550,7 +2700,7 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
             filter_description: Label for the file-type filter.
 
         Returns:
-            The chosen file path, or *None* if the dialog was cancelled.
+            The chosen file path, or *None* if the dialog was canceled.
 
         Example:
             path = save_file_dialog(
@@ -2586,7 +2736,7 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
             text: Pre-filled text (e.g. the current value for rename).
             parent: Optional parent widget for correct modality and
                 positioning.  Accepts any ``QWidget``.
-            placeholder: Greyed-out hint shown when the field is empty.
+            placeholder: Grayed-out hint shown when the field is empty.
             validate: Optional ``callable(text) -> bool``.  While it
                 returns ``False`` the OK button stays disabled and a
                 brief *error_text* is shown beneath the field.
@@ -2595,7 +2745,7 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
 
         Returns:
             str: The stripped text the user entered, or ``None`` if the
-            dialog was cancelled or closed.
+            dialog was canceled or closed.
         """
         return _Dialogs.input_dialog(
             title, label, text, parent, placeholder, validate, error_text
@@ -2628,7 +2778,7 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
 
         Returns:
             list[str]: The selected entries, or ``[]`` if the dialog was
-                cancelled or nothing was picked.
+                canceled or nothing was picked.
         """
         return _Dialogs.list_input_dialog(items, title, label, parent, multi, selected)
 
@@ -2641,7 +2791,7 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
         validate: Callable = None,
         message: str = "",
     ) -> Optional[dict]:
-        """Show a modal form of labelled rows and return ``{name: value}``.
+        """Show a modal form of labeled rows and return ``{name: value}``.
 
         The multi-field twin of :meth:`input_dialog`, for the case a sequence
         of single-purpose dialogs handles badly: **two or more answers the
@@ -2649,7 +2799,7 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
         to back are the same widget with different captions, so which one is
         "search here" and which is "write here" lives entirely in a title
         bar — and the answer changes when one of them is skipped. Side by
-        side and labelled, there is nothing to confuse and no order to
+        side and labeled, there is nothing to confuse and no order to
         remember.
 
         The window is a :class:`~uitk.widgets.formPanel.FormPanel`, so it
@@ -2679,7 +2829,7 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
 
         Returns:
             dict|None: ``{name: value}`` for every row, or None when the
-            dialog was cancelled or closed.
+            dialog was canceled or closed.
 
         Example:
             paths = sb.form_dialog(
@@ -2838,8 +2988,8 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
 
         The explicit counterpart to :meth:`apply_visibility_policy`: a slot calls
         this from its ``*_init`` with a plain bool it computed however it likes --
-        ``mtk.MarmosetBridge.APP.available``, ``cmds.pluginInfo(..., loaded=True)``,
-        ``OptionalPackageManager.available("unitytk>=0.0.8")``. Nothing here knows
+        an application's install check, whether a host plug-in is loaded,
+        ``OptionalPackageManager.available("pkg>=1.0")``. Nothing here knows
         about apps, plugins, or packages; the caller owns the question and this
         owns the answer's *presentation*, per :attr:`unmet_policy`.
 
@@ -2911,8 +3061,8 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
 
         Broader than :meth:`is_registered_ui`: a name resolves if it is a
         registered file stem OR a name the active UI handler can build on demand
-        — e.g. a mayatk native Maya menu (``"key"``), which is not a ``.ui`` file
-        but is produced by ``MayaUiHandler`` from ``MayaNativeMenus.MENU_MAPPING``.
+        — e.g. a host application's native menu, which is not a ``.ui`` file but
+        is built by that host's UI handler on demand.
         The file-stem-only ``is_registered_ui`` missed those handler-backed,
         lazily-built UIs, which is why a nav button whose ``target`` is a native
         menu fell back to its ``#submenu`` overlay on release (instead of opening
@@ -2931,9 +3081,10 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
         here is what let a click resolve a different (or dead) target than the auto-hide saw.
         Two candidates, the registered base ``target`` preferred:
 
-        * **Base-panel launcher** — a ``target`` that itself resolves to a UI (e.g. the
-          polygons component buttons → the ``"polygons"`` panel; or a category button like
-          ``"key"`` → the native Maya ``key`` menu the mayatk handler builds on demand).
+        * **Base-panel launcher** — a ``target`` that itself resolves to a UI (e.g. a
+          component button → the panel of that name; or a category button like
+          ``"key"`` → a host's native ``key`` menu, which its UI handler builds on
+          demand).
           This is the original click behavior; preferred so a button that has both a base
           panel and a submenu still opens the base panel on click. Resolvability uses
           :meth:`ui_name_resolves` (file stem OR handler-backed) — not the file-stem-only
@@ -3213,7 +3364,7 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
         parented QObject does not die with the Python wrapper that made it.
 
         That is only a leak until the UI is rebuilt in the same session — the
-        dev-reload path (tentacle's ``Settings > Reload Scripts``). Then the
+        dev-reload path (a launcher's Reload Scripts). Then the
         rebuild arms a SECOND shortcut on the same sequence and the same parent,
         which Qt reports as an ambiguous overload and answers by firing NEITHER.
         The binding dies silently and stays dead until the host restarts.
@@ -3267,7 +3418,7 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
             clearable: When False, the editor never offers to *clear* this
                 command's key to resolve a collision (it reports the conflict as
                 coexisting, non-breaking). For an externally-owned binding whose
-                ``on_rebind`` cannot honour an empty sequence — e.g. the marking
+                ``on_rebind`` cannot honor an empty sequence — e.g. the marking
                 menu's activation key, which must always stay bound — so the
                 "Clear conflicting" path doesn't silently no-op.
             bind: When False the register does **not** create a host ``QShortcut``
@@ -3284,7 +3435,7 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
             value_getter: ``() -> str`` returning the command's live current
                 sequence, read from the external owner rather than command
                 settings (which are never written for a ``bind=False`` entry). So
-                the editor shows + colours the real, externally-held state.
+                the editor shows + colors the real, externally-held state.
 
         Returns:
             The command *name*.
@@ -3312,7 +3463,7 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
         """Registry entries for every command, in the slot-shortcut entry shape.
 
         Each entry carries ``"command": True`` so the editor renders it under the
-        "Commands" pseudo-UI with a colour-coded tag and routes edits through
+        "Commands" pseudo-UI with a color-coded tag and routes edits through
         :meth:`set_command_shortcut`. Reuses :meth:`_Shortcuts._build_shortcut_entries` for
         identical default/override resolution.
         """
@@ -3459,7 +3610,7 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
         return self._slots.get_slot_from_widget(widget, wrap)
 
     def mark_missing_slot(self, widget):
-        """Built-in ``on_missing_slot`` hook: grey the widget + explain in its tooltip.
+        """Built-in ``on_missing_slot`` hook: gray the widget + explain in its tooltip.
 
         Gives a live "not-yet-built" map during development (installed by setting
         ``UITK_MARK_MISSING_SLOTS`` in the environment, or passed explicitly as the

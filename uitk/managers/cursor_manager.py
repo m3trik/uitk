@@ -383,7 +383,7 @@ class CursorManager:
         slot that spawned it — by the time the user closes it the slot's
         scope has long since ended, so there is nothing to restore *to*, and
         re-pushing a busy cursor on the window's close would strand an
-        hourglass with no matching pop. The correct behaviour is therefore
+        hourglass with no matching pop. The correct behavior is therefore
         to *cancel* the busy cursor outright when the window appears: the
         slot's work product is on screen and the user is now meant to
         interact with it. The scope's own removal then finds nothing of its

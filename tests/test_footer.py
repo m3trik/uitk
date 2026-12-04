@@ -110,20 +110,20 @@ class TestFooterStatusText(QtBaseTestCase):
         self.assertIn("background: transparent", qss)
 
     def test_info_level_has_no_color_override(self):
-        """``info``/``None`` leaves the theme default colour (no color rule)."""
+        """``info``/``None`` leaves the theme default color (no color rule)."""
         footer = self.track_widget(Footer())
         footer.setStatusText("Plain", level="info")
         self.assertNotIn("color:", footer.status_label.styleSheet())
 
     def test_level_resets_when_unset(self):
-        """Switching back to a level-less message drops the colour override."""
+        """Switching back to a level-less message drops the color override."""
         footer = self.track_widget(Footer())
         footer.setStatusText("Bad", level="error")
         footer.setStatusText("Fine")
         self.assertNotIn("color:", footer.status_label.styleSheet())
 
     def test_an_explicit_color_tints_the_label_until_the_next_plain_text(self):
-        """A host's own colour (not a severity) through the public API: the
+        """A host's own color (not a severity) through the public API: the
         Shot panels styled the private label by hand, behind the level cache."""
         footer = self.track_widget(Footer())
         footer.setText("Moved 2 keys.", color="#E0A0A0")
@@ -171,7 +171,7 @@ class TestFooterStatusText(QtBaseTestCase):
         self.assertTrue(footer.text().startswith("Sta"), footer.text())
 
     def test_level_colors_come_from_pythontk_log_colors(self):
-        """Severity colours are ``ptk.Palette.status()``'s, as the logs' are."""
+        """Severity colors are ``ptk.Palette.status()``'s, as the logs' are."""
         from pythontk.core_utils.logging_mixin import LoggingMixin
 
         log_colors = LoggingMixin.LOG_COLORS

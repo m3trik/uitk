@@ -354,7 +354,7 @@ class OptionBoxContainer(QtWidgets.QWidget):
             if btn is wrapped:
                 continue
             # An option may opt out of cascade-disabling — e.g. the
-            # ResetOption's bypass toggle, which greys out the wrapped widget
+            # ResetOption's bypass toggle, which grays out the wrapped widget
             # itself and so must stay clickable for the user to restore it.
             if btn.property("keepEnabledWhenWrappedDisabled"):
                 continue
@@ -567,7 +567,7 @@ class OptionBox:
         ``height()`` is the right answer for a widget with a declared ceiling —
         a ``.ui`` field (the ``maximumSize`` convention), a
         ``setFixedHeight``-ed combo — because the live value can only ever be
-        that ceiling or less, so honouring it is both safe and what lets the
+        that ceiling or less, so honoring it is both safe and what lets the
         buttons track a height applied after the wrap.
 
         Without a ceiling the live height may never have been computed at all. A

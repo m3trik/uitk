@@ -1,8 +1,8 @@
 # !/usr/bin/python
 # coding=utf-8
-"""The observable colour value a picker and its widgets share.
+"""The observable color value a picker and its widgets share.
 
-A colour editor is several widgets -- a square, a row of sliders, a hex field,
+A color editor is several widgets -- a square, a row of sliders, a hex field,
 a swatch -- all showing and setting ONE value. Wiring them to each other is
 what turns into signal spaghetti and recursive-update guards, so they bind to
 this instead: each subscribes, each writes, and none of them knows the others
@@ -30,7 +30,7 @@ import pythontk as ptk
 
 
 class ColorModel:
-    """One observable colour, stored as float HSVA with the authored hue kept.
+    """One observable color, stored as float HSVA with the authored hue kept.
 
     Subscribe with :meth:`subscribe`; mutate with :meth:`set_hsv`,
     :meth:`set_rgbf` or :meth:`set_color`. Every mutation that changes the value
@@ -48,7 +48,7 @@ class ColorModel:
         self._dirty = False
         if color is not None:
             self.set_color(color, notify=False)
-        # After the colour, not before: every setter clears the flag, so a
+        # After the color, not before: every setter clears the flag, so a
         # model constructed as mixed-with-a-seed would come back determinate.
         self._mixed = bool(mixed)
 
@@ -63,7 +63,7 @@ class ColorModel:
 
     @property
     def hue(self) -> float:
-        """The AUTHORED hue, which survives a trip through black or grey.
+        """The AUTHORED hue, which survives a trip through black or gray.
 
         Reading it back off the rgb would answer 0.0 there, which is what makes
         a value slider jump to red on the way up.
@@ -95,7 +95,7 @@ class ColorModel:
     def color(self) -> ptk.Color:
         """The value as a :class:`pythontk.Color` -- the boundary type.
 
-        Quantised to 8 bits per channel, so it is what you PERSIST or hand out,
+        Quantized to 8 bits per channel, so it is what you PERSIST or hand out,
         never what you edit through.
         """
         return ptk.Color.from_rgbf(*self.rgbf, self._a)
@@ -108,7 +108,7 @@ class ColorModel:
     def mixed(self) -> bool:
         """Whether this stands for several values that disagree.
 
-        A multi-object edit that silently shows the first object's colour is
+        A multi-object edit that silently shows the first object's color is
         telling the artist something untrue, and the first drag then writes it
         to every object. A mixed model displays as indeterminate and clears on
         the first committed edit.
@@ -148,8 +148,8 @@ class ColorModel:
     def set_rgbf(self, r, g, b, a: Optional[float] = None, notify: bool = True) -> bool:
         """Set from 0-1 floats, KEEPING the authored hue where rgb cannot say.
 
-        Black and grey carry no hue, so taking the converted 0.0 would throw
-        away what the artist set the moment a colour passes through them. The
+        Black and gray carry no hue, so taking the converted 0.0 would throw
+        away what the artist set the moment a color passes through them. The
         same holds for saturation at black.
         """
         h, s, v = colorsys.rgb_to_hsv(_clamp(r), _clamp(g), _clamp(b))
@@ -160,7 +160,7 @@ class ColorModel:
             self._h = h
             self._s = s
         elif v > 0.0:
-            # A deliberate grey: saturation really is zero, hue still unstated.
+            # A deliberate gray: saturation really is zero, hue still unstated.
             self._s = 0.0
         if a is not None:
             self._a = _clamp(a)
@@ -180,12 +180,12 @@ class ColorModel:
 
     @classmethod
     def to_rgbaf(cls, value) -> Optional[Tuple[float, float, float, float]]:
-        """Read a colour in any shape this package passes around into 0-1 floats.
+        """Read a color in any shape this package passes around into 0-1 floats.
 
-        One reader rather than one per widget: a picker is handed colours by Qt, by
+        One reader rather than one per widget: a picker is handed colors by Qt, by
         a ``.ui`` file, by a DCC attribute and by persisted settings, and each
         spells them differently. Returns ``None`` for anything unreadable, so a
-        caller can decline rather than invent a colour.
+        caller can decline rather than invent a color.
         """
         if value is None:
             return None
@@ -213,7 +213,7 @@ class ColorModel:
             # 0-255 ints and 0-1 floats are both in use, and nothing in the value
             # says which. Anything over 1 can only be the byte range; below that
             # the reading is FLOATS, because that is what the DCCs this feeds hand
-            # out (Maya and Blender both state colour as 0-1) and what every other
+            # out (Maya and Blender both state color as 0-1) and what every other
             # branch above produces. The ambiguity is real rather than harmless --
             # ``(1, 1, 1)`` is white as floats and near-black as bytes -- so a
             # caller holding bytes should say so by passing a value over 1 in some

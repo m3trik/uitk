@@ -88,7 +88,7 @@ class PresetEditor(EditorPanel):
 
     #: First key segment -> the app group shown in the tree, for uitk's own
     #: stores. uitk names no host: a host registers its folder's label at
-    #: startup (:meth:`register_app_label`). Anything unlabelled is title-cased
+    #: startup (:meth:`register_app_label`). Anything unlabeled is title-cased
     #: from its folder name.
     APP_LABELS = {
         "uitk": "Interface",
@@ -504,7 +504,7 @@ class PresetEditor(EditorPanel):
         """Keep the constructor size: the tree/table split has no natural height."""
 
     def showEvent(self, event):
-        # After the base: it applies the theme, whose icon colour the table's
+        # After the base: it applies the theme, whose icon color the table's
         # badges are drawn in. A RE-show rescans -- the window is cached, and
         # panels save presets while it is hidden; the first show only repaints
         # what the constructor has just scanned.
@@ -1766,4 +1766,4 @@ class PresetEditor(EditorPanel):
         """Leave the review without changing anything."""
         self._plan = None
         self._stack.setCurrentIndex(self.PAGE_PRESETS)
-        self._report("Import cancelled; nothing changed.")
+        self._report("Import canceled; nothing changed.")

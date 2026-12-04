@@ -261,7 +261,7 @@ class StateManager(ptk.LoggingMixin):
 
         Out of range returns -1 rather than clamping: a list that has SHRUNK
         since the value was written has no item the old index can honestly mean,
-        and picking a neighbour would be the silent mis-selection this whole
+        and picking a neighbor would be the silent mis-selection this whole
         mode exists to end. ``bool`` is excluded because it is an ``int``
         subclass and a checkbox-ish value is not a position.
         """

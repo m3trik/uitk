@@ -203,10 +203,10 @@ class TestOverflowIndicatorPaint(_ListCase):
         text = view.palette().color(QtGui.QPalette.Text)
         base = view.palette().color(QtGui.QPalette.Base)
         self.assertLess(
-            abs(arrow.red() - text.red()), 40, "arrow is not the text colour"
+            abs(arrow.red() - text.red()), 40, "arrow is not the text color"
         )
         self.assertLess(
-            abs(beside.red() - base.red()), 40, "band is not the base colour"
+            abs(beside.red() - base.red()), 40, "band is not the base color"
         )
         self.assertNotEqual(arrow.rgb(), beside.rgb())
 

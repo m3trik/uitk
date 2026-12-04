@@ -210,7 +210,7 @@ class ExternalAppHandler(BaseHandler):
 
         Apps opt in by declaring an entry point in their own package
         metadata — no host edits required to surface a new app. Two
-        groups are recognised by default:
+        groups are recognized by default:
 
         * ``uitk.external_apps`` — launched in a subprocess (safe default).
         * ``uitk.external_apps.in_process`` — launched in the current
@@ -1351,7 +1351,9 @@ class ExternalAppHandler(BaseHandler):
 
         if run_mode == "in_process":
             cached = self._in_process_widgets.get(name) if name else None
-            if cached is not None and self._widget_alive(cached):
+            # Qt deletes a widget whatever Python holds (WA_DeleteOnClose,
+            # deleteLater), so a cached one may be a dead wrapper.
+            if cached is not None and Switchboard._widget_is_alive(cached):
                 widget = cached
             else:
                 widget = self._import_entry(cfg["module"], cfg.get("entry"))
@@ -1419,7 +1421,7 @@ class ExternalAppHandler(BaseHandler):
     def _show_in_process(self, widget, name: Optional[str] = None) -> None:
         """Prepare the widget then show + raise + activate.
 
-        Centralised so every launch path produces a visible window —
+        Centralized so every launch path produces a visible window —
         the browser, a slot's launch button, an ``instance.launch(...)``
         call from a Python console all behave the same.
         """
@@ -1453,26 +1455,6 @@ class ExternalAppHandler(BaseHandler):
             )
             return result.returncode == 0
         except (OSError, subprocess.TimeoutExpired):
-            return False
-
-    @staticmethod
-    def _widget_alive(widget) -> bool:
-        """Return True if the underlying C++ widget hasn't been deleted.
-
-        Qt deletes C++ widgets independently of Python references (e.g. via
-        ``WA_DeleteOnClose`` or explicit ``deleteLater``); accessing a
-        method on a dead wrapper raises ``RuntimeError``.
-
-        ``AttributeError`` is caught for the same reason
-        ``Switchboard._widget_is_alive`` catches it: some shiboken
-        builds raise that instead for a PARTIALLY-disposed wrapper, and this
-        copy used to let it escape -- so the one case a liveness probe exists
-        for could still propagate out of the cache lookup at :meth:`_cached`.
-        """
-        try:
-            widget.objectName()
-            return True
-        except (RuntimeError, AttributeError):
             return False
 
     @staticmethod

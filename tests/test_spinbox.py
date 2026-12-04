@@ -437,7 +437,7 @@ class TestSpinBoxModifierSteps(QtBaseTestCase):
 
     def test_alt_wheel_does_not_mutate_single_step(self):
         """Alt+wheel must step the *value*, not the widget's ``singleStep``
-        setting (the original pre-symmetric-ladder behaviour).
+        setting (the original pre-symmetric-ladder behavior).
         """
 
         sb = self._make_spinbox(value=5, step=1, decimals=3)

@@ -414,7 +414,7 @@ class StyleEditor(EditorPanel):
 
     @staticmethod
     def _show_switch(check, on: bool):
-        """Set a switch's check box to *on*, labelled with it: uitk draws no
+        """Set a switch's check box to *on*, labeled with it: uitk draws no
         check indicator (a check box shows its state by its fill), so one
         without text would be a sliver."""
         check.setChecked(on)

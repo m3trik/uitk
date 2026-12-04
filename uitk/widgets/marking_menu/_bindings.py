@@ -71,7 +71,7 @@ class _BindingsMixin:
         one store held ``F11``, ``Z``, ``F12`` *and* ``F10``), and then whichever landed first —
         pure insertion-order accident from some earlier session — silently became the live key.
         That also made ``key_show`` powerless to correct it: once the requested key already
-        existed in the store with matching values, the merge equalled the stored dict, so nothing
+        existed in the store with matching values, the merge equaled the stored dict, so nothing
         was rewritten and the stale leader kept winning every launch. The caller's ``key_show`` /
         ``bindings`` is therefore authoritative for *which key activates*; the store keeps the
         user's chord→menu customizations on that key.

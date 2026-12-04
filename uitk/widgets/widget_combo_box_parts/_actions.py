@@ -201,7 +201,7 @@ class _ActionsSection:
     ) -> None:
         """Mirror *action*'s enabled state onto *btn*, now and on change.
 
-        Lets a caller ``action.setEnabled(False)`` to grey out the matching
+        Lets a caller ``action.setEnabled(False)`` to gray out the matching
         button (e.g. disabling Rename/Delete for a read-only built-in preset)
         without reaching into the popup's internal button widgets.
         """

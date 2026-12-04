@@ -6,7 +6,7 @@ The editor is generic over the ``pythontk.NamingConvention`` protocol, so most
 of these run against a small in-memory convention (no user config touched): the
 rows it builds (from the convention by default, from host groups when given),
 the label beside every field, the write-back of a text or placement edit, the
-greyed-but-wired disabled rows, and the semantic presets. One test builds over
+grayed-but-wired disabled rows, and the semantic presets. One test builds over
 the real ``pythontk.NamingConvention`` inside a config sandbox.
 
 Run standalone: python -m tests.test_naming_convention_editor

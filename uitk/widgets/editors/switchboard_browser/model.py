@@ -73,7 +73,7 @@ class SwitchboardBrowserModel(QtCore.QAbstractTableModel):
         self.sb: Switchboard = switchboard
         # Structural entry filter (``pythontk.filter_list`` shell-style
         # patterns). Unlike the user-curated hide lists, filtered entries
-        # are never materialised into the model at all — absent from
+        # are never materialized into the model at all — absent from
         # counts, chips, presets, and the entry-changed signal path.
         self._inc = inc
         self._exc = exc
@@ -319,14 +319,6 @@ class SwitchboardBrowserModel(QtCore.QAbstractTableModel):
     def _all_tags_for(self, name: str) -> Set[str]:
         entry = self._by_name.get(name)
         return set(entry.all_tags) if entry is not None else set()
-
-    def _inherited_tags_for(self, name: str) -> Set[str]:
-        entry = self._by_name.get(name)
-        return set(entry.inherited_tags) if entry is not None else set()
-
-    def _path_for(self, name: str) -> Optional[str]:
-        entry = self._by_name.get(name)
-        return entry.filepath if entry is not None else None
 
     def _is_visible(self, entry: HandlerEntry) -> bool:
         try:

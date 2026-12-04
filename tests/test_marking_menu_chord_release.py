@@ -17,7 +17,7 @@ never got a *press* (the chord press went to the overlay), so it is not ``down``
 and Qt emits no native click; the release is delivered to the child's event
 filter (``child_mouseButtonReleaseEvent``), NOT to ``MarkingMenu.mouseReleaseEvent``.
 So the deterministic reproduction drives ``child_mouseButtonReleaseEvent`` directly
-with the child under the mouse — modelling the grab routing — exactly as the
+with the child under the mouse — modeling the grab routing — exactly as the
 sibling ``test_marking_menu_leaf_click`` models the menu-grab routing.
 """
 import time
@@ -565,7 +565,7 @@ class MarkingMenuChordReleaseDispatch(QtBaseTestCase):
         QtWidgets.QApplication.processEvents()
         self.assertFalse(
             self.mm._chord_release_timer.isActive(),
-            "the tolerance timer must be cancelled on activation release",
+            "the tolerance timer must be canceled on activation release",
         )
         self.assertEqual(
             self.mm._chord_pending_buttons,

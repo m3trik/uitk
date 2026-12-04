@@ -1395,9 +1395,9 @@ class TestBuiltinTier(QtBaseTestCase):
         items = {model.item(i).text(): model.item(i) for i in range(model.rowCount())}
         # Built-in shown italic; user preset is not. Text stays the raw name in
         # both cases so load/rename/delete still resolve.
-        self.assertTrue(items["studio"].font().italic(), "built-in not italicised")
+        self.assertTrue(items["studio"].font().italic(), "built-in not italicized")
         self.assertFalse(
-            items["custom"].font().italic(), "user preset wrongly italicised"
+            items["custom"].font().italic(), "user preset wrongly italicized"
         )
         # Marking must be font-only — no item icons (they shifted the collapsed
         # display's text and pushed the dropdown arrow into the name).
@@ -1411,7 +1411,7 @@ class TestBuiltinTier(QtBaseTestCase):
     def test_wire_combo_shadowed_builtin_is_not_italicised(self):
         # A user preset that shadows a built-in of the same name is editable, so
         # it must NOT be marked read-only (italic). The batched built-in
-        # detection must honour the shadow (in built-in AND in user => user),
+        # detection must honor the shadow (in built-in AND in user => user),
         # matching source() semantics.
         from uitk.widgets.comboBox import ComboBox
 
@@ -1428,7 +1428,7 @@ class TestBuiltinTier(QtBaseTestCase):
         )
         self.assertFalse(
             item.font().italic(),
-            "a user preset shadowing a built-in must not be italicised",
+            "a user preset shadowing a built-in must not be italicized",
         )
 
     def test_wire_combo_menu_hides_rename_delete_for_builtin(self):
@@ -1499,14 +1499,14 @@ class TestBuiltinTier(QtBaseTestCase):
         self.assertEqual(combo.maximumHeight(), 19, "explicit max height clobbered")
 
     def test_menu_is_cursor_centred_without_chrome(self):
-        # The ⋯ menu (Rename / Open / Delete) is a plain action list: centred on
+        # The ⋯ menu (Rename / Open / Delete) is a plain action list: centered on
         # the cursor, no header / footer / apply-defaults chrome.
         from uitk.widgets.optionBox.options.option_menu import ContextMenuOption
 
         combo = self._wire_combo()
         opt = combo.option_box.find_option(ContextMenuOption)
         menu = opt.menu
-        self.assertEqual(menu.position, "cursorPos", "menu not cursor-centred")
+        self.assertEqual(menu.position, "cursorPos", "menu not cursor-centered")
         self.assertFalse(menu.add_header, "menu should have no header")
         self.assertFalse(
             getattr(menu, "add_footer", False), "menu should have no footer"

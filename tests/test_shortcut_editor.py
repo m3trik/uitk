@@ -712,7 +712,7 @@ class TestShortcutEditorPresets(ShortcutEditorRequirements, QtBaseTestCase):
     def test_command_scope_shows_active_badge_after_assign(self):
         """A command's scope is fixed at Application (no window to scope to).
         Once a key is assigned, its scope cell is a non-interactive App badge
-        shown in the *on* state — disabled but tinted/active, not a greyed
+        shown in the *on* state — disabled but tinted/active, not a grayed
         'assign a shortcut first' toggle."""
         from unittest import mock
 
@@ -732,7 +732,7 @@ class TestShortcutEditorPresets(ShortcutEditorRequirements, QtBaseTestCase):
 
         self.assertEqual(self.editor.table.item(0, 1).text(), "Ctrl+Alt+6")
         self.assertEqual(self.editor.scope_at(0), "application")
-        # Fixed scope: non-interactive, but shown active ("on"), not greyed-off.
+        # Fixed scope: non-interactive, but shown active ("on"), not grayed-off.
         self.assertFalse(
             self.editor.scope_interactive(0),
             "command scope is fixed, so non-interactive",
@@ -741,14 +741,14 @@ class TestShortcutEditorPresets(ShortcutEditorRequirements, QtBaseTestCase):
         self.assertIn("application-scoped", scope_item.toolTip().lower())
         self.assertNotIn("assign", scope_item.toolTip().lower())
         # Active badge tint: a translucent background brush behind the icon (not
-        # a greyed-off control).
+        # a grayed-off control).
         self.assertGreater(
             scope_item.background().color().alpha(), 0, "active badge tint"
         )
 
     def test_binding_tooltip_is_formatted_rich_text(self):
         """The per-row tooltip is HTML: action name in bold, the bound key set
-        off and colour-coded, inputs escaped, and an explicit 'Unassigned' when
+        off and color-coded, inputs escaped, and an explicit 'Unassigned' when
         no key is bound."""
         from uitk.widgets.editors.shortcut_editor.registry_editor import _TT_KEY
 
@@ -759,7 +759,7 @@ class TestShortcutEditorPresets(ShortcutEditorRequirements, QtBaseTestCase):
         self.assertIn("<b>Save &amp; Exit</b>", tip, "name escaped + bold")
         self.assertIn("Saves the &lt;file&gt;.", tip, "description escaped")
         self.assertIn("Ctrl+S", tip)
-        self.assertIn(_TT_KEY, tip, "bound key is colour-coded")
+        self.assertIn(_TT_KEY, tip, "bound key is color-coded")
         self.assertIn("Shortcut", tip)
 
         unbound = ShortcutEditor._binding_tooltip("Nudge", "", "")
@@ -908,7 +908,7 @@ class TestShortcutEditorFilter(ShortcutEditorRequirements, QtBaseTestCase):
         )
 
     def test_filter_toggle_off_disables_field_but_keeps_button_live(self):
-        """Toggling the filter off greys out the filter field (red icon ==
+        """Toggling the filter off grays out the filter field (red icon ==
         disabled field) while the toggle button stays clickable to re-enable."""
         le = self.editor.le_filter
         toggle = self.editor._filter
@@ -917,7 +917,7 @@ class TestShortcutEditorFilter(ShortcutEditorRequirements, QtBaseTestCase):
 
         toggle.set_on(False)  # user clicks the filter toggle off
         le.container._sync_option_buttons_enabled()
-        self.assertFalse(le.isEnabled(), "filter off must grey out the field")
+        self.assertFalse(le.isEnabled(), "filter off must gray out the field")
         self.assertTrue(btn.isEnabled(), "the filter toggle button must stay clickable")
 
         toggle.set_on(True)

@@ -10,7 +10,7 @@ empty ``--`` line is the maintainer's, and lines carrying a ``__TOKEN__``
 placeholder are machine directives that belong to neither.
 
 Pins the live report behind that: a rizom preset switch used to dump its
-whole header -- measured-behaviour notes, host-version constraints, the
+whole header -- measured-behavior notes, host-version constraints, the
 ``scope=__SCOPE__`` marker -- into the log panel.
 
 The SHIPPED presets are guarded downstream, in mayatk's

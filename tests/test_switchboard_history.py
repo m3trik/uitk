@@ -43,7 +43,7 @@ class TestHistory(unittest.TestCase):
         h = History(maxlen=10)
         for i in range(6):
             h.add(i)
-        h.maxlen = 2  # legacy slot_history(length=...) behaviour
+        h.maxlen = 2  # legacy slot_history(length=...) behavior
         self.assertEqual(h.view(allow_duplicates=True), [4, 5])
 
     def test_dedup_keeps_most_recent_occurrence(self):
@@ -237,7 +237,7 @@ class TestSwitchboardNavigation(QtBaseTestCase):
         self.assertIsNone(self.sb.repeat_last())
 
     def test_repeat_last_survives_dead_widget(self):
-        import shiboken6
+        from qtpy import shiboken
 
         calls = []
 
@@ -248,7 +248,7 @@ class TestSwitchboardNavigation(QtBaseTestCase):
         w.setObjectName("b000")
         wrapper = SlotWrapper(myslot, w, self.sb)
         wrapper()
-        shiboken6.delete(w)  # the slot's UI was torn down since it ran
+        shiboken.delete(w)  # the slot's UI was torn down since it ran
 
         self.assertIsNone(self.sb.repeat_last())  # fails soft, no crash
         self.assertEqual(len(calls), 1)  # the dead widget's slot never re-ran
