@@ -580,7 +580,11 @@ class _ParamRows(object):
     # ------------------ Visibility ------------------------------------
 
     def relevant_keys(self) -> Optional[set]:
-        """The default relevance: the keys the active template file references."""
+        """The default relevance: the keys the active template file references.
+
+        A file saved in another encoding still reads: a key is ASCII, so a
+        character that does not decode as UTF-8 is replaced.
+        """
         panel = self._panel
         pair = panel._selected_template_mode()
         if not pair:
@@ -589,7 +593,9 @@ class _ParamRows(object):
         path = panel.template_path(template)
         if not path.is_file():
             return None
-        return panel.params_module.referenced_keys(path.read_text(encoding="utf-8"))
+        return panel.params_module.referenced_keys(
+            path.read_text(encoding="utf-8", errors="replace")
+        )
 
     def refresh_visibility(self) -> None:
         """Show only the rows relevant to the current selection.
