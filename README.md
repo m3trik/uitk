@@ -107,7 +107,7 @@ No `.connect()` calls. No `findChild()`. No manual state restore.
 python -m pytest tests/ -v
 ```
 
-Bug fixes require a failing test in `tests/test_*.py` before the fix (issue-driven TDD — see [AGENTS.md](../AGENTS.md) at the monorepo root).
+Bug fixes require a failing test in `tests/test_*.py` before the fix (issue-driven TDD — see [AGENTS.md](AGENTS.md) at the monorepo root).
 
 Doc changes follow the ledgered workflow in [docs/MAINTAINING.md](docs/MAINTAINING.md); the sweep (`python ../m3trik/scripts/check_docs.py --root .`) must exit 0.
 
