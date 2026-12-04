@@ -2761,6 +2761,31 @@ class TestOnUiLoadedFiresOnEveryPath(QtBaseTestCase):
         sb.loaded_ui.native
         self.assertEqual(seen, ["native"])
 
+    def test_the_overlay_a_ui_handler_falls_back_to(self):
+        """A handler that cannot build the name it claims gives its
+        ``<name>#submenu`` overlay, looked up through the switchboard
+        (mayatk's native menus, on a Maya lacking the menu): announced by that
+        lookup, and not again by the one that asked the handler (2026-12-04
+        review)."""
+
+        class NativeMenus:
+            sb = None
+
+            def can_resolve(self, name):
+                return name == "probe"
+
+            def get(self, name):
+                return self.sb.get_ui(f"{name}#submenu")
+
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        _write_probe_ui(tmp.name)
+        handler = NativeMenus()
+        sb, seen = self._sb(ui_source=tmp.name, handlers={"ui": handler, "editor": None})
+        handler.sb = sb
+        sb.loaded_ui.probe
+        self.assertEqual(seen, ["probe#submenu"])
+
 
 class TestDialogsYieldToBusyCursor(QtBaseTestCase):
     """Switchboard dialogs must not inherit the slot busy cursor.
@@ -3586,7 +3611,8 @@ class TestOverwriteReplacesTheWindow(QtBaseTestCase):
     window leaves every key it was kept under (the legal name attribute access
     caches it under too), the current UI and the history, and is deleted once
     the new one is in place; its Slots instance goes with it unless another
-    window of its name is open, so the new window gets its own."""
+    window of its name is open, so the new window gets its own (a kept one
+    holds the new window where it held the old)."""
 
     def setUp(self):
         super().setUp()
@@ -3628,6 +3654,33 @@ class TestOverwriteReplacesTheWindow(QtBaseTestCase):
         self.sb.add_ui("probe", widget=QtWidgets.QWidget())
         self._overwrite()
         self.assertIs(self.sb.slot_instances.peek("probe"), old_slots)
+
+    def test_slots_kept_for_another_window_hold_the_new_one(self):
+        """The Slots instance stays for the other open window, and where it
+        held the old window it holds the new one, never the deleted window
+        (2026-12-04 review)."""
+        from qtpy import shiboken
+
+        slots = self.sb.get_slots_instance(self.old)
+        self.sb.add_ui("probe", widget=QtWidgets.QWidget())
+        new = self._overwrite()
+        QtCore.QCoreApplication.sendPostedEvents(None, QtCore.QEvent.DeferredDelete)
+        self.assertIs(self.sb.get_slots_instance(new), slots)
+        self.assertIs(slots.ui, new)
+        self.assertTrue(shiboken.isValid(slots.ui))
+
+    def test_slots_kept_for_another_window_hold_the_one_built_again(self):
+        """A window deleted while another window of its name is open: the
+        Slots instance stays, and holds the window built again in its place."""
+        from qtpy import shiboken
+
+        slots = self.sb.get_slots_instance(self.old)
+        self.sb.add_ui("probe", widget=QtWidgets.QWidget())
+        shiboken.delete(self.old)
+        again = self.sb.loaded_ui.probe_submenu
+        self.assertTrue(shiboken.isValid(again))
+        self.assertIs(self.sb.get_slots_instance(again), slots)
+        self.assertIs(slots.ui, again)
 
     def test_its_own_widget_moves_to_the_new_window(self):
         """A host re-wraps the widget it built once (Maya's native menus on

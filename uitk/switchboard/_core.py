@@ -325,9 +325,11 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
         # held strong refs, pinning up to maxlen windows alive and defeating the
         # weakref design of loaded_ui).
         self._ui_history = History(maxlen=200, key=lambda u: u.objectName(), weak=True)
-        # The windows whose ``destroyed`` signal reaches _forget_dead_uis, each
-        # connected once (see _track_ui).
-        self._tracked_uis = weakref.WeakSet()
+        # Each window whose ``destroyed`` signal reaches _forget_dead_uis,
+        # connected once, and the name it was registered under (see _track_ui).
+        self._tracked_uis = weakref.WeakKeyDictionary()
+        # The windows on_ui_loaded announced, each once (see _resolve_ui).
+        self._announced_uis = weakref.WeakSet()
         # Commands and the cold-start slot standins bind once a host window
         # exists (see _Shortcuts), so registration order is free.
         self.on_ui_loaded.connect(self._shortcuts.bind_pending_commands)
@@ -628,10 +630,12 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
             if open_ui is not None:
                 return open_ui
         ui = self._build_ui(attr_name, actual_ui_name)
-        name = ui.objectName()  # the key add_ui stored it under
+        if ui in self._announced_uis:
+            return ui  # a lookup inside the build announced it (a handler's fallback)
+        self._announced_uis.add(ui)
         # A listener's error never reaches the emit (Qt hands it to
         # sys.excepthook), so it cannot block the load.
-        self.on_ui_loaded.emit(name)
+        self.on_ui_loaded.emit(ui.objectName())  # the key add_ui stored it under
         return ui
 
     def _build_ui(self, attr_name, actual_ui_name) -> QtWidgets.QWidget:
@@ -919,6 +923,7 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
 
         self.loaded_ui[window.objectName()] = window
         self._track_ui(window)
+        self._hand_over_slots(window)
 
         if not hasattr(window, "_slots"):
             try:
@@ -936,15 +941,38 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
         return window
 
     def _track_ui(self, window: QtWidgets.QWidget) -> None:
-        """Have *window*'s ``destroyed`` signal run :meth:`_forget_dead_uis`, once.
+        """Have *window*'s ``destroyed`` signal run :meth:`_forget_dead_uis`,
+        once, and keep the name it is registered under.
 
         The slot is this QObject's own method, so the connection holds no
         reference that would keep the switchboard alive.
         """
         if window in self._tracked_uis:
             return
-        self._tracked_uis.add(window)
+        self._tracked_uis[window] = window.objectName()
         window.destroyed.connect(self._forget_dead_uis)
+
+    def _hand_over_slots(self, window: QtWidgets.QWidget) -> None:
+        """Have the slots instance of *window*'s base name hold *window* where
+        it holds the window registered under *window*'s name before it.
+
+        That instance outlives a window of its name while another is open
+        (:meth:`_retire_slots`), and a Slots class keeps its windows
+        (``self.ui = sb.loaded_ui.<name>``): without this, it would keep the
+        window overwritten or deleted, whose every read raises.
+        """
+        name = window.objectName()
+        key = self.get_base_name(name)
+        if not self.slots_instantiated(key):
+            return
+        instance = self.slot_instances[key]
+        for attr, value in list(getattr(instance, "__dict__", {}).items()):
+            if (
+                value is not window
+                and isinstance(value, QtWidgets.QWidget)
+                and self._tracked_uis.get(value) == name
+            ):
+                setattr(instance, attr, window)
 
     def _forget_dead_uis(self) -> None:
         """Forget each UI whose window is gone (deleted, or torn down with its parent).
@@ -977,7 +1005,9 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
 
     def _retire_slots(self, names) -> None:
         """Retire the slots instance of each of *names*' base names that no
-        window left in :attr:`loaded_ui` shares, its shortcuts disposed."""
+        window left in :attr:`loaded_ui` shares, its shortcuts disposed; one
+        kept holds the window next registered in their place
+        (:meth:`_hand_over_slots`)."""
         left = {self.get_base_name(name) for name in self.loaded_ui.keys()}
         for key in {self.get_base_name(name) for name in names} - left:
             if self.slots_instantiated(key):
@@ -988,9 +1018,10 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
         """Take the UI *name* out, for :meth:`add_ui`'s ``overwrite``: every key
         its window is kept under (attribute access caches a legal name too), the
         current UI, the history, and its slots instance unless another window of
-        its name is open; the window is closed and deleted when the event loop
-        next runs, after its replacement took any widget of it. *keep*, the
-        widget added under the name again, only leaves the keys.
+        its name is open (it then holds the replacement:
+        :meth:`_hand_over_slots`); the window is closed and deleted when the
+        event loop next runs, after its replacement took any widget of it.
+        *keep*, the widget added under the name again, only leaves the keys.
         """
         old = self.loaded_ui.peek(name)
         del self.loaded_ui[name]
@@ -1115,6 +1146,7 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
         )
         self.loaded_ui[name] = main_window
         self._track_ui(main_window)
+        self._hand_over_slots(main_window)
 
         self.logger.debug(
             f"[{main_window.objectName()}] MainWindow added with Tags={main_window.tags}, Path={main_window.path}"
