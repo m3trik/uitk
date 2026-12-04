@@ -1,6 +1,8 @@
 # uitk — Changelog
 
 ## 2026
+- **2026-12-04 -- Docs: both front pages are shorter (`README.md`, `docs/README.md`).** The PyPI page keeps its examples and links the reference it repeated (the default-signal table, slot timeouts, MainWindow's properties) to the guides that hold it; the demo command joins the install block. The GitHub page drops its maintainers' row and asides. 1,151 words to 815, and 796 to 711.
+
 - **2026-12-03 -- Tests: the visual check counts changed pixels through `get_flattened_data` (`tests/conftest.py`).** `Image.getdata` is deprecated since Pillow 12.1, which the suite runs on, and goes in Pillow 14 (2027-10); the check's count is the same.
   - Test(s): uitk's full suite, 6,017 tests, 7 skipped.
 - **2026-12-03 -- Fixed: an `ExpandableList` the garbage collector frees leaves no errors behind (`widgets/expandableList.py` `ExpandableList.eventFilter`).** A list with no parent, held in a reference cycle, is freed by the collector, which finalizes its Python object first. Qt then hands its items' teardown events (PySide's `_PySideInvalidatePtr` property, `Destroy`, `ChildRemoved`) to the C++ list's filter through a fresh wrapper that never ran `__init__`, and each raised `AttributeError` (`_watched_window`) into the event loop: six per list in tentacle's suite, after a test that builds a header list with no parent. A filter call with no Python state now does nothing.

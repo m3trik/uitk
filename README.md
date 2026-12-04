@@ -42,7 +42,7 @@ UITK drives the marginal cost of a **well-behaved** tool toward zero:
 | Marking menu | Muscle-memory access inside a DCC viewport: an entire toolkit reachable from one held key. |
 | Sequencer & editors | An NLE-style timeline widget (clips, keyframes, markers, audio scrub), plus bundled Style / Shortcut / Browser panels on `sb.editors`. |
 | Handlers | Host-specific behavior (Maya vs. Blender vs. standalone) without forking the library or the tools. |
-| Bridge | Parameter panels — a template/mode picker, option rows built from specs, presets, a log and a Run button — on one shared form/preset/logging engine; any tool that runs a parameterized job (a DCC bridge is one). |
+| Bridge | Parameter panels for any tool that runs a parameterized job: option rows built from specs, presets, a log and a Run button. |
 
 ## Install
 
@@ -93,13 +93,12 @@ No `.connect()` calls. No `findChild()`. No manual state restore.
 | [Cookbook](docs/COOKBOOK.md) | Recipes from real consumers — hosted-vs-standalone launch, per-domain slots, presets, cross-UI sync |
 | [Tutorial](docs/EXAMPLES.md) | Step-by-step walkthrough from empty folder to working app |
 | [API Reference](docs/API_REFERENCE.md) | Public signatures — `Switchboard`, `MainWindow`, `Signals`, `UiHandler`, `MarkingMenu` |
-| [Docs ledger](docs/DOCMAP.md) | Maintainers — per-doc status, module→doc coverage map, backlog; contract in [MAINTAINING.md](docs/MAINTAINING.md) |
 
 ## Used by
 
-- **[tentacle](https://github.com/m3trik/tentacle)** — Maya / Blender artist toolkit. Uses UITK's `MarkingMenu` as a radial gesture shell around per-domain slot classes (`cameras.py`, `selection.py`, `scene.py`, …).
-- **[mayatk](https://github.com/m3trik/mayatk)** / **[blendertk](https://github.com/m3trik/blendertk)** — the Maya and Blender host libraries. Each subclasses `UiHandler` to wrap its host's native menus, and declares its bridges' parameters through `uitk.bridge`; the tool panels over them (Channels, Shot Sequencer, Texture Path Editor, …) are tentacle's.
-- **[extapps](https://github.com/m3trik/extapps)** — standalone content-pipeline apps (texture compositing, photogrammetry, Substance / Marmoset automation, …), each a Switchboard panel and Slots class on pythontk and uitk alone; a uitk host opens one by name (`ExternalAppHandler`).
+- **[tentacle](https://github.com/m3trik/tentacle)** — Maya / Blender artist toolkit. Uses UITK's `MarkingMenu` as a radial gesture shell around per-domain slot classes.
+- **[mayatk](https://github.com/m3trik/mayatk)** / **[blendertk](https://github.com/m3trik/blendertk)** — the Maya and Blender host libraries. Each subclasses `UiHandler` to wrap its host's native menus, and declares its bridges' parameters through `uitk.bridge`.
+- **[extapps](https://github.com/m3trik/extapps)** — standalone content-pipeline apps, each a Switchboard panel and Slots class on pythontk and uitk alone.
 
 ## Contributing
 
@@ -107,9 +106,7 @@ No `.connect()` calls. No `findChild()`. No manual state restore.
 python -m pytest tests/ -v
 ```
 
-Bug fixes require a failing test in `tests/test_*.py` before the fix (issue-driven TDD — see [AGENTS.md](AGENTS.md) at the monorepo root).
-
-Doc changes follow the ledgered workflow in [docs/MAINTAINING.md](docs/MAINTAINING.md); the sweep (`python ../m3trik/scripts/check_docs.py --root .`) must exit 0.
+Bug fixes require a failing test in `tests/test_*.py` before the fix ([AGENTS.md](AGENTS.md)).
 
 ## License
 
