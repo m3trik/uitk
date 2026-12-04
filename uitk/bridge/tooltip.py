@@ -34,7 +34,7 @@ class _TooltipInternal(object):
     def _python_module_docstring(template_path: Path) -> Optional[str]:
         try:
             tree = ast.parse(template_path.read_text(encoding="utf-8-sig", errors="replace"))
-        except (OSError, SyntaxError):
+        except (OSError, SyntaxError, ValueError):  # ValueError: a null byte (a UTF-16 file), before Python 3.12
             return None
         return ast.get_docstring(tree)
 

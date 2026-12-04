@@ -1,6 +1,9 @@
 # uitk — Changelog
 
 ## 2026
+- **2026-12-04 -- Fixed: a Python script saved as UTF-16 has no description instead of raising out of the template switch (`bridge/tooltip.py`).** Before Python 3.12 `ast.parse` raises `ValueError` on the null bytes such a file reads as; only `OSError` and `SyntaxError` were caught.
+  - Tests: `tests/test_bridge_template_description.py` `test_a_template_saved_as_utf16_has_no_description` failed on the old code; with `test_bridge_slots.py` the two files pass (204).
+
 - **2026-12-04 -- Fixed: a bridge panel reads a script saved in another encoding (`bridge/_param_rows.py`, `bridge/tooltip.py`).** The row refresh and the template description read the selected script as strict UTF-8 and raised `UnicodeDecodeError` out of a slot; both read past a character that does not decode.
   - Tests: `test_bridge_slots.py` and `test_bridge_template_description.py` (one case each failed on the old code); the two files pass (203).
 

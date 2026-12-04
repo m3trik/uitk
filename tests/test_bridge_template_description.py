@@ -106,6 +106,14 @@ class LuaTemplateDescriptionTest(unittest.TestCase):
         py.write_bytes(b'"""Bake the caf\xe9 maps."""\n')
         self.assertEqual(Tooltip.template_description(py), "Bake the caf� maps.")
 
+    def test_a_template_saved_as_utf16_has_no_description(self):
+        """A UTF-16 file reads as text full of null bytes, which ``ast.parse``
+        raises on as ``ValueError`` before Python 3.12 (the hosts' Python): no
+        description, never an error out of the template switch."""
+        py = self.root / "u16.py"
+        py.write_bytes('"""Bake the maps."""\n'.encode("utf-16"))
+        self.assertIsNone(Tooltip.template_description(py))
+
     def test_unknown_extension_is_none(self):
         path = self.root / "preset.txt"
         path.write_text("-- Summary.\n", encoding="utf-8")
