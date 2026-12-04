@@ -1,6 +1,9 @@
 # uitk — Changelog
 
 ## 2026
+- **2026-12-04 -- Docs: the front pages answer their review (`README.md`, `docs/README.md`, `docs/DOCMAP.md`).** The GitHub page drops the paragraph that repeated its tagline and its Why list, says what needs no opt-in where it said "just work", and points contributors to AGENTS.md alone. The PyPI page drops the Hierarchy & tags section the wiring table already holds (its value-sync line joins the table), links the default-signal table and the lifecycle signals at their own sections, and names the slot controls (`debounce`, `@Cancelable`, `slot_timeout`) again in one line. The doc map's rows for both pages name the two sync blocks they share, and no Design table.
+  - Tests: `check_docs.py --workspace .` and the sync blocks' check pass.
+
 - **2026-12-04 -- Changed: the color dialog's title is "Color", and uitk's last British words in prose are American (`widgets/colorSwatch.py`, `widgets/editors/color_editor.py`, `widgets/row_tags.py`, `widgets/mixins/item_format.py`, `widgets/tableWidget.py`, `widgets/treeWidget.py`, `docs/WIDGETS.md`).** `ColorEditor`'s dialog, and the one a `ColorSwatch` double-click opens, are titled "Color": a one-word string, which the spelling reader takes for a name. "Recolors", "recolored" and "colorways" replace forms the reader's word list lacked (they are on it now), and three docstrings write `{slot: color}`.
   - Tests: `tests/test_color_editor.py`, `tests/test_color_swatch.py`, `tests/test_row_tags.py`, `tests/test_table_widget.py` (187 passed); `check_english_only.py` passes.
 

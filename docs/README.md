@@ -71,10 +71,10 @@ No `.connect()` calls. No `findChild()`. No manual state restore.
 | UI file → slot class | `editor.ui` → `EditorSlots` | Class discovered, instantiated with `switchboard=` kwarg |
 | Widget → slot method | `btn_save` (`objectName`) → `def btn_save(self)` | Widget's default signal connected |
 | Widget → init hook | `btn_save` → `def btn_save_init(self, widget)` | Called once on registration |
-| UI hierarchy | `menu#file.ui` is child of `menu.ui` | Resolvable via `sb.get_ui_relatives(ui, upstream=True)` |
+| UI hierarchy | `menu#file.ui` is child of `menu.ui` | Resolvable via `sb.get_ui_relatives(ui, upstream=True)`; same-named widgets in related UIs share their value |
 | Tags | `panel#floating.ui` | Exposed as `ui.tags == {"floating"}` |
 
-Each Qt widget type has a default signal (`clicked`, `toggled`, `valueChanged`, …): [the full table](https://github.com/m3trik/uitk/blob/main/docs/SLOTS.md).
+Each Qt widget type has a default signal (`clicked`, `toggled`, `valueChanged`, …): [the full table](https://github.com/m3trik/uitk/blob/main/docs/SLOTS.md#3-default-signals).
 
 **Override with `@Signals`**, or run a slot without firing widget signals with `@Signals.blockSignals`:
 
@@ -102,6 +102,8 @@ def btn_save(self, widget): ...               # widget injected
 def cmb_font(self, index): ...                # signal arg only
 def cmb_font(self, index, widget): ...        # signal arg + widget
 ```
+
+**Slot controls** — `widget.debounce = 400` runs a slot once rapid signals stop; `@Cancelable(timeout=N)` (or `widget.slot_timeout`) lets Esc cancel a long slot, with a warning and a spinner after N seconds: [SLOTS.md](https://github.com/m3trik/uitk/blob/main/docs/SLOTS.md#6-slot-level-controls).
 
 ---
 
@@ -157,26 +159,13 @@ ui.style.set(theme="dark", style_class="translucentBgWithBorder")
 
 Themes (`light`, `dark`) are palette dicts, and the icons are colored to match. `sb.editors.show("style_editor")` opens a live theme editor.
 
-## Hierarchy & tags
-
-UI filenames with `#` encode hierarchy and metadata:
-
-```
-menu.ui              # base
-menu#file.ui         # child of menu (tag "file")
-menu#file#recent.ui  # grandchild (tags "file", "recent")
-panel#floating.ui    # base "panel" with tag "floating"
-```
-
-`ui.tags` holds a UI's tags, and `sb.get_ui_relatives(ui, upstream=True)` finds its ancestors (`downstream` its children). A widget's value syncs to same-named widgets in related UIs.
-
 ---
 
 ## MainWindow
 
 Every UI is wrapped in a `MainWindow` instance.
 
-**Lifecycle signals** — `on_show`, `on_first_show`, `on_hide`, `on_close`, `on_focus_in`, `on_focus_out`, `on_child_registered(widget)`, `on_child_changed(widget, value)`, `on_pinned_changed(bool)`.
+**Lifecycle signals** — `on_show`, `on_first_show`, `on_close` and the rest, for a slot class to hook: [the table](https://github.com/m3trik/uitk/blob/main/docs/API_REFERENCE.md#uitkmainwindow).
 
 **Show positioning** — `ui.show(pos="screen" | "cursor" | QPoint, app_exec=False)`. `app_exec=True` starts the Qt event loop and exits the process on close.
 
