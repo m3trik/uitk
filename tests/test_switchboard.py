@@ -2764,9 +2764,9 @@ class TestOnUiLoadedFiresOnEveryPath(QtBaseTestCase):
     def test_the_overlay_a_ui_handler_falls_back_to(self):
         """A handler that cannot build the name it claims gives its
         ``<name>#submenu`` overlay, looked up through the switchboard
-        (mayatk's native menus, on a Maya lacking the menu): announced by that
-        lookup, and not again by the one that asked the handler (2026-12-04
-        review)."""
+        (a host's native menus, where the host lacks the menu): announced by
+        that lookup, and not again by the one that asked the handler
+        (2026-12-04 review)."""
 
         class NativeMenus:
             sb = None

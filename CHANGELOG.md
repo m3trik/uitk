@@ -1,6 +1,9 @@
 # uitk — Changelog
 
 ## 2026
+- **2026-12-04 -- Tests: a switchboard test's docstring names no package above uitk (`tests/test_switchboard.py` `test_the_overlay_a_ui_handler_falls_back_to`).** It named a toolkit's native menus by the package, which the names rule (`check_layers.py`) refuses in uitk; it says a host's now.
+  - Test(s): the test passes; `check_layers.py --check uitk` passes (0 new).
+
 - **2026-12-04 -- Fixed: a Slots instance kept for another open window of its name holds the window that replaced its own (`switchboard/_core.py` `Switchboard._hand_over_slots`).** A window overwritten (`add_ui(..., overwrite=True)`, a Maya menu rebuilt by `get(name, reload=True)`) or deleted while another window of its base name is open keeps their shared Slots instance, as it should, but the instance went on holding the old window (`self.ui = sb.loaded_ui.<name>`), whose every read raises once it is deleted. Each attribute that held the window registered under the name before now holds the new one.
   - Test(s): `tests/test_switchboard.py` new `test_slots_kept_for_another_window_hold_the_new_one` and `test_slots_kept_for_another_window_hold_the_one_built_again` (both red first: the deleted window); uitk's full suite, 6,020 tests, 7 skipped.
 - **2026-12-04 -- Fixed: `on_ui_loaded` announces a UI once when a UI handler falls back to its overlay (`switchboard/_core.py` `Switchboard._resolve_ui`).** A handler that cannot build the name it claims and looks up its `<name>#submenu` overlay instead (mayatk's native menus, on a Maya lacking the menu) had the overlay announced by that lookup and again by the one that asked the handler, so a listener tracked it twice.
