@@ -96,6 +96,24 @@ class LuaTemplateDescriptionTest(unittest.TestCase):
         py.write_text('"""Bake the maps."""\n', encoding="utf-8-sig")
         self.assertEqual(Tooltip.template_description(py), "Bake the maps.")
 
+    def test_a_template_saved_in_another_encoding_keeps_its_description(self):
+        """One cp1252 letter never breaks the template switch: the letter
+        alone reads as the replacement character."""
+        lua = self.root / "cp1252.lua"
+        lua.write_bytes(b"-- Pack the caf\xe9 islands.\nZomPack({})\n")
+        self.assertEqual(Tooltip.template_description(lua), "Pack the caf� islands.")
+        py = self.root / "cp1252.py"
+        py.write_bytes(b'"""Bake the caf\xe9 maps."""\n')
+        self.assertEqual(Tooltip.template_description(py), "Bake the caf� maps.")
+
+    def test_a_template_saved_as_utf16_has_no_description(self):
+        """A UTF-16 file reads as text full of null bytes, which ``ast.parse``
+        raises on as ``ValueError`` before Python 3.12 (the hosts' Python): no
+        description, never an error out of the template switch."""
+        py = self.root / "u16.py"
+        py.write_bytes('"""Bake the maps."""\n'.encode("utf-16"))
+        self.assertIsNone(Tooltip.template_description(py))
+
     def test_unknown_extension_is_none(self):
         path = self.root / "preset.txt"
         path.write_text("-- Summary.\n", encoding="utf-8")

@@ -1,6 +1,12 @@
 # uitk — Changelog
 
 ## 2026
+- **2026-12-04 -- Fixed: a Python script saved as UTF-16 has no description instead of raising out of the template switch (`bridge/tooltip.py`).** Before Python 3.12 `ast.parse` raises `ValueError` on the null bytes such a file reads as; only `OSError` and `SyntaxError` were caught.
+  - Tests: `tests/test_bridge_template_description.py` `test_a_template_saved_as_utf16_has_no_description` failed on the old code; with `test_bridge_slots.py` the two files pass (204).
+
+- **2026-12-04 -- Fixed: a bridge panel reads a script saved in another encoding (`bridge/_param_rows.py`, `bridge/tooltip.py`).** The row refresh and the template description read the selected script as strict UTF-8 and raised `UnicodeDecodeError` out of a slot; both read past a character that does not decode.
+  - Tests: `test_bridge_slots.py` and `test_bridge_template_description.py` (one case each failed on the old code); the two files pass (203).
+
 - **2026-12-04 -- Docs: the front pages answer their review (`README.md`, `docs/README.md`, `docs/DOCMAP.md`).** The GitHub page drops the paragraph that repeated its tagline and its Why list, says what needs no opt-in where it said "just work", and points contributors to AGENTS.md alone. The PyPI page drops the Hierarchy & tags section the wiring table already holds (its value-sync line joins the table), links the default-signal table and the lifecycle signals at their own sections, and names the slot controls (`debounce`, `@Cancelable`, `slot_timeout`) again in one line. The doc map's rows for both pages name the two sync blocks they share, and no Design table.
   - Tests: `check_docs.py --workspace .` and the sync blocks' check pass.
 

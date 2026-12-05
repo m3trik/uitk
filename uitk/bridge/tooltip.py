@@ -33,8 +33,8 @@ class _TooltipInternal(object):
     @staticmethod
     def _python_module_docstring(template_path: Path) -> Optional[str]:
         try:
-            tree = ast.parse(template_path.read_text(encoding="utf-8-sig"))
-        except (OSError, SyntaxError):
+            tree = ast.parse(template_path.read_text(encoding="utf-8-sig", errors="replace"))
+        except (OSError, SyntaxError, ValueError):  # ValueError: a null byte (a UTF-16 file), before Python 3.12
             return None
         return ast.get_docstring(tree)
 
@@ -69,7 +69,7 @@ class _TooltipInternal(object):
         read by ``ptk.ScriptTemplate.declared_values``).
         """
         try:
-            text = template_path.read_text(encoding="utf-8-sig")
+            text = template_path.read_text(encoding="utf-8-sig", errors="replace")
         except OSError:
             return None
         out: List[str] = []
@@ -183,6 +183,9 @@ class Tooltip(_TooltipInternal):
           first blank line or non-comment line.
         * ``.cs`` -- the same, for ``//`` (Unity Scripts' C# templates).
         * anything else -- *None* (silent no-op).
+
+        A file saved in another encoding still reads: a character that does not
+        decode as UTF-8 shows as the replacement character.
         """
         suffix = template_path.suffix.lower()
         if suffix == ".py":

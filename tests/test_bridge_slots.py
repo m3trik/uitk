@@ -3030,6 +3030,13 @@ class TestScriptTiers(BaseTestCase):
         self.assertEqual(slot.template_path("lookdev"), self.builtin / "lookdev.py")
         self.assertEqual(slot._params_part.relevant_keys(), {"MY_KEY"})
 
+    def test_a_users_script_saved_in_another_encoding_still_shows_its_rows(self):
+        """A row token is ASCII: one cp1252 letter in a comment never breaks
+        the refresh."""
+        self.user.mkdir()
+        (self.user / "import.py").write_bytes(b"# caf\xe9\nX = __MY_KEY__\n")
+        self.assertEqual(self._slot()._params_part.relevant_keys(), {"MY_KEY"})
+
     def test_untiered_panels_read_their_one_folder(self):
         slot = self._slot(tiered=False)
         self.assertIsNone(slot.user_scripts_dir)
