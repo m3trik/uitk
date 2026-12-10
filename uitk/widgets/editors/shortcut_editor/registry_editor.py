@@ -100,7 +100,7 @@ class ShortcutEditor(_ActionCellsMixin, _CollisionChecksMixin, EditorPanel):
     # size). Leaves a few px of breathing room inside the square row.
     ACTION_ICON_SIZE = 14
     # Shared fixed height for the editor's header widgets — the UI combo, the
-    # filter field, and the header ⋯-menu controls (show-hidden checkbox, preset
+    # filter field, and the header menu controls (show-hidden checkbox, preset
     # combo). Matches the height the other editors' headers use and the header
     # menu's own item height, so everything in the header band lines up.
     HEADER_WIDGET_HEIGHT = 20
@@ -336,7 +336,7 @@ class ShortcutEditor(_ActionCellsMixin, _CollisionChecksMixin, EditorPanel):
         # Description) is applied last so it overrides the defaults above.
         self._apply_hidden_columns()
 
-        # Header ⋯-menu: titled View / Presets sections (presets at the bottom).
+        # Header menu: titled View / Presets sections (presets at the bottom).
         # Built after the table so the preset row's dirty-check has everything it
         # needs, and once so section order is explicit.
         self._build_header_menu()
@@ -696,7 +696,7 @@ class ShortcutEditor(_ActionCellsMixin, _CollisionChecksMixin, EditorPanel):
         if not ui_name:
             # Nothing selectable: the host registered no UIs, or 'Hide empty
             # UIs' dropped them all. Name the cause — a silent blank table
-            # reads as a broken editor, and the filter is undone in the ⋯ menu.
+            # reads as a broken editor, and the filter is undone in the menu.
             self._show_message_row(
                 "No UIs with shortcuts — turn off 'Hide empty UIs' to list them all."
                 if self._hide_empty_uis
@@ -1101,7 +1101,7 @@ class ShortcutEditor(_ActionCellsMixin, _CollisionChecksMixin, EditorPanel):
         self.populate()
 
     def _build_header_menu(self) -> None:
-        """Populate the header ⋯-menu with titled sections.
+        """Populate the header menu with titled sections.
 
         Order top→bottom: a **View** section (the 'Show hidden bindings' and
         'Hide empty UIs' toggles) and, for a real Switchboard, a **Presets**

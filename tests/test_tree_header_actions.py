@@ -6,6 +6,8 @@ import unittest
 from conftest import QtBaseTestCase
 from qtpy import QtWidgets
 
+from uitk.managers.icon_manager import IconManager
+from uitk.themes.style_sheet import StyleSheet
 from uitk.widgets.treeWidget import TreeWidget, _HeaderActionBar
 
 
@@ -147,6 +149,32 @@ class TestHeaderActionBar(QtBaseTestCase):
         btn.click()  # check
         btn.click()  # uncheck
         self.assertEqual(states, [True, False])
+
+    # -- icons ---------------------------------------------------------------
+
+    def test_a_button_s_icon_follows_the_theme_and_the_icon_map(self):
+        """It was drawn once: in the color of then, as its own name."""
+        tree = self._make_tree()
+        btn = tree.header_actions.add("lock", icon="lock")
+        snapshot = IconManager.icon_map.export()
+        self.addCleanup(IconManager.icon_map.replace, snapshot)
+        size = btn.iconSize()
+
+        def drawn_as(drawing):
+            color = StyleSheet.get_icon_color(btn)
+            icon = IconManager.render(drawing, (size.width(), size.height()), color)
+            return icon.pixmap(size).toImage()
+
+        colors = set()
+        for theme in ("dark", "high-contrast"):
+            with self.subTest(theme=theme):
+                StyleSheet(tree).set(theme=theme)
+                colors.add(StyleSheet.get_icon_color(btn))
+                self.assertEqual(btn.icon().pixmap(size).toImage(), drawn_as("lock"))
+        self.assertEqual(len(colors), 2, colors)
+        IconManager.icon_map.set("lock", "check")
+        self.assertEqual(IconManager.registered_info(btn)["drawing"], "check")
+        self.assertEqual(btn.icon().pixmap(size).toImage(), drawn_as("check"))
 
     # -- positioning ---------------------------------------------------------
 

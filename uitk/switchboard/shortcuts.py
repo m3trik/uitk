@@ -179,7 +179,7 @@ class _Shortcuts:
         The one builder shared by the bind, registry and write paths. Given the
         UI's *settings* store, it also carries an override across a rename of
         the slots class to the ``<Base>Slots`` convention (``Edit`` ->
-        ``EditSlots``). Binding survives such a rename (``_find_slots_class``
+        ``EditSlots``). Binding survives such a rename (``find_slots_class``
         tries both names), but the override is keyed by the class name, so the
         rename would silently orphan every saved binding. When the new key holds
         nothing and the legacy ``{ns}<Base>.{method}`` key is present, the
@@ -591,7 +591,7 @@ class _Shortcuts:
         return registry
 
     def get_static_shortcut_registry(self, ui_name: str) -> List[Dict[str, Any]]:
-        slots_cls = self._sb._find_slots_class(
+        slots_cls = self._sb.find_slots_class(
             self._sb.get_base_name(ui_name), allow_sole_fallback=True
         )
         if slots_cls is None:

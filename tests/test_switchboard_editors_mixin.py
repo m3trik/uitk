@@ -72,6 +72,7 @@ class EditorsProperty(_Base):
             names,
             {
                 "style_editor",
+                "icon_editor",
                 "shortcut_editor",
                 "global_shortcuts",
                 "ui_browser",

@@ -131,13 +131,15 @@ class TableActions:
         The owning table widget.
     """
 
+    #: Item role holding the name of the state a cell is in: on the item, so
+    #: it goes where a sort or a row insert takes the cell.
+    STATE_ROLE = QtCore.Qt.UserRole + 202
+
     def __init__(self, table: "TableWidget") -> None:
         self._table = table
         # col -> {"states": {name: {icon, color, action, tooltip}},
         #         "header_icon": str|None, "square": bool}
         self._columns: Dict[int, dict] = {}
-        # (row, col) -> state name
-        self._cell_states: Dict[tuple, str] = {}
         # Shared delegate that paints icons centered in their cells —
         # one instance covers every action column on this table.
         self._icon_delegate: Optional[_CenteredIconDelegate] = None
@@ -220,12 +222,17 @@ class TableActions:
         if state is None:
             return
 
-        self._cell_states[(row, col)] = state_name
-
         item = self._table.item(row, col)
         if item is None:
             item = QtWidgets.QTableWidgetItem()
             self._table.setItem(row, col, item)
+        self._apply(item, state_name, state)
+
+    def _apply(
+        self, item: QtWidgets.QTableWidgetItem, state_name: str, state: dict
+    ) -> None:
+        """Put *item* in a state: its name, flags, icon, tooltip and colors."""
+        item.setData(self.STATE_ROLE, state_name)
 
         # Always ensure action items are non-editable and non-selectable
         item.setFlags(
@@ -244,16 +251,7 @@ class TableActions:
         # cell is small (e.g. compact-mode rows).
         item.setTextAlignment(QtCore.Qt.AlignCenter)
 
-        # Icon
-        color = state.get("color")
-        icon_size = state.get("icon_size", (14, 14))
-        icon = IconManager.get(
-            state["icon"],
-            size=icon_size,
-            color=color,
-            use_theme=color is None,
-        )
-        item.setIcon(icon)
+        item.setIcon(self._icon(state))
 
         # Tooltip
         tooltip = state.get("tooltip")
@@ -270,19 +268,30 @@ class TableActions:
         if fg is not None:
             item.setForeground(QtGui.QColor(fg))
 
+    def _icon(self, state: dict) -> QtGui.QIcon:
+        """A state's icon, as the icon map draws it."""
+        color = state.get("color")
+        return IconManager.get(
+            state["icon"],
+            size=state.get("icon_size", (14, 14)),
+            color=color,
+            use_theme=color is None,
+        )
+
     def get(self, row: int, col: int) -> Optional[str]:
         """Return the current state name for a cell, or ``None``."""
-        return self._cell_states.get((row, col))
+        item = self._table.item(row, col)
+        return item.data(self.STATE_ROLE) if item is not None else None
 
     def clear(self, row: int, col: int) -> None:
         """Return a cell to no state: no icon, no tooltip, no state colors,
         and a click on it does nothing -- a flag that no longer applies, taken
         down. A cell that never held a state is made inert the same way, so
         a blank cell never reads as clickable beside a cleared one."""
-        self._cell_states.pop((row, col), None)
         item = self._table.item(row, col)
         if item is None:
             return
+        item.setData(self.STATE_ROLE, None)
         item.setIcon(QtGui.QIcon())
         item.setToolTip("")
         item.setData(QtCore.Qt.BackgroundRole, None)
@@ -296,7 +305,7 @@ class TableActions:
     def _action_for(self, row: int, col: int) -> Optional[Callable[[int, int], None]]:
         """The ``action`` of the state cell (*row*, *col*) is in, or ``None``."""
         cfg = self._columns.get(col)
-        state = cfg["states"].get(self._cell_states.get((row, col))) if cfg else None
+        state = cfg["states"].get(self.get(row, col)) if cfg else None
         return (state or {}).get("action") or None
 
     def _on_click(self, row: int, col: int) -> None:
@@ -357,10 +366,8 @@ class TableActions:
         """Re-apply sizing and header icons after a table rebuild.
 
         Called automatically by ``TableWidget.add()`` since
-        ``setColumnCount(0)`` destroys header state.  Also clears stale
-        per-cell state references.
+        ``setColumnCount(0)`` destroys header state.
         """
-        self._cell_states.clear()
         for col, cfg in self._columns.items():
             if col >= self._table.columnCount():
                 continue
@@ -412,6 +419,29 @@ class TableActions:
 
         # Re-apply existing cells with the new icon size.  ``set`` reads
         # ``icon_size`` from the state config (just updated above).
-        for (row, col), state_name in list(self._cell_states.items()):
-            if col in self._columns and row < self._table.rowCount():
-                self.set(row, col, state_name)
+        for item, name, state in self._stateful_cells():
+            self._apply(item, name, state)
+
+    def refresh_icons(self) -> None:
+        """Draw every cell's and column header's icon again (the icon map
+        changed). Nothing else of a cell is touched, and no edit is announced."""
+        blocked = self._table.blockSignals(True)
+        try:
+            for col, cfg in self._columns.items():
+                if cfg.get("header_icon") and col < self._table.columnCount():
+                    self._set_header_icon(col, cfg["header_icon"])
+            for item, _name, state in self._stateful_cells():
+                item.setIcon(self._icon(state))
+        finally:
+            self._table.blockSignals(blocked)
+
+    def _stateful_cells(self) -> List[tuple]:
+        """``(item, state name, state)`` of each cell in a state: a list, since
+        an edit to a sorted column moves the rows."""
+        cells = []
+        for col, cfg in self._columns.items():
+            for row in range(self._table.rowCount()):
+                state = cfg["states"].get(self.get(row, col))
+                if state is not None:
+                    cells.append((self._table.item(row, col), self.get(row, col), state))
+        return cells

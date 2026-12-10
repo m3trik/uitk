@@ -1108,7 +1108,7 @@ class UiHandler(BaseHandler):
         if not filepath or boot is None:
             return None
         imports, body, handler = boot
-        slot_cls = self.sb._find_slots_class(
+        slot_cls = self.sb.find_slots_class(
             self.sb.get_base_name(name), allow_sole_fallback=True
         )
         try:

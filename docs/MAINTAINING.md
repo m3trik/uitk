@@ -10,7 +10,7 @@ The contract for anyone — human or agent — finishing or maintaining uitk's d
 2. **If you can't verify it, mark it.** Leave a `DOC-TODO` marker (format below) rather than a confident guess. An honest gap is maintainable; a plausible fiction is poison.
 3. **The API is read, never written down.** Signatures come from the source (`api.search` / `api.describe`, or `python -m pythontk uitk.<Name>`); no generated API file exists to copy from.
 4. **Docs state the present.** No changelog prose, no "as of version X", no history of how a feature evolved — that lives in [CHANGELOG.md](../CHANGELOG.md).
-5. **Front doors stay small.** `../README.md` (GitHub) and `README.md` (PyPI) are pitches with pointers. Depth goes in the topic docs; don't grow the landings.
+5. **Front doors stay small.** `README.md` (GitHub and PyPI) is a pitch with pointers. Depth goes in the topic docs; don't grow the landings.
 6. **Verify snippets offscreen.** `QT_QPA_PLATFORM=offscreen` lets most uitk code run headless. Recipes that genuinely need a DCC are labeled as such, never silently assumed to work.
 7. **Prefer symbol names over line numbers.** A link like `[slots.py](../uitk/switchboard/slots.py)` plus a symbol name in prose survives refactors; `#L42` links rot (they're swept by `check_doc_line_refs.py`, but not rotting beats being caught).
 
@@ -68,7 +68,7 @@ Invisible when rendered; counted by the sweep. A `current` doc may contain none.
 
 ### Sync blocks
 
-Content that must stay identical across files (e.g. the Quickstart in both READMEs) is fenced with paired markers; the sweep fails if the copies diverge:
+Content that must stay identical across files (e.g. a passage two pages must both carry) is fenced with paired markers; the sweep fails if the copies diverge:
 
 ```markdown
 <!-- sync:quickstart -->

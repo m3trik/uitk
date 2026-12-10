@@ -15,7 +15,7 @@ Tool › Mode), and adds what no single panel can:
   exported as one bundle, installed by other artists, and updated in place by a
   later version of the same bundle. The collections box beside the filter both
   narrows the list and is where a collection is made (＋), renamed
-  (double-click), edited, exported and deleted (☰); a preset's Collection cell
+  (double-click), edited, exported and deleted (its menu); a preset's Collection cell
   (click it) puts that preset in, moves it between, or takes it out of one.
 * **Backup / import** -- the backup is the same bundle format; an import is
   reviewed in-window (per-preset status + action) before anything is written,
@@ -323,7 +323,7 @@ class PresetEditor(EditorPanel):
         """The collections box: a filter that is also where collections are managed.
 
         Its rows are the collections (name, version, count), so the box names
-        the collection its ☰ menu acts on -- a collection needs no preset in
+        the collection its menu acts on -- a collection needs no preset in
         view to be edited, exported or deleted.
         """
         from uitk.widgets.comboBox import ComboBox
@@ -333,8 +333,8 @@ class PresetEditor(EditorPanel):
         cmb.setMinimumContentsLength(16)
         cmb.setToolTip(
             "Show one collection's presets.\n"
-            "＋ makes a collection; ☰ imports one, or edits, locks, exports or\n"
-            "deletes the one shown; a double-click renames it."
+            "＋ makes a collection; the menu button imports one, or edits, locks,\n"
+            "exports or deletes the one shown; a double-click renames it."
         )
         # Only the name is the user's to rewrite; version and count are facts.
         cmb.set_cells(
@@ -476,7 +476,7 @@ class PresetEditor(EditorPanel):
             "Restore from backup…",
             "Review a backup, then apply it. The presets as they are now are "
             "backed up first. (A shared collection is imported from the "
-            "collections box's ☰ menu.)",
+            "collections box's menu.)",
             lambda: self._on_import(backups=True),
             "b_restore",
         )
@@ -1462,7 +1462,7 @@ class PresetEditor(EditorPanel):
         return counts
 
     def build_collection_menu(self):
-        """The collections box's ☰ menu, built but not shown.
+        """The collections box's menu, built but not shown.
 
         *Import…* always; for the collection the box shows, edit, lock, export
         and delete.
@@ -1677,7 +1677,7 @@ class PresetEditor(EditorPanel):
 
     # ---------------------------------------------------------------- import
     def _on_import(self, backups: bool = False) -> None:
-        """Pick a bundle and review it: a shared collection (the ☰ menu), or
+        """Pick a bundle and review it: a shared collection (the menu), or
         with *backups* a backup (the header menu; opens in the backups folder).
         The review reads the bundle, so either kind goes through either door."""
         start = self._backups_dir if backups else Path.home()

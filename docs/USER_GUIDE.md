@@ -2,7 +2,38 @@
 
 A practical walk-through for building a real application with UITK.
 
+**Fits:** fleets of small-to-medium tools, built in Qt Designer or in code (`sb.register_ui`), standalone or hosted in an application such as a DCC, where consistency and iteration speed beat a bespoke UI architecture. **Doesn't:** a single large application with its own UI layer, or a target that isn't Qt.
+
 **Nav**: [← README](README.md) · [Slots](SLOTS.md) · [Widgets](WIDGETS.md) · [Marking Menu](MARKING_MENU.md) · [Architecture](ARCHITECTURE.md) · [Cookbook](COOKBOOK.md) · [API](API_REFERENCE.md)
+
+---
+
+## Quick start
+
+```bash
+pip install uitk PySide6          # standalone; inside Maya or Blender, pip install uitk (the host brings Qt)
+python -m uitk.examples.example   # a tour of the whole feature set
+```
+
+```python
+from uitk import Switchboard
+
+class EditorSlots:
+    def __init__(self, **kwargs):
+        self.sb = kwargs["switchboard"]
+        self.ui = self.sb.loaded_ui.editor
+
+    def btn_save_init(self, widget):   # runs once when btn_save registers
+        widget.setText("Save")
+
+    def btn_save(self):                # runs on clicked (QPushButton default signal)
+        self.sb.message_box("Saved")
+
+sb = Switchboard(ui_source="editor.ui", slot_source=EditorSlots)
+sb.loaded_ui.editor.show(pos="screen", app_exec=True)
+```
+
+The button named `btn_save` in `editor.ui` calls `EditorSlots.btn_save` because the names match: no `connect`, no `findChild`.
 
 ---
 
@@ -315,6 +346,8 @@ from uitk import IconManager
 button.setIcon(IconManager.get("save"))   # theme-colored
 icon = sb.get_icon("save")                # raw registered QIcon (no recoloring)
 ```
+
+Which drawing a name shows is the user's to change, across the application or on one button: see [Icon Editor](WIDGETS.md#icon-editor).
 
 `WINDOW_BLUR` (`"on"`/`"off"`; on by default, except in the opaque `high-contrast` theme) blurs the desktop seen through a translucent window background — frosted glass instead of see-through — for every window `style.set` styles and the popups they open (Windows 10+, macOS, and KDE Plasma on X11 while its blur effect is on; elsewhere -- native Wayland, GNOME, other X11 window managers -- the background just stays translucent, see `Bootstrap.blurs()`). It is a theme token like any other: the Style Editor shows it as a check box under *Effects*, and `StyleSheet.set_variable("WINDOW_BLUR", "off", theme="dark")` sets the same persisted override.
 

@@ -463,7 +463,7 @@ class _MenuActions:
         if not self.button_manager.container.parent():
             menu.centralWidgetLayout.addWidget(self.button_manager.container)
 
-        # Wire the combo with the Refresh / Save / ⋯-menu option-box toolbar.
+        # Wire the combo with the Refresh / Save / menu option-box toolbar.
         # wire_combo wraps the combo in its option-box container; since the
         # combo is already in the action-container layout, the wrap replaces it
         # in place (the button_manager still tracks the combo, nested inside).

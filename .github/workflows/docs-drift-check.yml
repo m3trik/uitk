@@ -10,7 +10,6 @@ on:
   push:
     branches: [main]
     paths:
-      - 'README.md'
       - 'docs/**'
       - 'uitk/**.py'
   workflow_dispatch:

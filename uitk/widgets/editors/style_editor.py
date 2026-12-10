@@ -134,7 +134,7 @@ class StyleEditor(EditorPanel):
     (``EFFECT_SWITCHES``) lists each switch above its settings, and disables
     the rows that can't take effect: one this desktop doesn't draw, and the
     settings of a switch that is off. The Basic/All tier combo
-    lives in the header's ⋯-menu ("Show:") and filters the table to either
+    lives in the header's menu ("Show:") and filters the table to either
     the most-edited tokens (``BASIC_TOKENS``) or every token.
     """
 
@@ -172,7 +172,7 @@ class StyleEditor(EditorPanel):
             self._preset_mgr.active_preset = self._theme
             self._preset_mgr.refresh_combo()
 
-        # Basic/All tier filter — a header ⋯-menu option rather than a body
+        # Basic/All tier filter — a header menu option rather than a body
         # row, keeping the body down to selector + table.
         from uitk.widgets.comboBox import ComboBox
 

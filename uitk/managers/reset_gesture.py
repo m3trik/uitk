@@ -14,7 +14,8 @@ The *factory* default is what the UI shipped with
 Attached to a button, the gesture also makes itself discoverable: the tooltip
 lists every modifier (and says whether saved defaults are in use), the button
 text previews the action while a modifier is held over it, and the result
-flashes on the button after the click::
+flashes on the button after the click (a button showing only an icon keeps
+it: the words would crowd it out of its square)::
 
     ResetGesture(button)  # every field of the window the button is in
     ResetGesture(button, state=window.state, widgets=fields)
@@ -242,7 +243,10 @@ class ResetGesture(QtCore.QObject):
         return self.tooltip(self._title, saving=saving, saved=saved)
 
     def flash(self, message: str) -> None:
-        """Show *message* on the button for :data:`FLASH_MS`, then its label."""
+        """Show *message* on the button for :data:`FLASH_MS`, then its label;
+        nothing on a button showing only an icon."""
+        if not self._shows_text():
+            return
         self._flashing = True
         self._button.setText(message)
         self._flash_timer.start(self.FLASH_MS)
@@ -266,8 +270,13 @@ class ResetGesture(QtCore.QObject):
                     self._button.setText(self._text)
         return super().eventFilter(obj, event)
 
+    def _shows_text(self) -> bool:
+        """Whether the button has a label to preview and flash on: it shows
+        text, or no icon either."""
+        return bool(self._button.text()) or self._button.icon().isNull()
+
     def _preview(self) -> None:
-        if self._flashing:
+        if self._flashing or not self._shows_text():
             return
         label = self.LABELS.get(self.action_for(self._modifiers()))
         text = label if label and self._can_save else self._text

@@ -246,6 +246,7 @@ DEFAULT_INCLUDE = {
     "managers.window_height": "WindowHeight",
     "managers.window_auto_hide": "WindowAutoHide",
     "managers.icon_manager": "IconManager",
+    "managers.icon_map": "IconMap",
     "managers.optional_package_manager": "OptionalPackageManager",
     "managers.panel_renames": "PanelRenames",
     "managers.preset_manager": "PresetManager",

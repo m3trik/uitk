@@ -3586,6 +3586,22 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
         """Get or create a slots instance for the given UI."""
         return self._slots.get_slots_instance(ui)
 
+    def find_slots_class(
+        self, base_name: str, allow_sole_fallback: bool = False
+    ) -> Optional[type]:
+        """The Slots class that handles UI *base_name*, or None; nothing is built.
+
+        Looked up as a UI's slots are: by class name, then by file name
+        (``get_slot_class_names``, ``get_slot_file_names``).
+
+        Parameters:
+            base_name: The UI's base name (``get_base_name``).
+            allow_sole_fallback: Also answer with the one registered Slots class
+                when no name matches. Ask it only of a name known to be a UI's,
+                or every name would resolve.
+        """
+        return self._slots.find_slots_class(base_name, allow_sole_fallback)
+
     def init_slot(self, widget: QtWidgets.QWidget, block_signals: bool = True) -> None:
         return self._slots.init_slot(widget, block_signals)
 
@@ -3666,7 +3682,6 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
         )
 
     # Private names read outside the switchboard and by _Shortcuts (slot lookup).
-    _find_slots_class = _Forward("_slots", "find_slots_class")
     _perform_slot_init = _Forward("_slots", "perform_slot_init")
     _process_deferred_widgets = _Forward("_slots", "process_deferred_widgets")
     _revive_deferred_widget = _Forward("_slots", "revive_deferred_widget")

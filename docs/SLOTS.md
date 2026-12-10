@@ -14,7 +14,7 @@ Given `editor.ui`, the Switchboard looks for a slot class in this order:
 2. Filename match: `editorSlots.py`, `editor_slots.py`, `editor.py`, `_editor.py` — first class found in the file is used.
 3. Sole-class fallback: when neither matches and exactly one slot class is registered (e.g. an explicit `slot_source=SomeSlots`), that class is bound regardless of name.
 
-Name candidates come from [switchboard/names.py](../uitk/switchboard/names.py) (`get_slot_class_names`, `get_slot_file_names`); the lookup order is `_find_slots_class` in [switchboard/slots.py](../uitk/switchboard/slots.py).
+Name candidates come from [switchboard/names.py](../uitk/switchboard/names.py) (`get_slot_class_names`, `get_slot_file_names`); the lookup order is `find_slots_class` in [switchboard/slots.py](../uitk/switchboard/slots.py), and `sb.find_slots_class(name)` answers which class handles a UI without building it.
 
 The bound class's **name** is persistent state: it namespaces its users' shortcut overrides (`shortcuts[_<host>].<Class>.<method>` in the UI's settings branch, `_slot_shortcut_key` in [switchboard/shortcuts.py](../uitk/switchboard/shortcuts.py)). Renaming a bare `Editor` to `EditorSlots` keeps them: an override saved under `<Base>.<method>` is copied to `<Base>Slots.<method>` the first time it is read. Any other rename orphans them.
 

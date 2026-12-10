@@ -6,7 +6,7 @@ Specialization of :class:`WindowPanel` for editors that need to persist
 named configurations. The base provides the standard chrome (Header /
 body / Footer / theme / anchoring) and this class layers on the
 *canonical preset template* — a uitk :class:`~uitk.widgets.comboBox.ComboBox`
-whose ``option_box`` carries the **Refresh / Save / ⋯-menu** toolbar
+whose ``option_box`` carries the **Refresh / Save / menu** toolbar
 (Rename / Open folder / Delete, with inline naming) — plus the JSON
 load/save plumbing. All of it is delegated to :class:`PresetManager`, so
 an editor uses the exact same preset system as every other panel in the
@@ -61,7 +61,7 @@ class EditorPanel(WindowPanel):
 
         The row is the shared :class:`PresetManager` template: a uitk
         ``ComboBox`` whose ``option_box`` carries **Refresh / Save** and a
-        **⋯ menu** (Rename / Open folder / Delete), with inline naming.
+        **menu button** (Rename / Open folder / Delete), with inline naming.
         Save / load / rename / delete are delegated to ``PresetManager``
         (semantic mode), so the editor's presets are the same JSON any
         headless reader sees — there is no editor-specific preset code.
@@ -91,7 +91,7 @@ class EditorPanel(WindowPanel):
             otherwise build every registered UI just to test "modified").
         in_header_menu : bool, optional
             When True the preset row is tucked into the :class:`Header`'s
-            ⋯-menu popup instead of occupying a row in the body — keeping
+            menu popup instead of occupying a row in the body — keeping
             the body focused on the editor's primary content. The header's
             ``menu`` button is added automatically if absent. Defaults to
             False (preset row in the body).
@@ -139,7 +139,7 @@ class EditorPanel(WindowPanel):
         preset_layout.addWidget(container)
 
         if in_header_menu:
-            # Drop the whole row into the header's ⋯-menu popup. The menu
+            # Drop the whole row into the header's menu popup. The menu
             # accepts a single widget, so wrap the combo row. Zero the
             # wrapper margins so the row sits flush in the compact popup (the
             # body path keeps the default layout margins). Ensure a menu button

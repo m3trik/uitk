@@ -7,6 +7,8 @@ from qtpy import QtGui, QtCore, QtWidgets
 import importlib.resources
 from pathlib import Path
 
+from uitk.managers.icon_map import IconMap
+
 
 class IconManager:
     """Theme-aware SVG icon loader with caching and color customization.
@@ -17,6 +19,7 @@ class IconManager:
         - Efficient caching with LRU-style eviction
         - Weak references for widget tracking to prevent memory leaks
         - Multiple icon states support (normal, disabled, active, selected)
+        - Each name drawn through :attr:`icon_map`, the application's or one button's own
     """
 
     _MAX_CACHE_SIZE = 500  # Maximum number of cached icons
@@ -34,6 +37,13 @@ class IconManager:
     #: to the style, the generated pixmap keeps full opacity and is retinted
     #: from the palette, which barely dims a light glyph on a dark ground.
     DISABLED_OPACITY = 0.35
+    #: Which drawing a name shows; a change to it redraws every live icon.
+    icon_map = IconMap(on_changed=lambda: IconManager.redraw())
+    #: The dynamic property holding the key of a button that may have a drawing
+    #: of its own (:meth:`name_button`).
+    BUTTON_PROPERTY = "iconButton"
+    #: label -> (set_label_icon's arguments, the text it left on the label)
+    _label_icons = weakref.WeakKeyDictionary()
 
     @classmethod
     def set_default_color(cls, color: str):
@@ -89,6 +99,54 @@ class IconManager:
             cls.clear_cache()
 
     @classmethod
+    def names(cls) -> list:
+        """Every drawing there is to show, sorted: uitk's set and each
+        registered folder's (:meth:`register_icon_dir`)."""
+        folders = [Path(__file__).parent.parent / "icons", *cls._icon_dirs]
+        return sorted({path.stem for folder in folders for path in folder.glob("*.svg")})
+
+    @classmethod
+    def name_button(cls, widget, key: str) -> None:
+        """Let *widget* have a drawing of its own, mapped under *key*.
+
+        The switchboard names each button a panel's Slots class handles,
+        ``"<panel>/<objectName>"``. The buttons uitk adds to every panel (its
+        header's, its option boxes') have no key: theirs is the application's.
+        """
+        widget.setProperty(cls.BUTTON_PROPERTY, key)
+        cls._redraw_widget(widget)  # its icon may have been set already
+
+    @classmethod
+    def buttons(cls) -> dict:
+        """The live buttons that have a key and show an icon: ``{key: widget}``.
+        A panel and its submenu may each hold one of a key; one stands for both."""
+        found = {}
+        for widget in list(cls._widget_icons.values()):
+            try:
+                key = widget.property(cls.BUTTON_PROPERTY)
+            except RuntimeError:  # its C++ side is gone
+                continue
+            if key:
+                found[key] = widget
+        return found
+
+    @classmethod
+    def resolve(cls, name: str, button: str = None) -> str:
+        """The drawing icon *name* shows, or shows on *button* (:attr:`icon_map`).
+
+        Parameters:
+            name: The icon name code asks for.
+            button: A button's key (:meth:`name_button`), for its own mapping.
+
+        Returns:
+            The first mapped drawing that has a file; *name* when none has.
+        """
+        picks = cls.icon_map.candidates(name, button)
+        if picks == [name]:
+            return name
+        return next((pick for pick in picks if cls._load_svg_content(pick)), name)
+
+    @classmethod
     def _evict_cache_if_needed(cls):
         """Evict oldest cache entries if cache exceeds max size."""
         while len(cls._cache) > cls._MAX_CACHE_SIZE and cls._cache_order:
@@ -126,9 +184,9 @@ class IconManager:
             if file_path.exists():
                 svg_content = file_path.read_text(encoding="utf-8")
 
-        if svg_content:
-            cls._svg_cache[name] = svg_content
-
+        # A miss too: a name mapped to another application's drawing is looked
+        # up on every draw. ``clear_cache`` (a newly registered folder) asks again.
+        cls._svg_cache[name] = svg_content
         return svg_content
 
     @classmethod
@@ -315,7 +373,7 @@ class IconManager:
     def get(
         cls, name: str, size=(16, 16), color: str = None, use_theme: bool = True
     ) -> QtGui.QIcon:
-        """Get an icon, optionally colorized.
+        """Get an icon as :attr:`icon_map` draws it, optionally colorized.
 
         Args:
             name: Icon name (without .svg extension)
@@ -326,6 +384,14 @@ class IconManager:
         Returns:
             QIcon instance
         """
+        return cls.render(cls.resolve(name), size, color, use_theme)
+
+    @classmethod
+    def render(
+        cls, name: str, size=(16, 16), color: str = None, use_theme: bool = True
+    ) -> QtGui.QIcon:
+        """The drawing called *name* itself, whatever the map shows for that
+        name. Arguments as :meth:`get`'s."""
         # Normalize size to tuple
         if isinstance(size, (int, float)):
             size = (int(size), int(size))
@@ -527,8 +593,8 @@ class IconManager:
 
         color, pinned = cls._resolve_icon_color(widget, color, auto_theme)
 
-        icon = cls.get(name, size, color)
-        widget.setIcon(icon)
+        drawing = cls.resolve(name, widget.property(cls.BUTTON_PROPERTY))
+        widget.setIcon(cls.render(drawing, size, color))
         widget.setIconSize(QtCore.QSize(*size))
 
         # Register widget (weak reference) for theme updates and re-fits.
@@ -543,6 +609,7 @@ class IconManager:
                     "name": name,
                     "size": size,
                     "color": pinned,
+                    "drawing": drawing,
                 }
                 cls._last_update_color[widget_id] = color
             except TypeError:
@@ -571,7 +638,8 @@ class IconManager:
 
         Unlike :meth:`set_icon`, the label is *not* registered for live theme
         sweeps (the color is baked into the embedded PNG) — re-call after a
-        theme change; menus that ``refresh_on_show`` get this for free.
+        theme change; menus that ``refresh_on_show`` get this for free. A
+        change to :attr:`icon_map` does redraw it.
 
         Args:
             label: Widget with ``text``/``setText`` and no ``setIcon`` (use
@@ -581,6 +649,8 @@ class IconManager:
             color: Optional hex pin. If None and *auto_theme*, uses the theme.
             auto_theme: Resolve the theme color when *color* is None.
         """
+        args = (name, size, color, auto_theme)
+
         # Normalize size (mirror set_icon).
         if isinstance(size, (int, float)):
             size = (int(size), int(size))
@@ -600,6 +670,7 @@ class IconManager:
         if pixmap.isNull():
             # No glyph resolved — leave the plain text intact.
             label.setText(text)
+            cls._label_icons[label] = (args, label.text())
             return
 
         buffer = QtCore.QBuffer()
@@ -619,6 +690,7 @@ class IconManager:
         # which drives ExpandableList/marking-menu flyouts) with button-less
         # MouseMove events and collapses hover on the first micro-move. Force
         # the plain-label baseline: no link interaction, no mouse tracking.
+        cls._label_icons[label] = (args, label.text())
         label.setTextInteractionFlags(QtCore.Qt.NoTextInteraction)
         label.setMouseTracking(False)
 
@@ -637,6 +709,48 @@ class IconManager:
         if cls._widget_icons.get(id(widget)) is not widget:
             return None
         return info
+
+    @classmethod
+    def _draw_registered(cls, widget, info: dict, color: str) -> None:
+        """Draw a registered icon in *color*, unless it is drawn so already."""
+        drawing = cls.resolve(info["name"], widget.property(cls.BUTTON_PROPERTY))
+        same_color = info.get("color") or cls._last_update_color.get(id(widget)) == color
+        if same_color and info.get("drawing") == drawing:
+            return
+        widget.setIcon(cls.render(drawing, info["size"], color))
+        widget.setIconSize(QtCore.QSize(*info["size"]))
+        info["drawing"] = drawing
+        cls._last_update_color[id(widget)] = color
+
+    @classmethod
+    def _redraw_widget(cls, widget) -> None:
+        """Draw a registered icon as the map now has it, in the color it has."""
+        info = cls.registered_info(widget)
+        if info is None:
+            return
+        try:
+            color, _ = cls._resolve_icon_color(widget, info.get("color"), True)
+            cls._draw_registered(widget, info, color)
+        except RuntimeError:  # its C++ side is gone; the next sweep drops it
+            pass
+
+    @classmethod
+    def redraw(cls) -> None:
+        """Draw every live icon again as :attr:`icon_map` now maps it, each in
+        the color it has: widgets', labels', and the item views' that keep
+        their icons' names (``refresh_item_icons``). Runs on each change."""
+        for widget in list(cls._widget_icons.values()):
+            cls._redraw_widget(widget)
+        for label, (args, text) in list(cls._label_icons.items()):
+            try:
+                if label.text() == text:  # else it was given other text since
+                    cls.set_label_icon(label, *args)
+            except RuntimeError:
+                cls._label_icons.pop(label, None)
+        for view in QtWidgets.QApplication.allWidgets():
+            # Off the class: an instance may answer any name (``MainWindow``).
+            if callable(getattr(type(view), "refresh_item_icons", None)):
+                view.refresh_item_icons()
 
     @classmethod
     def update_widget_icons(cls, root_widget: QtWidgets.QWidget, color: str):
@@ -672,16 +786,7 @@ class IconManager:
                     # "stateful icons start out of sync until first click"
                     # bug: the first style pass of a session wiped the
                     # state tint applied at construction.
-                    if info.get("color"):
-                        continue
-                    # Skip if already at this color (prevents redundant updates)
-                    if cls._last_update_color.get(widget_id) == color:
-                        continue
-
-                    icon = cls.get(info["name"], info["size"], color)
-                    widget.setIcon(icon)
-                    widget.setIconSize(QtCore.QSize(*info["size"]))
-                    cls._last_update_color[widget_id] = color
+                    cls._draw_registered(widget, info, info.get("color") or color)
 
             except (RuntimeError, ReferenceError):
                 # Widget was deleted

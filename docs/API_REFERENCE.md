@@ -87,6 +87,7 @@ INIT_SUFFIX = "_init"
 | `get_widget(name, ui=None) -> QWidget \| None` | Find a registered widget by name, optionally in a specific UI |
 | `register_widget(widget)` | Manually register a custom widget class (rare — usually automatic) |
 | `get_slots_instance(ui) -> object \| None` | Return the slot class instance for a UI, creating on first access |
+| `find_slots_class(base_name, allow_sole_fallback=False) -> type \| None` | The Slots class that handles a UI, found by name; nothing is built |
 | `init_slot(widget, block_signals=True)` | Run `<objectName>_init` for a widget |
 | `connect_slot(widget, slot=None)` | Wire widget signals to slot method |
 | `call_slot(widget, *args, **kwargs)` | Invoke the slot manually |
@@ -674,7 +675,7 @@ PresetManager.from_widgets(preset_dir, widgets, builtin_dir=None)
 | `delete(name) -> bool` | Remove a *user* preset (built-ins are read-only) |
 | `rename(old_name, new_name) -> bool` / `exists(name)` / `read(name)` | Rename / probe / read-without-applying |
 | `list() -> list[str]` | Names of available presets across both tiers (user + builtin) |
-| `wire_combo(combo, on_loaded=None, placeholder=None)` | Wire a `ComboBox` as a preset selector (option-box toolbar: Refresh/Save/⋯-menu, inline naming). Returns the option-box container. |
+| `wire_combo(combo, on_loaded=None, placeholder=None)` | Wire a `ComboBox` as a preset selector (option-box toolbar: Refresh/Save/menu, inline naming). Returns the option-box container. |
 | `make_preset_combo(parent=None, name=None, tooltip=None, on_loaded=None, placeholder=None)` | Build + wire a preset `ComboBox`; returns its option-box container (`container.preset_combo` reaches the combo). |
 | `on_preset_loaded(callback)` | Register `callback(name, stored)`, run after every load that applies a preset: a pick in the combo, its Refresh, a direct `load`. It gets its own deep copy of what the preset stores, keys no widget takes included. A Save or a load that finds nothing calls none; a raising listener is logged at WARNING and costs the load nothing. Use it for what must follow a load, never the combo's `activated` |
 | `on_modified_changed(callback)` | Register `callback(modified: bool)`, run when the values stop or start matching the active preset (the combo's `*` marker) |
@@ -838,7 +839,8 @@ The remaining public top-level symbols (`uitk/__init__.py` → `DEFAULT_INCLUDE`
 | Window and input services — `CursorManager` / `OverrideCursorGuard`, `HostExitGuard`, `ResetGesture`, `FieldVisibility`, `WindowAutoHide` (hide a window once the cursor leaves it after entering) | [Widgets](WIDGETS.md) — § Cursors, § Quitting inside a host, § Built-in Apply / Defaults / Presets bars, § CollapsableGroup; [managers/window_auto_hide.py](../uitk/managers/window_auto_hide.py) |
 | `Bootstrap` | [_bootstrap.py](../uitk/_bootstrap.py) — setup for standalone processes (`configure_platform`, `configure_high_dpi`, before the `QApplication`) and the window-system capabilities widgets branch on (`composites`, `set_translucent`, ...); the desktop-launch helpers (`detach_console`, `capture_output`, `report_uncaught`, `set_app_id`) are tabled under [`uitk.ExternalAppHub`](#uitkexternalapphub) |
 | `EmbeddedMenuWidget`, `PersistentMenu` | [widgets/embeddedMenu.py](../uitk/widgets/embeddedMenu.py) — host a live `QMenu` as ordinary widget content, sized exactly to it (`content_size`, `fit_to_window`; `PersistentMenu` ignores hide attempts) |
-| `IconManager` | Theme-aware SVG icon loader — `get(name, size, color)`, `set_icon`, `register_icon_dir`, `set_default_color`; usage notes in [Widgets](WIDGETS.md) |
+| `IconManager` | Theme-aware SVG icon loader — `get(name, size, color)`, `render`, `set_icon`, `register_icon_dir`, `set_default_color`; usage notes in [Widgets](WIDGETS.md) |
+| `IconMap` | Which drawing an icon name shows, across the application or on one button — `set`, `clear`, `own`, `buttons`, `export` / `replace`; `IconManager.icon_map` is the live one ([Widgets](WIDGETS.md) — § Icon Editor) |
 | `ValueManager` | Static get/set for most Qt widget values, routed by type or signal name ([managers/value_manager.py](../uitk/managers/value_manager.py)); `StateManager.apply` builds on it. A widget's own `state_value()` / `set_state_value()` answer first |
 | `FormRows`, `ModelBinding`, `WindowHeight`, `ColumnConfig`, `RowTags` | [Widgets](WIDGETS.md) — § WindowPanel (form rows; widgets bound to an external model), § Universal enhancements (a window following its content), § TableWidget (column config, row tags) |
 | `OptionalPackageManager` | Probe for / offer to install an optional package importable in this session — `available(spec)`, `ensure(spec, feature=...)` ([managers/optional_package_manager.py](../uitk/managers/optional_package_manager.py)); bridge panels expose it via `ensure_optional_package` ([Bridge](BRIDGE.md)) |
