@@ -1,6 +1,7 @@
 # !/usr/bin/python
 # coding=utf-8
-"""Switchboard package — dynamic UI loader and event handler.
+"""``Switchboard``: UIs and their slots found by name and wired, dialogs, shortcuts, settings, rules between
+controls.
 
 The Switchboard class (``_core.py``) is a facade: its public methods delegate
 to private collaborators co-located in this package, one concept each and each

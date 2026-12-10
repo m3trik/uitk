@@ -4,8 +4,6 @@ A practical walk-through for building a real application with UITK.
 
 **Fits:** fleets of small-to-medium tools, built in Qt Designer or in code (`sb.register_ui`), standalone or hosted in an application such as a DCC, where consistency and iteration speed beat a bespoke UI architecture. **Doesn't:** a single large application with its own UI layer, or a target that isn't Qt.
 
-**Nav**: [← README](README.md) · [Slots](SLOTS.md) · [Widgets](WIDGETS.md) · [Marking Menu](MARKING_MENU.md) · [Architecture](ARCHITECTURE.md) · [Cookbook](COOKBOOK.md) · [API](API_REFERENCE.md)
-
 ---
 
 ## Quick start
@@ -70,7 +68,7 @@ my_app/
 
 Create `editor.ui` in Qt Designer with:
 - A `QMainWindow` base
-- A `QLineEdit` named `txt_path`, promoted to uitk's `LineEdit` (promotion gives it `set_action_color`; see [WIDGETS.md](WIDGETS.md))
+- A `QLineEdit` named `txt_path`, promoted to uitk's `LineEdit` (promotion gives it `set_action_color`; see [widgets](reference/widgets.md))
 - A `QPushButton` named `btn_open`
 - A `QTextEdit` named `txt_content`
 - A `QLabel` named `lbl_status`
@@ -161,7 +159,7 @@ A `.ui` file of the same name wins. A name with neither a file nor a builder sti
 | `btn_save` objectName | Method `btn_save` (+ optional `btn_save_init`) | `def btn_save(self)` |
 | `txt_path` objectName | Method `txt_path` — default signal is `textChanged(str)` | `def txt_path(self, text)` |
 
-Complete details in [SLOTS.md](SLOTS.md).
+Complete details in [slots](reference/slots.md).
 
 ---
 
@@ -211,7 +209,7 @@ def txt_path(self, text, widget):
 
 Keys: `valid`, `invalid`, `warning`, `info`, `inactive`. Colors from the active theme palette (`ACTION_*` variables).
 
-See [WIDGETS.md](WIDGETS.md) for the full widget catalog.
+See [widgets](reference/widgets.md) for the full widget catalog.
 
 ---
 
@@ -347,7 +345,7 @@ button.setIcon(IconManager.get("save"))   # theme-colored
 icon = sb.get_icon("save")                # raw registered QIcon (no recoloring)
 ```
 
-Which drawing a name shows is the user's to change, across the application or on one button: see [Icon Editor](WIDGETS.md#icon-editor).
+Which drawing a name shows is the user's to change, across the application or on one button: see [Icon Editor](reference/widgets.md#icon-editor).
 
 `WINDOW_BLUR` (`"on"`/`"off"`; on by default, except in the opaque `high-contrast` theme) blurs the desktop seen through a translucent window background — frosted glass instead of see-through — for every window `style.set` styles and the popups they open (Windows 10+, macOS, and KDE Plasma on X11 while its blur effect is on; elsewhere -- native Wayland, GNOME, other X11 window managers -- the background just stays translucent, see `Bootstrap.blurs()`). It is a theme token like any other: the Style Editor shows it as a check box under *Effects*, and `StyleSheet.set_variable("WINDOW_BLUR", "off", theme="dark")` sets the same persisted override.
 
@@ -488,6 +486,22 @@ scene#submenu.ui has chk_lock       # kept in sync automatically
 
 See `MainWindow.sync_widget_values` in [mainWindow.py](../uitk/widgets/mainWindow.py).
 
+### Live preview
+
+A panel whose operation changes a scene can preview it: a check box runs the operation on the selection as a throwaway pass, each option change rolls it back and runs it again, unchecking rolls it back for good, and the commit button keeps the result as one undo step. With no preview running, the commit button runs the operation once, as one undo step too (`require_preview=True` keeps it dead until a preview runs); a failure is reported and switches the preview off.
+
+```python
+# in a Slots class's __init__; tk is the host library (mayatk or blendertk)
+self.preview = tk.Preview(self, self.ui.chk000, self.ui.b000, undo_message="Bevel")
+self.sb.connect_multi(self.ui, "s000-1", "valueChanged", self.preview.refresh)  # the options it reads
+```
+
+The operation is the Slots instance's `perform_operation(objects)`. `PreviewController` reaches the scene only through a `PreviewSession`, the host library's half (mayatk's `MayaPreviewSession`, blendertk's `BlenderPreviewSession`): the selection, a run, a rollback, a commit inside an undo step. There is no plain-Python session, because a session is a scene's rollback and undo; a test passes its own `session=`. Keep the controller on the panel: live previews are held weakly, so one nothing holds is collected and its preview discarded.
+
+### Renaming or merging a panel
+
+A panel's saved values live under its name, so a renamed panel, or one folded into another, would open on its defaults. `PanelRenames.carry(sb, renamed_from)`, run as the host registers its panels and before any loads, copies each former panel's saved values (under the widgets' new names), shortcut overrides and window-persistence choice to the panel that took its place. A value the new panel already holds wins, and each former panel is carried once, so a value the user clears afterwards stays cleared. `renamed_from` is `{panel: {former panel: {former widget name: its name now}}}`; a widget that kept its name needs no entry. `PresetManager.carry_presets(source, target)` copies the preset files the same way.
+
 ---
 
 ## 12. Debugging
@@ -525,23 +539,23 @@ print(sb.prev_slot)          # last one
 Verify `objectName` in Designer matches the method name exactly. Check `ui.widgets` — if missing, the widget never registered (likely missing `objectName` or outside the UI's central widget tree).
 
 **State not persisting.**
-Widget must have a non-empty `objectName` and a recognized default signal (see [SLOTS.md §3](SLOTS.md#3-default-signals)). Check `widget.restore_state` hasn't been set to `False`.
+Widget must have a non-empty `objectName` and a recognized default signal (see [slots §3](reference/slots.md#3-default-signals)). Check `widget.restore_state` hasn't been set to `False`.
 
 **UI file not found.**
 Verify `ui_source` path. `find_ui_filename` does pattern-matching against the registry; if the name has unusual characters, it may not match. Try `sb.registry.ui_registry.get("filename")` to see what's registered.
 
 **Slot class not loading.**
-Check both class name and file name resolution rules in [SLOTS.md §1](SLOTS.md#1-class-resolution). An exception during the slot class `__init__` doesn't propagate — it's logged at error level with a full traceback (visible at the default `warning` log level).
+Check both class name and file name resolution rules in [slots §1](reference/slots.md#1-class-resolution). An exception during the slot class `__init__` doesn't propagate — it's logged at error level with a full traceback (visible at the default `warning` log level).
 
 **QCheckBox not firing `chk_xxx` on check change.**
 Default signal is `toggled(bool)` — your method must accept `state: bool`. If you need `stateChanged(int)` (tristate), use `@Signals("stateChanged")`.
 
 ---
 
-## See also
+## Links
 
-- [Slots Contract](SLOTS.md) — the full wiring spec
-- [Widgets](WIDGETS.md) — every custom widget's API
+- [Slots Contract](reference/slots.md) — the full wiring spec
+- [Widgets](reference/widgets.md) — every custom widget's API
 - [Cookbook](COOKBOOK.md) — real patterns from mayatk and tentacle
 - [Tutorial](EXAMPLES.md) — step-by-step building a larger example
-- [Architecture](ARCHITECTURE.md) — how it all works internally
+- [Architecture](design/architecture.md) — how it all works internally

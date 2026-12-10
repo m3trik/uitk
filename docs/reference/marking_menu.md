@@ -2,8 +2,6 @@
 
 `uitk.MarkingMenu` — a radial gesture menu driven by keyboard + mouse chord bindings. The flagship consumer pattern for UITK. Used by [tentacle](https://github.com/m3trik/tentacle) as the DCC shell for Maya and Blender; any application hosts one through `MarkingMenu(host=...)` ([Hosting it in an application](#hosting-it-in-an-application-markingmenuhost)).
 
-**Nav**: [← README](README.md) · [User Guide](USER_GUIDE.md) · [Slots](SLOTS.md) · [Widgets](WIDGETS.md) · [Architecture](ARCHITECTURE.md) · [Cookbook](COOKBOOK.md) · [API](API_REFERENCE.md)
-
 ---
 
 ## What it is
@@ -12,7 +10,7 @@ Hold a key (e.g. `F12`). A radial menu appears centered at the cursor. Flick the
 
 The same system also launches standalone windows — any UI without the `#startmenu` / `#submenu` tag is treated as a regular `MainWindow` that the marking menu shows on demand.
 
-Implementation: [uitk/widgets/marking_menu/_marking_menu.py](../uitk/widgets/marking_menu/_marking_menu.py) — one of the largest single classes in the package, so it is assembled from one part per concept, each a mixin module beside it: [\_bindings.py](../uitk/widgets/marking_menu/_bindings.py) (chord table, activation key, routes), [\_hosting.py](../uitk/widgets/marking_menu/_hosting.py) (stacked pages, hosted themes, preload), [\_navigation.py](../uitk/widgets/marking_menu/_navigation.py) (submenu transitions, child hooks), [\_input.py](../uitk/widgets/marking_menu/_input.py) (hit-testing, press/release dispatch, the grab, input diagnostics) and [\_presentation.py](../uitk/widgets/marking_menu/_presentation.py) (show/hide, the fade). The facade keeps construction, the process-wide instance registry and the activation press/release, and subclasses `<parts> + QWidget + SingletonMixin + LoggingMixin + HelpMixin` — the parts come before `QWidget` because they override its virtuals. What an application answers differently reaches it through its host (`MarkingMenu(host=...)`, [below](#hosting-it-in-an-application-markingmenuhost)), never a subclass. Pure chord→menu resolution lives in [\_resolver.py](../uitk/widgets/marking_menu/_resolver.py) (Qt-free, unit-testable). The mixin assembly predates the facade rule ([CODE_STANDARD §14](https://github.com/m3trik/m3trik/blob/main/docs/CODE_STANDARD.md)): it is the next facade to split into collaborators that own their state (the shape `Switchboard` and `TableWidget` now have), not a model for a new class.
+Implementation: [uitk/widgets/marking_menu/_marking_menu.py](../../uitk/widgets/marking_menu/_marking_menu.py) — one of the largest single classes in the package, so it is assembled from one part per concept, each a mixin module beside it: [\_bindings.py](../../uitk/widgets/marking_menu/_bindings.py) (chord table, activation key, routes), [\_hosting.py](../../uitk/widgets/marking_menu/_hosting.py) (stacked pages, hosted themes, preload), [\_navigation.py](../../uitk/widgets/marking_menu/_navigation.py) (submenu transitions, child hooks), [\_input.py](../../uitk/widgets/marking_menu/_input.py) (hit-testing, press/release dispatch, the grab, input diagnostics) and [\_presentation.py](../../uitk/widgets/marking_menu/_presentation.py) (show/hide, the fade). The facade keeps construction, the process-wide instance registry and the activation press/release, and subclasses `<parts> + QWidget + SingletonMixin + LoggingMixin + HelpMixin` — the parts come before `QWidget` because they override its virtuals. What an application answers differently reaches it through its host (`MarkingMenu(host=...)`, [below](#hosting-it-in-an-application-markingmenuhost)), never a subclass. Pure chord→menu resolution lives in [\_resolver.py](../../uitk/widgets/marking_menu/_resolver.py) (Qt-free, unit-testable). The mixin assembly is not a model for a new class: under the facade rule ([CODE_STANDARD §14](https://github.com/m3trik/m3trik/blob/main/docs/design/CODE_STANDARD.md)) a large class is a facade over collaborators that own their state, the shape `Switchboard` and `TableWidget` have.
 
 A process hosts at most **one** input-owning marking menu: constructing a new instance calls `retire()` on every prior live instance (disposes its activation `GlobalShortcut` and, through `sb.dispose_shortcuts()`, every shortcut its Switchboard registered; cancels timers; ends any live gesture — irreversible; the dev-reload path). A host calls the classmethod `MarkingMenu.retire_all()` before reloading the packages behind the menu; it returns the retired instances, for the caller to dispose of once their replacement is up (tentacle's `Tcl.prepare_reload` / `Tcl.dispose_retired`).
 
@@ -91,7 +89,7 @@ cameras#startmenu.ui      # Alt radial reached via F12|LeftButton
 texture_editor.ui         # Standalone window launched from a menu button
 ```
 
-Tag detection: `ui.has_tags(_MARKING_MENU_TAGS)` where `_MARKING_MENU_TAGS = ("startmenu", "submenu")` — a module-level constant in [_resolver.py](../uitk/widgets/marking_menu/_resolver.py), which every part of the class reads.
+Tag detection: `ui.has_tags(_MARKING_MENU_TAGS)` where `_MARKING_MENU_TAGS = ("startmenu", "submenu")` — a module-level constant in [_resolver.py](../../uitk/widgets/marking_menu/_resolver.py), which every part of the class reads.
 
 ---
 
@@ -128,7 +126,7 @@ As a backstop for pages that still reach the activation path cold (preloading of
 
 ### Hosting it in an application: `MarkingMenu(host=...)`
 
-In a plain Qt app the menu needs nothing from its host: it parents to the window it is given, binds its activation key with an application shortcut, reads the mouse from Qt and shows its windows the Qt way. An application that is not purely Qt -- a DCC whose event loop is native code, that owns the keyboard before Qt sees a key, whose windows are foreign to Qt -- answers some of those differently. It says so by passing a **host**: an object implementing `uitk.MarkingMenuHost` ([marking_menu_host.py](../uitk/widgets/marking_menu/marking_menu_host.py)), never by subclassing `MarkingMenu`. Whoever *launches* the menu asks the same host a second, separate set of questions, `uitk.MarkingMenuLaunchHost`: none of them is the menu's, since they come before the menu exists, stand in for a second build, or surround a rebuild. One adapter class answers both. `uitk.PureMarkingMenuHost` is the default (no `host` argument): exactly the plain-Qt answers to both. An adapter subclasses it and overrides only what its application answers differently.
+In a plain Qt app the menu needs nothing from its host: it parents to the window it is given, binds its activation key with an application shortcut, reads the mouse from Qt and shows its windows the Qt way. An application that is not purely Qt -- a DCC whose event loop is native code, that owns the keyboard before Qt sees a key, whose windows are foreign to Qt -- answers some of those differently. It says so by passing a **host**: an object implementing `uitk.MarkingMenuHost` ([marking_menu_host.py](../../uitk/widgets/marking_menu/marking_menu_host.py)), never by subclassing `MarkingMenu`. Whoever *launches* the menu asks the same host a second, separate set of questions, `uitk.MarkingMenuLaunchHost`: none of them is the menu's, since they come before the menu exists, stand in for a second build, or surround a rebuild. One adapter class answers both. `uitk.PureMarkingMenuHost` is the default (no `host` argument): exactly the plain-Qt answers to both. An adapter subclasses it and overrides only what its application answers differently.
 
 | Member | The menu asks it | Plain-Qt answer |
 |:---|:---|:---|
@@ -230,7 +228,9 @@ The marking menu registers itself as `sb.handlers.marking_menu` (`_setup_registr
 
 `UiHandler.setup_lifecycle(ui, hide_signal=mm.key_show_release)` wires standalone windows to auto-hide on activation release, subject to `request_hide()` as above.
 
-See [Architecture — Handler ecosystem](ARCHITECTURE.md#handler-ecosystem) for how handler `DEFAULTS` merge into `sb.configurable`.
+See [Architecture — Handler ecosystem](../design/architecture.md#handler-ecosystem) for how handler `DEFAULTS` merge into `sb.configurable`.
+
+The two kinds of window it hosts each take a theme, saved per host: `menu_theme` for the radial pages and `window_theme` for the windows they open (`"dark"` by default).
 
 ---
 
@@ -244,7 +244,7 @@ The marking menu's bindings surface in the unified Shortcut Editor via `_registe
 - **`get_route_target(buttons)` / `set_route_target(buttons, menu)`** — gesture-keyed accessors where `buttons` is a sequence of Qt button-flag names (`("LeftButton",)`, `("LeftButton", "RightButton")`; `()` = the key-only default). Activation-key-agnostic: they resolve against the *current* activation key, so they stay correct after `set_activation_key`.
 - **`start_menu_names(short=True)`** — the sorted `#startmenu` UI names the binding combos pick targets from (`short=True` strips the tag), read from `Switchboard.ui_names()`, so a menu built in code (`register_ui`) is a target as a `.ui` file is.
 
-The focused entry point is **`sb.editors.show("global_shortcuts")`** — the same `ShortcutEditor` built with `focus="commands"` (see `_EditorRegistry._EDITORS` in [switchboard/editors.py](../uitk/switchboard/editors.py)): pinned to the Commands view, cached separately from the full `"shortcut_editor"`.
+The focused entry point is **`sb.editors.show("global_shortcuts")`** — the same `ShortcutEditor` built with `focus="commands"` (see `_EditorRegistry._EDITORS` in [switchboard/editors.py](../../uitk/switchboard/editors.py)): pinned to the Commands view, cached separately from the full `"shortcut_editor"`.
 
 ---
 
@@ -270,7 +270,7 @@ mm.left_mouse_double_click.connect(self.quick_save)
 
 ## Navigation buttons — `MenuButton`
 
-Radial navigation is owned by the `uitk.MenuButton` widget ([widgets/menuButton.py](../uitk/widgets/menuButton.py)) — the marking menu detects it **by type** (`isinstance(w, MenuButton)`); there is no name prefix or `accessibleName` convention. Routing lives in two Qt properties, settable in Designer and round-tripped through `.ui` files:
+Radial navigation is owned by the `uitk.MenuButton` widget ([widgets/menuButton.py](../../uitk/widgets/menuButton.py)) — the marking menu detects it **by type** (`isinstance(w, MenuButton)`); there is no name prefix or `accessibleName` convention. Routing lives in two Qt properties, settable in Designer and round-tripped through `.ui` files:
 
 - `target` — the destination UI name (bare `"cameras"` or fully-qualified `"cameras#submenu"`).
 - `filterTags` — optional tags that compose into the submenu name and reveal only matching groupboxes of a shared submenu.
@@ -285,7 +285,7 @@ A `MenuButton` whose target doesn't resolve in the current context auto-hides (`
 
 ## Widget centering
 
-Within a `#startmenu` / `#submenu`, the content-fit resize is **nav-only**: `MenuButton`s get a center-preserving fit to their content hint — `sb.center_widget(w, padding_x=35)` in `add_child_event_filter` ([_marking_menu.py](../uitk/widgets/marking_menu/_marking_menu.py)) — while regular slot buttons, labels and checkboxes keep their Designer-authored geometry. An option-box-wrapped widget is fitted by its `OptionBoxContainer` instead (`_adjust_to_content`, on by default), which sizes the whole container — wrapped widget plus option buttons — anchored on the wrapped widget's Designer-authored center, with the authored width kept as the wrapped widget's minimum (a floor, not a ceiling) so the label never collapses to its bare text hint. The first option square also tucks over the button's edge by a fraction of the perceived side padding (`OptionBox._seam_overlap` / `_SEAM_OVERLAP_FRACTION`, a negative layout spacer) so the text-to-option seam reads a fraction of the normal padding without touching the theme QSS. The nav resize also raises a too-small `maximumWidth` rather than let it silently truncate the request (a stale Designer-authored ceiling used to clamp buttons back below their own `minimumSizeHint`, cramming the label against the edges) — unless `minimumWidth == maximumWidth`, a deliberate fixed-size lock that is left untouched. The menu window itself is centered on the cursor / gesture origin by `setCurrentWidget`.
+Within a `#startmenu` / `#submenu`, the content-fit resize is **nav-only**: `MenuButton`s get a center-preserving fit to their content hint — `sb.center_widget(w, padding_x=35)` in `add_child_event_filter` ([_marking_menu.py](../../uitk/widgets/marking_menu/_marking_menu.py)) — while regular slot buttons, labels and checkboxes keep their Designer-authored geometry. An option-box-wrapped widget is fitted by its `OptionBoxContainer` instead (`_adjust_to_content`, on by default), which sizes the whole container — wrapped widget plus option buttons — anchored on the wrapped widget's Designer-authored center, with the authored width kept as the wrapped widget's minimum (a floor, not a ceiling) so the label never collapses to its bare text hint. The first option square also tucks over the button's edge by a fraction of the perceived side padding (`OptionBox._seam_overlap` / `_SEAM_OVERLAP_FRACTION`, a negative layout spacer) so the text-to-option seam reads a fraction of the normal padding without touching the theme QSS. The nav resize also raises a too-small `maximumWidth` rather than let it truncate the request (a Designer-authored ceiling below the button's own `minimumSizeHint` would cram its label against the edges) — unless `minimumWidth == maximumWidth`, a deliberate fixed-size lock that is left untouched. The menu window itself is centered on the cursor / gesture origin by `setCurrentWidget`.
 
 `Region` widgets (from `uitk.Region`) inside menus get `visible_on_mouse_over = True` — they act as invisible reveal zones that can contain arbitrary content.
 
@@ -310,9 +310,9 @@ Input-handoff logging (who holds the mouse grab, activation flags, launch/releas
 
 ---
 
-## See also
+## Links
 
-- [Cookbook — Marking menu recipes](COOKBOOK.md#marking-menu-recipes)
-- [Architecture — Handler ecosystem](ARCHITECTURE.md#handler-ecosystem)
+- [Cookbook — Marking menu recipes](../COOKBOOK.md#marking-menu-recipes)
+- [Handlers](handlers.md): the window handler it installs, and how handlers plug in
 - [tentacle `tcl.py`](https://github.com/m3trik/tentacle/blob/main/tentacle/tcl.py) — working reference: one `MarkingMenu(host=...)` for every host (`Tcl.build`)
 - [tentacle `slots/`](https://github.com/m3trik/tentacle/tree/main/tentacle/slots) — per-domain slot modules used by the marking menu, one class per category for every host

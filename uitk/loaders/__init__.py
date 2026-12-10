@@ -1,6 +1,6 @@
 # !/usr/bin/python
 # coding=utf-8
-"""Switchboard UI loader delegates.
+"""``.ui`` files parsed at run time or compiled ahead (``python -m uitk.compile``).
 
 Two implementations of the same three-method contract — pick via
 ``Switchboard(loader=...)``:

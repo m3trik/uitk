@@ -4,8 +4,6 @@ A step-by-step walkthrough from empty folder to working application. By the end 
 
 For recipes and real-world patterns, see the [Cookbook](COOKBOOK.md).
 
-**Nav**: [← README](README.md) · [User Guide](USER_GUIDE.md) · [Slots](SLOTS.md) · [Widgets](WIDGETS.md) · [Cookbook](COOKBOOK.md)
-
 ---
 
 ## Prerequisites
@@ -67,7 +65,6 @@ Save to `ui/editor.ui`.
 # slots/editor_slots.py
 import os
 from qtpy import QtWidgets
-
 
 class EditorSlots:
     FONTS = ["Consolas", "Courier New", "Menlo", "Monaco", "Source Code Pro"]
@@ -375,11 +372,11 @@ Working source ships at [uitk/examples/example.py](../uitk/examples/example.py) 
 
 ---
 
-## See also
+## Links
 
 - [User Guide](USER_GUIDE.md) — comprehensive coverage of the concepts this tutorial touches
 - [Cookbook](COOKBOOK.md) — real-world patterns beyond the tutorial scope
-- [Slots](SLOTS.md) — the signal and parameter-injection spec behind steps 3 and 7
-- [Widgets](WIDGETS.md) — full catalog with APIs, including Designer promotion
-- [Marking Menu](MARKING_MENU.md) — radial gesture shell for DCC tools
-- [Architecture](ARCHITECTURE.md) — internals when you need them
+- [Slots](reference/slots.md) — the signal and parameter-injection spec behind steps 3 and 7
+- [Widgets](reference/widgets.md) — full catalog with APIs, including Designer promotion
+- [Marking Menu](reference/marking_menu.md) — radial gesture shell for DCC tools
+- [Architecture](design/architecture.md) — internals when you need them

@@ -37,7 +37,7 @@ class Signals:
     def __init__(self, *signals):
         # Zero args is a valid "opt out of auto-connection" sentinel: an empty
         # ``signals`` tuple makes ``connect_slot`` iterate nothing, so the slot
-        # is wired manually. (Documented in SLOTS.md §5 / ARCHITECTURE.md.)
+        # is wired manually. (docs/reference/slots.md §5.)
         for signal in signals:
             if not isinstance(signal, str):
                 raise TypeError(f"Signal must be a string, not {type(signal)}")

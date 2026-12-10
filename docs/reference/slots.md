@@ -2,8 +2,6 @@
 
 The contract between a UI — a Qt Designer `.ui` file, or a widget tree built in code and registered with `sb.register_ui` — and a Python class. Most of UITK reduces to this single idea: **widget `objectName` ↔ method name in Python**.
 
-**Nav**: [← README](README.md) · [User Guide](USER_GUIDE.md) · [Widgets](WIDGETS.md) · [Marking Menu](MARKING_MENU.md) · [Architecture](ARCHITECTURE.md) · [Cookbook](COOKBOOK.md) · [API](API_REFERENCE.md)
-
 ---
 
 ## 1. Class resolution
@@ -14,9 +12,9 @@ Given `editor.ui`, the Switchboard looks for a slot class in this order:
 2. Filename match: `editorSlots.py`, `editor_slots.py`, `editor.py`, `_editor.py` — first class found in the file is used.
 3. Sole-class fallback: when neither matches and exactly one slot class is registered (e.g. an explicit `slot_source=SomeSlots`), that class is bound regardless of name.
 
-Name candidates come from [switchboard/names.py](../uitk/switchboard/names.py) (`get_slot_class_names`, `get_slot_file_names`); the lookup order is `find_slots_class` in [switchboard/slots.py](../uitk/switchboard/slots.py), and `sb.find_slots_class(name)` answers which class handles a UI without building it.
+Name candidates come from [switchboard/names.py](../../uitk/switchboard/names.py) (`get_slot_class_names`, `get_slot_file_names`); the lookup order is `find_slots_class` in [switchboard/slots.py](../../uitk/switchboard/slots.py), and `sb.find_slots_class(name)` answers which class handles a UI without building it.
 
-The bound class's **name** is persistent state: it namespaces its users' shortcut overrides (`shortcuts[_<host>].<Class>.<method>` in the UI's settings branch, `_slot_shortcut_key` in [switchboard/shortcuts.py](../uitk/switchboard/shortcuts.py)). Renaming a bare `Editor` to `EditorSlots` keeps them: an override saved under `<Base>.<method>` is copied to `<Base>Slots.<method>` the first time it is read. Any other rename orphans them.
+The bound class's **name** is persistent state: it namespaces its users' shortcut overrides (`shortcuts[_<host>].<Class>.<method>` in the UI's settings branch, `_slot_shortcut_key` in [switchboard/shortcuts.py](../../uitk/switchboard/shortcuts.py)). Renaming a bare `Editor` to `EditorSlots` keeps them: an override saved under `<Base>.<method>` is copied to `<Base>Slots.<method>` the first time it is read. Any other rename orphans them.
 
 ```python
 # editor.ui  →  EditorSlots class
@@ -50,13 +48,13 @@ def btn_save_init(self, widget):
 
 ### Widget objectName with illegal characters
 
-`menu#file.ui` has `objectName` `menu#file` (the `#` is an illegal attribute character). UITK resolves it through a legal alias — `sb.loaded_ui.menu_file` — matched back to the raw filename by `find_ui_filename`, the inverse of `convert_to_legal_name` (both in [switchboard/names.py](../uitk/switchboard/names.py)). The raw name stays on `objectName()`; `legal_name()` returns the alias, and `base_name()` returns the pre-tag base (`menu`).
+`menu#file.ui` has `objectName` `menu#file` (the `#` is an illegal attribute character). UITK resolves it through a legal alias — `sb.loaded_ui.menu_file` — matched back to the raw filename by `find_ui_filename`, the inverse of `convert_to_legal_name` (both in [switchboard/names.py](../../uitk/switchboard/names.py)). The raw name stays on `objectName()`; `legal_name()` returns the alias, and `base_name()` returns the pre-tag base (`menu`).
 
 ---
 
 ## 3. Default signals
 
-UITK auto-connects the slot method to the widget's default signal, chosen by base Qt type — see `default_signals` in [switchboard/slots.py](../uitk/switchboard/slots.py):
+UITK auto-connects the slot method to the widget's default signal, chosen by base Qt type — see `default_signals` in [switchboard/slots.py](../../uitk/switchboard/slots.py):
 
 | Base type | Default signal | Callback args |
 |:---|:---|:---|
@@ -110,7 +108,7 @@ class TagList(QtWidgets.QListWidget):
 
 ## 4. Parameter injection
 
-UITK introspects your slot's signature (in [switchboard/slots.py](../uitk/switchboard/slots.py)) and injects `widget` as a kwarg if the name is present. The signal's own args are passed positionally as usual.
+UITK introspects your slot's signature (in [switchboard/slots.py](../../uitk/switchboard/slots.py)) and injects `widget` as a kwarg if the name is present. The signal's own args are passed positionally as usual.
 
 ```python
 def btn_save(self): ...                       # no params
@@ -187,7 +185,7 @@ A `.ui` can declare it instead, as a dynamic property on the widget (the Python 
 
 **Waiting for the user to finish.** A widget that exposes `adjusting` holds the call while it is `True`: the timer is re-armed each time it fires until the widget is at rest, so the slot runs once the user is done, not merely after a pause. The uitk spin boxes (`SpinBox`, `DoubleSpinBox`) report `adjusting` while a mouse button is held on the box (an arrow auto-repeating) or a typed edit is not yet committed (Enter / focus-out). Pair it with `setKeyboardTracking(False)` when a half-typed value must never reach the slot at all.
 
-Implementation: [switchboard/slots.py](../uitk/switchboard/slots.py), [widgets/mixins/wheel_step.py](../uitk/widgets/mixins/wheel_step.py).
+Implementation: [switchboard/slots.py](../../uitk/switchboard/slots.py), [widgets/mixins/wheel_step.py](../../uitk/widgets/mixins/wheel_step.py).
 
 ### `@Cancelable(timeout=N)` (recommended) and `widget.slot_timeout`
 
@@ -223,7 +221,7 @@ Fallback: `ui.default_slot_timeout` applies to slots without either of the above
 
 A slot whose body is a single long host call has no checkpoint and therefore cannot be stopped; the warning dialog reports that instead of implying otherwise. Nothing in-process can preempt a native call.
 
-**Host differences** are supplied by a `CancelProvider` registered at startup (`mtk.MayaCancelProvider`, `btk.BlenderCancelProvider`). The provider decides what Esc means, whether progress mirrors into host-native UI, whether `rollback=True` can be honored (`supports_rollback` — Maya yes, Blender/standalone no), and whether the progress pump excludes queued user input. See [managers/cancel_manager.py](../uitk/managers/cancel_manager.py).
+**Host differences** are supplied by a `CancelProvider` registered at startup (`mtk.MayaCancelProvider`, `btk.BlenderCancelProvider`). The provider decides what Esc means, whether progress mirrors into host-native UI, whether `rollback=True` can be honored (`supports_rollback` — Maya yes, Blender/standalone no), and whether the progress pump excludes queued user input. See [managers/cancel_manager.py](../../uitk/managers/cancel_manager.py).
 
 ### `widget.refresh_on_show: bool`
 
@@ -278,7 +276,7 @@ class EditorSlots:
                 w.setKeyboardTracking(False)
 ```
 
-Accessing `self.ui.<widget_name>` triggers lazy widget registration (see `MainWindow.__getattr__` in [mainWindow.py](../uitk/widgets/mainWindow.py)) — safe to touch during `__init__`.
+Accessing `self.ui.<widget_name>` triggers lazy widget registration (see `MainWindow.__getattr__` in [mainWindow.py](../../uitk/widgets/mainWindow.py)) — safe to touch during `__init__`.
 
 ### Per-domain slot splitting
 
@@ -318,9 +316,9 @@ history = self.sb.slot_history()  # full list, most recent last
 
 ---
 
-## See also
+## Links
 
-- [User Guide](USER_GUIDE.md) — tutorial-style introduction
-- [Widgets](WIDGETS.md) — what custom signals each UITK widget adds
-- [Cookbook](COOKBOOK.md) — patterns: hosted/standalone launch, cross-UI sync, debounced search, custom handlers
-- [Architecture](ARCHITECTURE.md) — how the connection actually happens internally
+- [User Guide](../USER_GUIDE.md) — tutorial-style introduction
+- [Widgets](widgets.md) — what custom signals each UITK widget adds
+- [Cookbook](../COOKBOOK.md) — patterns: hosted/standalone launch, cross-UI sync, debounced search, custom handlers
+- [Architecture](../design/architecture.md) — how the connection actually happens internally

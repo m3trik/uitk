@@ -2,8 +2,6 @@
 
 Patterns extracted from real UITK apps — among them [mayatk](https://github.com/m3trik/mayatk) (Maya utilities) and [tentacle](https://github.com/m3trik/tentacle) (a DCC launcher). Each recipe shows the setup, the code, and when to use it; the host apps named are examples, and the patterns work in any Qt app.
 
-**Nav**: [← README](README.md) · [User Guide](USER_GUIDE.md) · [Slots](SLOTS.md) · [Widgets](WIDGETS.md) · [Marking Menu](MARKING_MENU.md) · [Architecture](ARCHITECTURE.md) · [API](API_REFERENCE.md)
-
 ---
 
 ## Hosted vs. standalone launch
@@ -83,7 +81,7 @@ class SelectionSlots(Slots):
     def list000(self, item): ...
 ```
 
-UITK's [class resolution](SLOTS.md#1-class-resolution) finds `SelectionSlots` for `selection.ui` by its standard `<Base>Slots` name. Prefer that spelling over a bare `Selection` (which binds too): the class name also keys the users' shortcut overrides, so it is persistent state.
+UITK's [class resolution](reference/slots.md#1-class-resolution) finds `SelectionSlots` for `selection.ui` by its standard `<Base>Slots` name. Prefer that spelling over a bare `Selection` (which binds too): the class name also keys the users' shortcut overrides, so it is persistent state.
 
 ---
 
@@ -263,7 +261,6 @@ class MayaUiHandler(UiHandler):
             cmds.workspaceControl(ui.objectName(), ...)
         return super().show(ui, pos=pos, force=force, **kwargs)
 
-
 # Wire in:
 sb = Switchboard(
     ui_source="./ui",
@@ -431,7 +428,7 @@ mm = MarkingMenu(
 )
 ```
 
-The host brings Maya's main window as the parent (which installs the activation shortcut at construction — the first `Key_*` in `bindings` becomes the activation key), `MayaUiHandler` for the standalone windows, `"MayaWindow"` as the shortcut window and the native-loop preload guard ([Hosting it in an application](MARKING_MENU.md#hosting-it-in-an-application-markingmenuhost)). `mm.show()` would open the default menu immediately; normally you just wait for the key.
+The host brings Maya's main window as the parent (which installs the activation shortcut at construction — the first `Key_*` in `bindings` becomes the activation key), `MayaUiHandler` for the standalone windows, `"MayaWindow"` as the shortcut window and the native-loop preload guard ([Hosting it in an application](reference/marking_menu.md#hosting-it-in-an-application-markingmenuhost)). `mm.show()` would open the default menu immediately; normally you just wait for the key.
 
 ### Adding a standalone launcher button
 
@@ -453,7 +450,7 @@ Dismisses the radial overlay, shows the standalone window with `UiHandler` styli
 
 ```python
 # Persisted to a host-namespaced sb.configurable key
-# ("marking_menu_bindings" + host suffix — see MARKING_MENU.md)
+# ("marking_menu_bindings" + host suffix — see reference/marking_menu.md)
 mm.bindings = {
     "Key_F11":                "mytools#startmenu",
     "Key_F11|LeftButton":     "render#startmenu",
@@ -483,9 +480,9 @@ mm.bindings = {
 
 ---
 
-## See also
+## Links
 
 - [User Guide](USER_GUIDE.md) — concepts used in every recipe
-- [Slots](SLOTS.md) — the contract these recipes build on
-- [Widgets](WIDGETS.md) — full widget reference
-- [Marking Menu](MARKING_MENU.md) — the radial menu subsystem
+- [Slots](reference/slots.md) — the contract these recipes build on
+- [Widgets](reference/widgets.md) — full widget reference
+- [Marking Menu](reference/marking_menu.md) — the radial menu subsystem

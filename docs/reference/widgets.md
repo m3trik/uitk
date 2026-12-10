@@ -2,8 +2,6 @@
 
 UITK ships enhanced versions of every common Qt widget. Each inherits from its Qt base plus a set of mixins that add lazy `.menu` / `.option_box`, rich text, state persistence, attribute bulk-setting, and icon theming.
 
-**Nav**: [← README](README.md) · [User Guide](USER_GUIDE.md) · [Slots](SLOTS.md) · [Marking Menu](MARKING_MENU.md) · [Architecture](ARCHITECTURE.md) · [Cookbook](COOKBOOK.md) · [API](API_REFERENCE.md)
-
 ---
 
 ## Using the widgets in Qt Designer
@@ -83,9 +81,7 @@ widget.menu.hide_on_leave = True                 # auto-close on mouse leave
 ```
 
 ### `.option_box` — action panel beside the widget
-Provided by `OptionBoxMixin` on `PushButton`, `ComboBox`, `LineEdit`, `Label`, and `SpinBox`. A container is injected that holds the widget plus a column of action buttons.
-
-See [Option Box System](#option-box-system) below.
+Provided by `OptionBoxMixin` on `PushButton`, `ComboBox`, `LineEdit`, `Label`, and `SpinBox`. A container is injected that holds the widget and a row of option buttons: [the option box](option_box.md).
 
 ### `.set_attributes()` / `.set_flags()`
 Bulk-set Qt attributes, call setter methods, and connect signals from kwargs.
@@ -127,7 +123,7 @@ CursorManager.pop(self)                               # release / cancel
 ```
 
 ### Tooltips
-Every registered widget shows its tooltip through `TooltipPresenter` ([`mixins/tooltip_mixin.py`](../uitk/widgets/mixins/tooltip_mixin.py)) instead of Qt's raw display. `MainWindow.register_widget` hands each widget to `TooltipPresenter.manage`, which also covers what a view draws: an item view's items and a combo box's popup list (`ToolTipRole`), and a graphics view's items. uitk's own composites (header, footer, menus, option boxes, panels, the sequencer) manage the parts they build in code, which are never registered, and a `WindowPanel` hands over its whole tree at each show (whatever a subclass builds into `body_layout`). The presenter changes two things:
+Every registered widget shows its tooltip through `TooltipPresenter` ([`mixins/tooltip_mixin.py`](../../uitk/widgets/mixins/tooltip_mixin.py)) instead of Qt's raw display. `MainWindow.register_widget` hands each widget to `TooltipPresenter.manage`, which also covers what a view draws: an item view's items and a combo box's popup list (`ToolTipRole`), and a graphics view's items. uitk's own composites (header, footer, menus, option boxes, panels, the sequencer) manage the parts they build in code, which are never registered, and a `WindowPanel` hands over its whole tree at each show (whatever a subclass builds into `body_layout`). The presenter changes two things:
 
 - **Width.** Qt never wraps a *plain* tooltip until it is wider than the screen, so a three-sentence `.ui` tooltip shows as one line 1300+ px wide. It squeezes a short *rich* one to a narrow column. `TooltipFormat.wrap` breaks both at `WRAP_WIDTH` (60) characters. A line may run up to `WRAP_SLACK` (15) characters longer, but only to finish its sentence. Authored line breaks, paragraphs, list items and `<pre>` are kept. Plain text stays plain.
 - **Display time.** Qt shows a tooltip for 10 s plus 40 ms per character past 100. `TooltipFormat.display_ms` gives 10 s plus 400 ms per visible word, and never less than Qt's time. Set `TooltipPresenter.DYNAMIC_DURATION = False` to go back to Qt's timer. A widget's own `setToolTipDuration()` always wins.
@@ -154,7 +150,7 @@ OverflowIndicator.of(view).detach()
 It is a mouse-transparent sibling stacked above the viewport -- never a viewport child, which `viewport().scroll()` would drag along with the rows -- sized from the view's font and colored from its palette (band: `Base` fading over the content; arrow: `Text`).
 
 ### Window height follows content
-`WindowHeight` ([managers/window_height.py](../uitk/managers/window_height.py)) is the one implementation of "my content changed -- follow it": `adjust_by(window, delta, baseline=)` applies a pixel delta and keeps height the user added by hand; `fit_to_content(window)` snaps to what the content needs. A caller holding a widget rather than a window uses `fit_host(widget)`, which fits the widget's window its own way (a `MainWindow`'s `fit_height_to_content`, else `adjustSize`). `fit_host_later(widget)` is the same a turn of the event loop later -- the form for a widget that has just shown or hidden parts of itself, since a container asked while still hiding children measures the layout it is leaving; calls for one window in one turn fit it once. `FieldVisibility` and the color editors use it.
+`WindowHeight` ([managers/window_height.py](../../uitk/managers/window_height.py)) is the one implementation of "my content changed -- follow it": `adjust_by(window, delta, baseline=)` applies a pixel delta and keeps height the user added by hand; `fit_to_content(window)` snaps to what the content needs. A caller holding a widget rather than a window uses `fit_host(widget)`, which fits the widget's window its own way (a `MainWindow`'s `fit_height_to_content`, else `adjustSize`). `fit_host_later(widget)` is the same a turn of the event loop later -- the form for a widget that has just shown or hidden parts of itself, since a container asked while still hiding children measures the layout it is leaving; calls for one window in one turn fit it once. `FieldVisibility` and the color editors use it.
 
 A window not on screen is not fitted when asked. A `MainWindow` shown before is fitted once on its next show, since only its first show sizes it; one never shown yet is left to that first show, which fits or restores its size. Any other hidden window is left alone.
 
@@ -179,47 +175,7 @@ HostExitGuard.release()  # what aboutToQuit runs; returns how many it cleared
 
 ## The widget catalog
 
-| Widget | Key additions |
-|:---|:---|
-| [`PushButton`](#pushbutton) | `.menu`, `.option_box`, rich text |
-| [`CheckBox`](#checkbox) | `.menu`, `.option_box`, tristate helpers |
-| [`ComboBox`](#combobox) | `.add()` fluent API, header, custom popup, deletion signal |
-| [`LineEdit`](#lineedit) | `.set_action_color()` (valid/invalid/warning/info), `.option_box` clear button |
-| [`TextEdit`](#textedit) | Log-ready, HTML-aware |
-| [`Label`](#label) | `clicked` / `released` signals, `.menu`, `.option_box` |
-| [`SpinBox`, `DoubleSpinBox`](#spinboxes) | Unified int/float, custom display values, wheel-step; `.option_box` on `SpinBox` |
-| [`Slider`](#slider) | `.menu`, `.option_box` |
-| [`TreeWidget`](#treewidget) | `.add()` hierarchical, type icons, `set_action_color`, batch actions, column config |
-| [`TableWidget`](#tablewidget) | `.add(data, headers=...)`, section rows, action colors |
-| [`Menu`](#menu) | `.add()` accepts widget classes, lists, dicts; built-in presets/defaults buttons |
-| [`Header`](#header) | Draggable, `config_buttons(...)`, `toggled` signal |
-| [`Footer`](#footer) | Status text, default message, size grip, action buttons |
-| [`CollapsableGroup`](#collapsablegroup) | Collapsible section, persisted expand state |
-| [`ColorSwatch`](#colorswatch) | Color picker, `colorChanged` signal |
-| [`ProgressBar`](#progressbar) | `started`, `progressChanged`, `finished`, `cancelled` |
-| [`MessageBox`](#messagebox) | Styled, HTML content |
-| [`Region`](#region) | Layout region (shown on mouse-over) |
-| [`Separator`](#separator) | Visual divider |
-| [`AttributeWindow`](#attributewindow) | Popup attribute editor (Menu-based) |
-| [`ExpandableList`](#expandablelist) | Tree-in-a-combo with cascading sublists |
-| [`WidgetComboBox`](#widgetcombobox) | ComboBox holding arbitrary widgets |
-| [`ToolBox`](#toolbox) | Enhanced tabbed container |
-| [`WindowPanel`](#windowpanel) | Header / body / Footer window shell |
-| [`TextViewBox`](#textviewbox) | Read-only rich-text viewer window |
-| [`TextEditLogHandler`](#texteditloghandler) | Python `logging.Handler` routing logs into a TextEdit |
-| [`ScriptOutput`](#scriptoutput) | Host-agnostic syntax-highlighted console |
-| [`ImageView`, `CompareView`](#imageview-and-compareview) | An image to inspect (zoom about the cursor, pan, overlays, a wipe); two images compared (split, side by side, blink, one alone) |
-| [`MenuButton`](MARKING_MENU.md) | Marking-menu navigation button — covered in [MARKING_MENU.md](MARKING_MENU.md) |
-
-Complex packages:
-
-| Package | What it provides |
-|:---|:---|
-| [`sequencer/`](#sequencer-package) | Full video/animation timeline — `SequencerWidget`, `ClipData`, `TrackData`, `ScrubPlayer`, keyframes, markers, transport controls |
-| [`editors/`](#editors-package) | `EditorPanel`, `StyleEditor`, `ColorMappingEditor`, `ShortcutEditor`, `SwitchboardBrowser`, `PresetEditor` — exposed via `sb.editors` |
-| [`delegates/`](#delegates) | Item delegates — icon centering, in-cell choice/shortcut capture, row-selection border, a number as a bar |
-| [`marking_menu/`](MARKING_MENU.md) | Radial gesture menu — see dedicated doc |
-| [`optionBox/`](#option-box-system) | Pluggable option system — `ClearOption`, `BrowseOption`, `PinValuesOption`, `RecentValuesOption`, `OptionMenuOption`, `ContextMenuOption`, `ActionOption`, `MenuOption` |
+Each widget's section below says what it adds over its Qt base; [the feature list](features.md#the-widget-set) gives each in a line. The larger packages have sections of their own: the [sequencer](#sequencer-package), the [editors](#editors-package) and the [delegates](#delegates); the [marking menu](marking_menu.md) and the [option box](option_box.md) have pages.
 
 ---
 
@@ -313,7 +269,7 @@ Common pattern — coalesce rapid edits, disable mid-edit emissions:
 
 ```python
 def spn_start_init(self, widget):
-    widget.debounce = 400              # slot-level debounce — see SLOTS.md
+    widget.debounce = 400              # slot-level debounce — see slots.md
     widget.setKeyboardTracking(False)
 ```
 
@@ -383,6 +339,8 @@ item = tree.create_item([path])
 tree.set_cell_tail(item, 0, path.rindex("|") + 1)  # "PUMP|HOUSING|" faded, "ACCESS_PANEL" whole
 ```
 
+Drag to reparent works on any `QTreeWidget` that allows `InternalMove`: `TreeDragReparentFilter(tree, reparent_callback=fn).install(tree)` (parented to the tree, which keeps it alive) relays a middle-button drag as a left one, so Qt's own drag and drop moves the items, and after every drop, middle or left, calls `fn([(item, new_parent), ...])` once, on the next turn of the event loop (`new_parent` is `None` at the top level). The host mirrors the moves in its own model; rebuilding the tree in the callback is safe.
+
 ## TableWidget
 
 ```python
@@ -412,7 +370,7 @@ widget.edit_cell_as(row, 1, os.path.basename(path), lambda name: self._rename(pa
 
 ### Column config
 
-`TreeWidget` and `TableWidget` share one header option, `enable_column_config(settings=None, settings_key=None, locked=(), reorderable=False, hidden_by_default=(), default_order=())` + `restore_column_state()`: right-click the header for a checkable row per column, in the order the view shows them (ticked while shown); the last visible column and any `locked` ones can't be hidden; sections drag to reorder; the layout is saved on every change (`hidden_columns`, `column_order` under the `settings_key` branch) and applied by `restore_column_state()` once the headers are set. The option is `ColumnConfig` ([column_config.py](../uitk/widgets/column_config.py)), which attaches the same way to any plain `QTableWidget` / `QTreeWidget` (labels come from the model's header data):
+`TreeWidget` and `TableWidget` share one header option, `enable_column_config(settings=None, settings_key=None, locked=(), reorderable=False, hidden_by_default=(), default_order=())` + `restore_column_state()`: right-click the header for a checkable row per column, in the order the view shows them (ticked while shown); the last visible column and any `locked` ones can't be hidden; sections drag to reorder; the layout is saved on every change (`hidden_columns`, `column_order` under the `settings_key` branch) and applied by `restore_column_state()` once the headers are set. The option is `ColumnConfig` ([column_config.py](../../uitk/widgets/column_config.py)), which attaches the same way to any plain `QTableWidget` / `QTreeWidget` (labels come from the model's header data):
 
 ```python
 ColumnConfig.attach(table, settings=settings, settings_key="columns", locked=[0]).restore()
@@ -435,7 +393,7 @@ A column's width behavior stays with the column wherever it goes. One that takes
 
 ### Row tags
 
-`TreeWidget` and `TableWidget` share a second option, `enable_row_tags(settings=None, settings_key=None, defaults=None)` (the tree adds `inherit=True`): a color tag per row, shown as a slim strip down the view's left edge, set from a row of quick-pick swatches in the context menu. The option is `RowTags` ([row_tags.py](../uitk/widgets/row_tags.py)), which attaches the same way to any plain `QTreeView` / `QTableView`:
+`TreeWidget` and `TableWidget` share a second option, `enable_row_tags(settings=None, settings_key=None, defaults=None)` (the tree adds `inherit=True`): a color tag per row, shown as a slim strip down the view's left edge, set from a row of quick-pick swatches in the context menu. The option is `RowTags` ([row_tags.py](../../uitk/widgets/row_tags.py)), which attaches the same way to any plain `QTreeView` / `QTableView`:
 
 ```python
 tags = tree.enable_row_tags(settings=settings, settings_key="row_tags")
@@ -449,7 +407,7 @@ A tag is a palette *slot* (`tag1`..`tag8`, `ptk.Palette.tags()` unless `defaults
 
 ## Menu
 
-The workhorse — a full standalone widget, not just a `QMenu`. See [uitk/widgets/menu.py](../uitk/widgets/menu.py) for the facade (construction, the show / hide lifecycle, placement); the rest is one collaborator per concept in [`widgets/menu_parts/`](../uitk/widgets/menu_parts/__init__.py) — layout and chrome, items, the trigger hook and `hide_on_trigger`, `hide_on_leave` and the transient family, the popup window and input grab, the Menu Actions section, persistent mode, item registration — each owning its state and holding the menu, so `Menu.<member>` stays the one surface. A subclass overrides the menu's real methods (the public surface, the Qt virtuals and slots, `add` and the private hooks the class comment lists); a forwarded private name reads, writes and instance-patches its part's member. Its popup mechanics — the screen clamp, the promotion to a frameless popup window, and the dismiss-on-host-move watcher — come from the popup kit [`widgets/popup/`](../uitk/widgets/popup/__init__.py), shared with `ExpandableList` flyouts, `MainWindow` and the option-box value popups.
+The workhorse — a full standalone widget, not just a `QMenu`. See [uitk/widgets/menu.py](../../uitk/widgets/menu.py) for the facade (construction, the show / hide lifecycle, placement); the rest is one collaborator per concept in [`widgets/menu_parts/`](../../uitk/widgets/menu_parts/__init__.py) — layout and chrome, items, the trigger hook and `hide_on_trigger`, `hide_on_leave` and the transient family, the popup window and input grab, the Menu Actions section, persistent mode, item registration — each owning its state and holding the menu, so `Menu.<member>` stays the one surface. A subclass overrides the menu's real methods (the public surface, the Qt virtuals and slots, `add` and the private hooks the class comment lists); a forwarded private name reads, writes and instance-patches its part's member. Its popup mechanics — the screen clamp, the promotion to a frameless popup window, and the dismiss-on-host-move watcher — come from the popup kit [`widgets/popup/`](../../uitk/widgets/popup/__init__.py), shared with `ExpandableList` flyouts, `MainWindow` and the option-box value popups.
 
 ### A search field
 
@@ -479,7 +437,7 @@ widget.menu.add_presets = True         # Preset combo + option-box toolbar (Refr
 widget.menu.presets.preset_dir = "~/.myapp/presets"  # custom preset dir
 ```
 
-**Restore Defaults** speaks the grammar every defaults control shares ([`ResetGesture`](../uitk/managers/reset_gesture.py)): **Click** resets the menu's fields to their defaults (saved, else factory); **Shift + Click** makes the current values the defaults (persisted by the window's `StateManager.save_defaults`); **Ctrl + Shift + Click** forgets them — back to factory. The tooltip teaches it, the button text previews the action while a modifier is held, and the result flashes on the button. A per-field `ResetOption` uses the same grammar plus its Alt/Ctrl bypass. To give any button it: `ResetGesture(button, state=window.state, widgets=fields)`.
+**Restore Defaults** speaks the grammar every defaults control shares ([`ResetGesture`](../../uitk/managers/reset_gesture.py)): **Click** resets the menu's fields to their defaults (saved, else factory); **Shift + Click** makes the current values the defaults (persisted by the window's `StateManager.save_defaults`); **Ctrl + Shift + Click** forgets them — back to factory. The tooltip teaches it, the button text previews the action while a modifier is held, and the result flashes on the button. A per-field `ResetOption` uses the same grammar plus its Alt/Ctrl bypass. To give any button it: `ResetGesture(button, state=window.state, widgets=fields)`.
 
 ### Layout & behavior flags
 
@@ -541,7 +499,7 @@ keyboard chips, `hl(text, color)` for inline color highlights.
 **Pin vs hide is a handler decision, not a per-panel one.** Which dismissal
 button a window carries is its *window persistence* mode, owned by `UiHandler`
 and editable per window in the UI Browser (see
-[API_REFERENCE.md § Window persistence](API_REFERENCE.md#window-persistence)).
+[Handlers § Window persistence](handlers.md#window-persistence)).
 A panel's own `config_buttons(...)` in `header_init` still sets its **default**
 — the handler only swaps `pin`/`hide` on it when the user made an explicit
 choice, leaving `refresh` and everything else intact.
@@ -636,7 +594,7 @@ dicts as `option_box.set_action(states=...)`: optional `icon`/`color`/
 creation and cycle on click; sync to app-owned state via
 `btn.icon_states.current_state = i`. State colors are *pinned* — theme
 sweeps never repaint them (see
-[`IconStates`](../uitk/widgets/mixins/icon_states.py)).
+[`IconStates`](../../uitk/widgets/mixins/icon_states.py)).
 
 A dry run's Apply is `FooterApply(footer, on_apply, text="Apply", tooltip=..., note=None)`
 (same module): `arm(commit, note=None)` holds the call that would commit what the
@@ -662,7 +620,7 @@ a decorative one.
 
 ## CollapsableGroup
 
-Checkable `QGroupBox` that shows/hides its contents. Collapse state persists via `SettingsManager` (keyed `CollapsableGroup/<objectName>/checked`; disable with `restore_state = False`). State is settled before window geometry restore — see [CHANGELOG.md entry](../CHANGELOG.md) for the settling rationale.
+Checkable `QGroupBox` that shows/hides its contents. Collapse state persists via `SettingsManager` (keyed `CollapsableGroup/<objectName>/checked`; disable with `restore_state = False`). State is settled before window geometry restore — see [CHANGELOG.md entry](../../CHANGELOG.md) for the settling rationale.
 
 ```python
 def output_group_init(self, widget):
@@ -709,7 +667,7 @@ A `QWidget` that becomes visible on mouse-over. Used by `MarkingMenu` to define 
 
 ## AttributeWindow
 
-`uitk/widgets/attribute_window.py` — a `Menu`-based popup editor for inspecting and modifying an object's attributes. Pass the target `obj` plus optional `get_attribute_func` / `set_attribute_func` callables to adapt any backend; populate with `add_attributes(attributes)`. Editor widgets are chosen per value kind by the registry in [`bridge/spec.py`](../uitk/bridge/spec.py) (bool / int / float / str / choice / path / file_list). Labels can be checkable (`checkable=True`, `single_check=True`).
+`uitk/widgets/attribute_window.py` — a `Menu`-based popup editor for inspecting and modifying an object's attributes. Pass the target `obj` plus optional `get_attribute_func` / `set_attribute_func` callables to adapt any backend; populate with `add_attributes(attributes)`. Editor widgets are chosen per value kind by the registry in [`bridge/spec.py`](../../uitk/bridge/spec.py) (bool / int / float / str / choice / path / file_list). Labels can be checkable (`checkable=True`, `single_check=True`).
 
 Signals: `labelToggled(str, bool)`, `valueChanged(str, object)`, `refreshRequested()`.
 
@@ -763,7 +721,7 @@ Enhanced `QToolBox`. `.add(widget, text, icon=None)`.
 
 ## ImageView and CompareView
 
-`ImageView` ([image_view.py](../uitk/widgets/image_view.py)) is an image to inspect: the wheel zooms
+`ImageView` ([image_view.py](../../uitk/widgets/image_view.py)) is an image to inspect: the wheel zooms
 about the cursor, the middle button (or Space and the left button) pans, a double-click fits.
 `set_image` takes a `QImage`, a `QPixmap`, or a numpy array (`uint8`, or float 0..1). Shapes drawn
 over it are plain values in image pixels -- `set_overlays([{"key", "points", "closed", "color",
@@ -780,7 +738,7 @@ polygon's corners. A new tool subclasses `ImageTool` (`press` / `move` / `releas
 answering True when the shape is done, `preview`, `result`) and registers with
 `ImageView.register_tool(name, tool)`.
 
-`CompareView` ([compare_view.py](../uitk/widgets/compare_view.py)) compares image A with image B:
+`CompareView` ([compare_view.py](../../uitk/widgets/compare_view.py)) compares image A with image B:
 `set_images(a, b)`, `set_labels(...)`, `set_mode()` one of `split` (B wiped over A), `side` (zoomed
 and panned together), `blink` (B while Space is held), `a`, `b`. A third picture -- a difference --
 is the caller's to make and show as A.
@@ -789,11 +747,11 @@ is the caller's to make and show as A.
 
 Themed top-level window shell with a `Header` / body / `Footer` layout — the base for standalone uitk windows (the [`EditorPanel` family](#editors-package) extends it). Subclasses populate `body_layout`; the header buttons, status text, and size-gripped footer come standard. `persist_geometry(settings)` opts in to saving/restoring window geometry; `WindowPanel.icon_button(...)` is a static icon-button helper (disabled, only its glyph fades; `closes=True` hovers red, like the header's own close button). Rows are added the way a `Menu` adds items: `panel.add(...)` places one in the panel's form (`panel.form`, a `FormRows`) and exposes it as `panel.<objectName>`; `clear_rows()` drops them and their names.
 
-See [uitk/widgets/windowPanel.py](../uitk/widgets/windowPanel.py) (`WindowPanel`).
+See [uitk/widgets/windowPanel.py](../../uitk/widgets/windowPanel.py) (`WindowPanel`).
 
 ### FormRows
 
-`FormRows` ([form_rows.py](../uitk/widgets/form_rows.py)) is that form region as a widget any layout can hold -- a page of a stacked panel, a section of a Switchboard window. `add(x, label=None, hint=None, tooltip=None, companions=(), label_align=None, **setters)` takes a widget-class name, an instance or a class, applies setter-style kwargs and signal connections, and places a row: caption on the left (every caption in one column), the field on the right, *companions* sharing the field's cell and graying out with it. A named widget is exposed as `rows.<objectName>`; `clear_rows()` drops rows and names; `add_section(title)` adds a fold (see [CollapsableGroup](#collapsablegroup)).
+`FormRows` ([form_rows.py](../../uitk/widgets/form_rows.py)) is that form region as a widget any layout can hold -- a page of a stacked panel, a section of a Switchboard window. `add(x, label=None, hint=None, tooltip=None, companions=(), label_align=None, **setters)` takes a widget-class name, an instance or a class, applies setter-style kwargs and signal connections, and places a row: caption on the left (every caption in one column), the field on the right, *companions* sharing the field's cell and graying out with it. A named widget is exposed as `rows.<objectName>`; `clear_rows()` drops rows and names; `add_section(title)` adds a fold (see [CollapsableGroup](#collapsablegroup)).
 
 ```python
 rows = FormRows(page)
@@ -805,7 +763,7 @@ rows.spn_frames.value()
 
 ### ModelBinding
 
-`ModelBinding(read, write, applying=None)` ([managers/model_binding.py](../uitk/managers/model_binding.py)) keeps widgets in step with a model uitk never sees -- a scene setting, a record a build reads -- reached only through two callables: `read()` returns the model's values as a mapping, `write(field, value)` stores one. `bind(field, widget, getter=None, setter=None, signal=None)` binds a widget (its edit signal comes from `signal`, the widget's own `state_signal`, or its type; `getter` / `setter` convert between widget and model terms). A bound widget opts out of state restore, since the model owns its value. An edit writes the model; `refresh()` fills every widget from it and writes nothing back. Hook `refresh` to the model's change events: a refresh the model announces while one of the binding's own writes is landing is skipped, and a model that cannot be read is logged and leaves the widgets as they are. With `applying` (a context manager, such as the window's `ui.state.suppress_save`), a refresh runs inside it with the widgets' signals flowing; without, each widget's signals are blocked while it is filled.
+`ModelBinding(read, write, applying=None)` ([managers/model_binding.py](../../uitk/managers/model_binding.py)) keeps widgets in step with a model uitk never sees -- a scene setting, a record a build reads -- reached only through two callables: `read()` returns the model's values as a mapping, `write(field, value)` stores one. `bind(field, widget, getter=None, setter=None, signal=None)` binds a widget (its edit signal comes from `signal`, the widget's own `state_signal`, or its type; `getter` / `setter` convert between widget and model terms). A bound widget opts out of state restore, since the model owns its value. An edit writes the model; `refresh()` fills every widget from it and writes nothing back. Hook `refresh` to the model's change events: a refresh the model announces while one of the binding's own writes is landing is skipped, and a model that cannot be read is logged and leaves the widgets as they are. With `applying` (a context manager, such as the window's `ui.state.suppress_save`), a refresh runs inside it with the widgets' signals flowing; without, each widget's signals are blocked while it is filled.
 
 ```python
 binding = ModelBinding(read=lambda: store.recipe.to_dict(),
@@ -821,7 +779,7 @@ binding.refresh()
 
 Read-only rich-text viewer window (`WindowPanel` subclass) whose parameters mirror `MessageBox` where they overlap. `setText` / `append_text` fill the body, `setStandardButtons("Ok", "Cancel", …)` adds a `QDialogButtonBox` from MessageBox-style names, and `clicked_button` reports which one closed it. Supports monospace and no-wrap modes for log/tabular content.
 
-See [uitk/widgets/textViewBox.py](../uitk/widgets/textViewBox.py) (`TextViewBox`).
+See [uitk/widgets/textViewBox.py](../../uitk/widgets/textViewBox.py) (`TextViewBox`).
 
 ## TextEditLogHandler
 
@@ -841,61 +799,17 @@ logger.addHandler(TextEditLogHandler(self.ui.txt_output))
 
 ---
 
-## Option box system
-
-`uitk/widgets/optionBox/` — a pluggable action system attached to input widgets via `.option_box`.
-
-Each option is a class extending `BaseOption` or `ButtonOption`. Multiple options can be combined.
-
-| Option | What it does |
-|:---|:---|
-| `ClearOption` | Clear button for text input |
-| `BrowseOption` | Opens a file / dir dialog, sets result on widget |
-| `RecentValuesOption` | The field's last-N values with pins on top; a pin can be named, so a rule reads as a plain name ([details](../uitk/widgets/optionBox/README.md#recentvaluesoption--pinvaluesoption)) |
-| `PinValuesOption` | The same popup with pins only (no history) |
-| `OptionMenuOption` | Static dropdown of (label, callback) pairs |
-| `ContextMenuOption` | Dynamic menu — provider callable returns items based on widget state |
-| `ActionOption` | Generic icon button triggering any callback |
-| `MenuOption` | Button that opens a pre-built `Menu` instance |
-
-Further options ship in [`optionBox/options/`](../uitk/widgets/optionBox/options/): `ValueOption` (inline editable value field), `AffixOption` (Auto/Suffix/Prefix picker; `noun="Material"` keeps the field's placeholder and tooltip on the mode, `"Material Prefix"`, each mode naming its own through `AffixMode.placeholder`), `ResetOption` (reset-to-default with bypass toggle), `DisableOption`, `FilterOption`, `ToggleOption`, `ChoiceOption` (a filter facet: an icon button picking one value from a popup, tinted while it narrows; `multi=True` picks several, `exclude=True` makes it a show list whose ticked rows are shown, and `ChoiceOption.Section(caption)` captions a group of rows).
-
-Basic usage via the manager (auto-patched):
-
-```python
-def txt_path_init(self, widget):
-    widget.option_box.enable_clear()                         # ClearOption shorthand
-    widget.option_box.set_action(self.browse, icon="folder") # ActionOption shorthand
-```
-
-`set_action(...)`, `add_action(...)` (one more button, replacing none) and `ActionOption(...)` take `hide_when_empty=True` for an action that does nothing on an empty field (a search, a rename): the button shows only while the field holds a value, as the clear button does.
-
-Plugin-style for custom combinations:
-
-```python
-from uitk import OptionBox, ClearOption, ActionOption
-
-clear = ClearOption(line_edit)
-action = ActionOption(callback=self.browse, icon="folder", tooltip="Browse...")
-container = OptionBox(options=[clear, action]).wrap(line_edit)
-layout.addWidget(container)
-```
-
-See [uitk/widgets/optionBox/README.md](../uitk/widgets/optionBox/README.md) for the full option catalog, custom-option authoring, and the backward-compat shim.
-
----
-
 ## Delegates
 
 `uitk/widgets/delegates/` — reusable `QStyledItemDelegate`s for item views (the [Shortcut editor](#shortcut--command-registry) and `ColorMappingEditor` are built on them):
 
 | Delegate | What it does |
 |:---|:---|
-| `RowSelectionBorderDelegate` | Paints a 1 px row-spanning selection border instead of the per-cell fill ([row_selection.py](../uitk/widgets/delegates/row_selection.py)) |
-| `CenteredIconActionDelegate` | Centers an icon-only "action cell" while preserving the row-selection border — Qt's default decoration placement is left-aligned and offset by `::item` padding ([centered_icon.py](../uitk/widgets/delegates/centered_icon.py)) |
-| `ChoiceCaptureDelegate` | Edits a cell via an in-cell dropdown; `ChoiceCaptureDelegate.install_choice_capture(table, column, choices, on_capture)` wires it in one call ([choice_capture.py](../uitk/widgets/delegates/choice_capture.py)) |
-| `ShortcutCaptureDelegate` | Edits a cell via in-cell key-chord capture; `ShortcutCaptureDelegate.install_shortcut_capture(table, column, on_capture)` wires it ([shortcut_capture.py](../uitk/widgets/delegates/shortcut_capture.py)) |
-| `ValueBarDelegate` | Draws a cell's number as a bar between `minimum` and `maximum` -- `scale="linear"` or `"log"` (equal ratios, equal lengths), a solid `color` or a `gradient` track the value marks, a `ghost_role` holding a second value drawn as a dashed marker (a proposed value beside the current); the view's own selection is drawn under it, and a double-click still types a value ([value_bar.py](../uitk/widgets/delegates/value_bar.py)) |
+| `RowSelectionBorderDelegate` | Paints a 1 px row-spanning selection border instead of the per-cell fill ([row_selection.py](../../uitk/widgets/delegates/row_selection.py)) |
+| `CenteredIconActionDelegate` | Centers an icon-only "action cell" while preserving the row-selection border — Qt's default decoration placement is left-aligned and offset by `::item` padding ([centered_icon.py](../../uitk/widgets/delegates/centered_icon.py)) |
+| `ChoiceCaptureDelegate` | Edits a cell via an in-cell dropdown; `ChoiceCaptureDelegate.install_choice_capture(table, column, choices, on_capture)` wires it in one call ([choice_capture.py](../../uitk/widgets/delegates/choice_capture.py)) |
+| `ShortcutCaptureDelegate` | Edits a cell via in-cell key-chord capture; `ShortcutCaptureDelegate.install_shortcut_capture(table, column, on_capture)` wires it ([shortcut_capture.py](../../uitk/widgets/delegates/shortcut_capture.py)) |
+| `ValueBarDelegate` | Draws a cell's number as a bar between `minimum` and `maximum` -- `scale="linear"` or `"log"` (equal ratios, equal lengths), a solid `color` or a `gradient` track the value marks, a `ghost_role` holding a second value drawn as a dashed marker (a proposed value beside the current); the view's own selection is drawn under it, and a double-click still types a value ([value_bar.py](../../uitk/widgets/delegates/value_bar.py)) |
 
 Both capture delegates emit `captured(int, int, str)` (row, column, value) and have `Bordered*` variants that mix in the row-selection border.
 
@@ -907,20 +821,20 @@ Both capture delegates emit `captured(int, int, str)` (row, column, value) and h
 
 Capabilities, with the key `SequencerWidget` API:
 
-- **Tracks & clips** — `add_track`, `remove_track`, `add_clip`, `remove_clip`, `swap_clips`, `get_clip` / `get_track`, `tracks()` / `clips()`, `selected_clips()`; clip lock/rename via `set_clip_locked` / `set_clip_label`. A track label's right-click menu -- Hide / Delete (`track_hidden` / `track_deleted`), the host's rows (`track_menu_requested`), Show Hidden (`set_hidden_tracks`, `track_shown`) -- is built by `TrackHeaderWidget.add_track_actions(menu, names)`, which the graph editor's outline shares. Data records are the `ClipData` / `TrackData` / `MarkerData` dataclass-style types in [`_data.py`](../uitk/widgets/sequencer/_data.py).
+- **Tracks & clips** — `add_track`, `remove_track`, `add_clip`, `remove_clip`, `swap_clips`, `get_clip` / `get_track`, `tracks()` / `clips()`, `selected_clips()`; clip lock/rename via `set_clip_locked` / `set_clip_label`. A track label's right-click menu -- Hide / Delete (`track_hidden` / `track_deleted`), the host's rows (`track_menu_requested`), Show Hidden (`set_hidden_tracks`, `track_shown`) -- is built by `TrackHeaderWidget.add_track_actions(menu, names)`, which the graph editor's outline shares. Data records are the `ClipData` / `TrackData` / `MarkerData` dataclass-style types in [`_data.py`](../../uitk/widgets/sequencer/_data.py).
 - **Keyframes & expanded tracks** — `expand_track` / `collapse_track` / `toggle_track_expanded` show per-attribute sub-rows (`sub_row_provider` supplies them); key edits emit `keys_moved`, `keys_deleted`, `key_selection_changed`; a right-click emits `key_menu_requested(menu, groups)` (add actions before it opens; the widget adds none of its own -- Delete is the shortcut, so a consumer that adds nothing gets no menu) -- while any key is selected it opens anywhere over the tracks, not only on a dot (`show_key_menu(global_pos)`; the ruler and the lanes keep their own menus, and a right-click never disturbs the selection its menu acts on), and `selected_keys()` / `select_keys(wanted)` read and restore the key selection. A locked or read-only clip (`ClipItem.keys_editable`) takes no key edits at all -- no drag, no tangent handles, no Delete -- though its keys still select. A selected key shows its tangent handles, painted by its clip from the `curve_preview` control points; the grab points at their ends are draggable (the OUT handle stays after its key, the IN handle before it) and reshape the preview live. A drag carries the whole key SELECTION -- every selected key's handle on that side moves with it -- and the release emits `keys_tangent_dragged([(clip_id, [(time, dt, dv), ...]), ...], side, broken)`: one handle vector per key in curve units (frames, value) for the consumer to turn into a tangent, as ONE payload so the gesture is one undo step. An unbroken key's other side swings with the dragged one (reversed, keeping its own length -- or its time offset, when the preview's `weighted` key says the curve stores an angle alone) as the drag happens -- a preview of what the host writes, not a second edit; a broken key, or one the drag is breaking, keeps it put. The modifiers, read on every move rather than at release: `Ctrl` isolates the grabbed key, `Shift` gives every selected key that exact vector instead of the same nudge, `Alt` breaks the tangent (handle lines dotted while held; `Shift` means MATCH here, so it raises no key scale box). A key flagged in the preview's optional `broken` list (one bool per key) draws its handle lines dotted, the Graph Editor's mark for independent tangents. A curve's flat spans -- holding one value end to end within `CurveUtils.FLAT_TOLERANCE` (`segment_is_flat`; a step's hold too) -- draw dashed while `mark_flat_spans` is on (the default; Display > Mark Flat Spans in the tracks' and the graph's Options, one setting), on the clips' curves, the rows' background curves and the graph alike, so a span that only nearly holds -- solid -- reads apart from one that holds; `build_curve_path(flats=)` hands those spans back apart and `stroke_curve` draws both.
 - **Row density** — `row_metrics` takes a `RowMetrics` (`RowMetrics.preset("standard")` / `"compact"`; frozen: `track_height`, `sub_row_height`, `padding`, `key_style`). The scene rows (`_iter_rows`) and the header labels (`TrackHeaderWidget.apply_metrics`) read the same instance, so they stay level; `sub_row_height` is a shortcut onto it. `key_style="flat"` puts every sub-row key on the row's center line with no curve, no background curve and no tangent handles, and an object row draws its clip data's `summary_times` as ticks (painted only -- never a snap or navigation target).
-- **Editors** — the track area is a content layer, swappable without touching the rest: the widget is the kernel (time axis, ruler and its lanes, playhead, markers, transport, shortcut legend) and an editor ([`_editor.py`](../uitk/widgets/sequencer/_editor.py) `SequencerEditor`) owns what draws under the header, its header page, its key bindings and gestures, and the tracks-zone mouse, wheel and menu events it accepts (the kernel keeps the rest). `register_editor(name, factory)` (lazy; a factory is a `uitk.SequencerEditor` subclass or a callable building one), `set_editor(name)`, `editor(name)`, `editor_names()`, `active_editor`; `editor_changed(str)` on a switch, which never emits a key or clip selection change. `TrackEditor` (`"tracks"`) is the default -- the clips and keys above; `"graph"` is built in. `frame_time_range(t0, t1, fit_values=True)` frames time and asks the active editor to fit its own vertical axis; `content_rebuilt()` fires once at the outermost `bulk_updates` exit, so a host that rebuilds while another editor shows can follow. Host-facing replacements for reaching into internals: `viewport_state()` / `restore_viewport_state()`, `refresh()`, `shortcut_manager`, `context_entries(t)`. Each editor carries its own settings: `add_option(key, label, getter, setter, tooltip, section="")` / `options()`, listed by the header pane's **Options** band -- a pinned strip level with the ruler and its lanes (rows scroll under it), one `WidgetComboBox` the pane's full width whose rows are the active editor's checkboxes under their sections' titles (unsectioned first; read again each time it opens, and never picked, so it always reads "Options"), so a view's settings never cost the pane's room (a host adds its own: the shot sequencer's Show Internal Holds is a track-editor row). `key_times()` lets an editor feed next / previous key (the graph: its displayed curves' keys), and `time_bounds()` widen the timeline's scroll extent to its own content (the graph: its curves' keys, so A and a pan reach keys past every clip). A range bound dragged with Alt resizes about the range's center.
-- **Graph editor** — `editor("graph")` ([`_graph_editor.py`](../uitk/widgets/sequencer/_graph_editor.py) `GraphEditor`) draws `pythontk.KeyCurve`s in value space under the kernel's ruler and lanes, with a curve outline (object > attribute) as its header page. Data in, plain values: `set_outline([{id, label, children: [{curve_id, label, color}]}])`, `set_curve_provider(callable(curve_ids) -> [KeyCurve])`, `set_tangent_types([(id, label)])`, `offers_weighting` (off drops the weighting rows: a host whose handles always carry their length); `refresh(curve_ids=None)` re-reads (a requested id the provider no longer returns is dropped), `invalidate(curve_ids)` re-reads the shown ones and forgets the cached rest, `focus_objects(ids)` shows those objects' curves (a host following its own selection while `auto_load` is on; a curve isolated within the same objects stays isolated); `focus_range` (the host's working span), veiled outside while `dim_outside`; `live` raises `curves_previewed([(curve_id, KeyCurve)])` mid-drag and `preview_cancelled()` when a live drag ends with no edit, so a host can show a drag in its scene before the release commits it. Edits out, one signal each, written by the host on release: `keys_edited([(curve_id, [(t, dt, dv)])])`, `tangents_edited`, `keys_deleted`, `keys_inserted`, `tangent_type_requested`, `tangents_broken`, `weighted_requested`, `infinity_requested`, `key_selection_changed`. Maya's Graph Editor grammar: click / box select (Shift toggles, Ctrl removes, Ctrl+Shift adds), a click on a curve between keys selecting all its keys (a drag from it still boxes); LMB-drag on a key or MMB-drag moves in time and value, Shift locks the axis (also mid-drag), time snaps to `snap_interval` (Ctrl: whole frames); with two or more keys selected a frame scales them (edge about the opposite edge, corner both axes, Alt about the center); tangent handles drag (Alt breaks, Shift matches the vector across the selection); Alt+MMB pans (Alt+Shift: one axis), Alt+RMB zooms per axis, Ctrl+Alt+drag zooms to a box (dragged right to left, out), the wheel zooms (Ctrl time only, Shift value only); A frames all, F the selected keys (none: the active range, `frame_range`, as on first show), Delete, I inserts at the playhead, double-click on a curve inserts there; a move or scale shows its frame / value / factor beside the cursor. The header page is a filter and the outline only -- the Options band holds Display (Normalize, Show Infinity, Dim Outside Range, Mark Flat Spans) and Behavior (Auto Load Selected, Live Update), also on the right-click menu beside Frame Range / Selection / All -- so the pane narrows freely. Keys draw as solid dots; a stepped span's vertical jump draws dotted in its curve's color, as Maya's does (`CurveUtils.build_curve_path(risers=)` hands the jumps back apart). Flat spans draw dashed, as on the track rows (`mark_flat_spans`). An outline row's right-click menu is a track label's: it selects the row as a label does, offers Select Keys (`select_curve_keys`), then an object row has the track menu itself (`TrackHeaderWidget.add_track_actions`, the object named by its outline `id`) and a curve row Hide Curve, the host's `track_menu_requested` rows for its object, and Show Hidden Curves; the empty pane brings hidden curves and tracks back. Painting covers only the spans on screen, so a long bake costs what is visible.
+- **Editors** — the track area is a content layer, swappable without touching the rest: the widget is the kernel (time axis, ruler and its lanes, playhead, markers, transport, shortcut legend) and an editor ([`_editor.py`](../../uitk/widgets/sequencer/_editor.py) `SequencerEditor`) owns what draws under the header, its header page, its key bindings and gestures, and the tracks-zone mouse, wheel and menu events it accepts (the kernel keeps the rest). `register_editor(name, factory)` (lazy; a factory is a `uitk.SequencerEditor` subclass or a callable building one), `set_editor(name)`, `editor(name)`, `editor_names()`, `active_editor`; `editor_changed(str)` on a switch, which never emits a key or clip selection change. `TrackEditor` (`"tracks"`) is the default -- the clips and keys above; `"graph"` is built in. `frame_time_range(t0, t1, fit_values=True)` frames time and asks the active editor to fit its own vertical axis; `content_rebuilt()` fires once at the outermost `bulk_updates` exit, so a host that rebuilds while another editor shows can follow. Host-facing replacements for reaching into internals: `viewport_state()` / `restore_viewport_state()`, `refresh()`, `shortcut_manager`, `context_entries(t)`. Each editor carries its own settings: `add_option(key, label, getter, setter, tooltip, section="")` / `options()`, listed by the header pane's **Options** band -- a pinned strip level with the ruler and its lanes (rows scroll under it), one `WidgetComboBox` the pane's full width whose rows are the active editor's checkboxes under their sections' titles (unsectioned first; read again each time it opens, and never picked, so it always reads "Options"), so a view's settings never cost the pane's room (a host adds its own: the shot sequencer's Show Internal Holds is a track-editor row). `key_times()` lets an editor feed next / previous key (the graph: its displayed curves' keys), and `time_bounds()` widen the timeline's scroll extent to its own content (the graph: its curves' keys, so A and a pan reach keys past every clip). A range bound dragged with Alt resizes about the range's center.
+- **Graph editor** — `editor("graph")` ([`_graph_editor.py`](../../uitk/widgets/sequencer/_graph_editor.py) `GraphEditor`) draws `pythontk.KeyCurve`s in value space under the kernel's ruler and lanes, with a curve outline (object > attribute) as its header page. Data in, plain values: `set_outline([{id, label, children: [{curve_id, label, color}]}])`, `set_curve_provider(callable(curve_ids) -> [KeyCurve])`, `set_tangent_types([(id, label)])`, `offers_weighting` (off drops the weighting rows: a host whose handles always carry their length); `refresh(curve_ids=None)` re-reads (a requested id the provider no longer returns is dropped), `invalidate(curve_ids)` re-reads the shown ones and forgets the cached rest, `focus_objects(ids)` shows those objects' curves (a host following its own selection while `auto_load` is on; a curve isolated within the same objects stays isolated); `focus_range` (the host's working span), veiled outside while `dim_outside`; `live` raises `curves_previewed([(curve_id, KeyCurve)])` mid-drag and `preview_cancelled()` when a live drag ends with no edit, so a host can show a drag in its scene before the release commits it. Edits out, one signal each, written by the host on release: `keys_edited([(curve_id, [(t, dt, dv)])])`, `tangents_edited`, `keys_deleted`, `keys_inserted`, `tangent_type_requested`, `tangents_broken`, `weighted_requested`, `infinity_requested`, `key_selection_changed`. Maya's Graph Editor grammar: click / box select (Shift toggles, Ctrl removes, Ctrl+Shift adds), a click on a curve between keys selecting all its keys (a drag from it still boxes); LMB-drag on a key or MMB-drag moves in time and value, Shift locks the axis (also mid-drag), time snaps to `snap_interval` (Ctrl: whole frames); with two or more keys selected a frame scales them (edge about the opposite edge, corner both axes, Alt about the center); tangent handles drag (Alt breaks, Shift matches the vector across the selection); Alt+MMB pans (Alt+Shift: one axis), Alt+RMB zooms per axis, Ctrl+Alt+drag zooms to a box (dragged right to left, out), the wheel zooms (Ctrl time only, Shift value only); A frames all, F the selected keys (none: the active range, `frame_range`, as on first show), Delete, I inserts at the playhead, double-click on a curve inserts there; a move or scale shows its frame / value / factor beside the cursor. The header page is a filter and the outline only -- the Options band holds Display (Normalize, Show Infinity, Dim Outside Range, Mark Flat Spans) and Behavior (Auto Load Selected, Live Update), also on the right-click menu beside Frame Range / Selection / All -- so the pane narrows freely. Keys draw as solid dots; a stepped span's vertical jump draws dotted in its curve's color, as Maya's does (`CurveUtils.build_curve_path(risers=)` hands the jumps back apart). Flat spans draw dashed, as on the track rows (`mark_flat_spans`). An outline row's right-click menu is a track label's: it selects the row as a label does, offers Select Keys (`select_curve_keys`), then an object row has the track menu itself (`TrackHeaderWidget.add_track_actions`, the object named by its outline `id`) and a curve row Hide Curve, the host's `track_menu_requested` rows for its object, and Show Hidden Curves; the empty pane brings hidden curves and tracks back. Painting covers only the spans on screen, so a long bake costs what is visible.
 - **Playhead & navigation** — `set_playhead`, `step_forward` / `step_backward`, `go_to_next_key` / `go_to_prev_key`, `go_to_start` / `go_to_end`, `frame_range` (the range highlight, else the active range, else every clip; `False` with nothing to frame), `frame_time_range(t_min, t_max)`; `snap_interval` property. `frame_on_first_show` (default `True`) frames the active range once, the first time the widget is shown at a usable size.
 - **Markers** — `add_marker`, `add_marker_at_playhead`, `remove_marker`, `markers()`; a right-click surfaces via `zone_context_menu_requested(zone, time, pos)` once `zone_menu_enabled` is set (`"ruler"`, `"tracks"`, or a lane's layer name).
 - **Range overlays** — `set_range_highlight` (a drag of its bounds emits `range_highlight_changed`; `range_highlight_item` is its scene item, whose `zone_at` / `begin_edge_drag` let a lane offer the same grabs), `add_range_overlay`, `set_active_range`, plus `show_*` toggle properties.
-- **Layers** — a host's vocabulary on the timeline ([`_layer.py`](../uitk/widgets/sequencer/_layer.py) `SequencerLayer`, a protocol: every hook optional, no subclassing): `add_layer(layer)` / `layer(name)`. A layer's lane (`lane_height`, `paint_lane`) stacks under the ruler and the content clears it (`content_span()`); the widget offers it every press after the active editor's, hovers, the legend group under the pointer, and the data it describes itself with to edit -- the legend rows (`legend`), the timeline menu's entries (`context_entries`, keyed), the zone a right-click reports (`menu_zone`) -- plus the range highlight's edge presses its items lie under (`claims_press`), the scroll extent (`time_bounds`, `refresh_extent()`), `relayout` and `clear`. Its scene items go under the track rows (`add_track_item` / `remove_track_item`), built from the widget's own parts, root exports so a slots layer reaches them as `self.sb.X`: `HeldGeometryMixin`, `DraggableItemMixin`, `FrameTooltip`, `MenuUtils`, `PatternRegistry`, `ClipItem`; `timeline` is the view (`time_to_x`, `hit_zone`). tentacle's Shot Sequencer is one: its shot lane, the gaps between shots and their caps, the shot gestures and Ctrl+Shift+Click to switch shots.
-- **Undo/redo** — `undo()` / `redo()` restore internal snapshots; `undo_requested` / `redo_requested` let a host DCC own history instead.
-- **Audio scrub** — `set_audio_source(path, fps)` routes playhead drags through `ScrubPlayer` ([`_scrub_player.py`](../uitk/widgets/sequencer/_scrub_player.py)), a seek-and-grain audio player.
-- **Transport** — `TransportControls` ([`_transport_controls.py`](../uitk/widgets/sequencer/_transport_controls.py)) is a Maya-style 8-button row driving the playhead; pluggable `PlayController` protocol, `ScrubPlayerPlayController` default. Window-level shortcut keys toggle via the `window_shortcuts` property.
+- **Layers** — a host's vocabulary on the timeline ([`_layer.py`](../../uitk/widgets/sequencer/_layer.py) `SequencerLayer`, a protocol: every hook optional, no subclassing): `add_layer(layer)` / `layer(name)`. A layer's lane (`lane_height`, `paint_lane`) stacks under the ruler and the content clears it (`content_span()`); the widget offers it every press after the active editor's, hovers, the legend group under the pointer, and the data it describes itself with to edit -- the legend rows (`legend`), the timeline menu's entries (`context_entries`, keyed), the zone a right-click reports (`menu_zone`) -- plus the range highlight's edge presses its items lie under (`claims_press`), the scroll extent (`time_bounds`, `refresh_extent()`), `relayout` and `clear`. Its scene items go under the track rows (`add_track_item` / `remove_track_item`), built from the widget's own parts, root exports so a slots layer reaches them as `self.sb.X`: `HeldGeometryMixin`, `DraggableItemMixin`, `FrameTooltip`, `MenuUtils`, `PatternRegistry`, `ClipItem`; `timeline` is the view (`time_to_x`, `hit_zone`). tentacle's Shot Sequencer is one: its shot lane, the gaps between shots and their caps, the shot gestures and Ctrl+Shift+Click to switch shots.
+- **Undo/redo** — `undo()` / `redo()` restore clip positions from snapshots, the last 50; `undo_requested` / `redo_requested` let a host DCC own history instead.
+- **Audio scrub** — `set_audio_source(path, fps)` routes playhead drags through `ScrubPlayer` ([`_scrub_player.py`](../../uitk/widgets/sequencer/_scrub_player.py)), a seek-and-grain audio player.
+- **Transport** — `TransportControls` ([`_transport_controls.py`](../../uitk/widgets/sequencer/_transport_controls.py)) is a Maya-style 8-button row driving the playhead; pluggable `PlayController` protocol, `ScrubPlayerPlayController` default. Window-level shortcut keys toggle via the `window_shortcuts` property.
 
-Interaction signals follow the pattern above: `clip_moved(int, float)`, `clips_batch_moved(list)`, `clip_resized`, `clip_selected`, `selection_changed`, `playhead_moved(float)`, `marker_*`, `track_*`, and a generic `app_event(str, object)` bridge — see the signal block at the top of [`_sequencer.py`](../uitk/widgets/sequencer/_sequencer.py) (`SequencerWidget`).
+Interaction signals follow the pattern above: `clip_moved(int, float)`, `clips_batch_moved(list)`, `clip_resized`, `clip_selected`, `selection_changed`, `playhead_moved(float)`, `marker_*`, `track_*`, and a generic `app_event(str, object)` bridge — see the signal block at the top of [`_sequencer.py`](../../uitk/widgets/sequencer/_sequencer.py) (`SequencerWidget`).
 
 Entry point:
 ```python
@@ -939,15 +853,15 @@ Real-world integration: [tentacle's Shot Sequencer panel](https://github.com/m3t
 
 | Class | Purpose |
 |:---|:---|
-| `EditorPanel` | Shared base ([editor_panel.py](../uitk/widgets/editors/editor_panel.py)): a `WindowPanel` with opt-in preset management — subclasses call `init_preset_row(dir_name)` and override `export_preset_data` / `import_preset_data`; save/load/rename/delete delegate to `PresetManager` |
-| `StyleEditor` | Edits global stylesheet variables (color and length tokens) live, with presets ([style_editor.py](../uitk/widgets/editors/style_editor.py)) |
-| `IconEditor` | Picks the drawing an icon shows, across the application or on one button — see [Icon Editor](#icon-editor) below ([icon_editor.py](../uitk/widgets/editors/icon_editor.py)) |
-| `ColorMappingEditor` / `ColorMappingDialog` | Named color-mapping editor — `color_map()` / `apply_color_map()`, `colors_changed(dict)` signal; the dialog wrapper adds header/footer and presets ([color_mapping_editor.py](../uitk/widgets/editors/color_mapping_editor.py)) |
-| `ShortcutEditor` | Edits shortcut and command bindings — see [Shortcut & command registry](#shortcut--command-registry) below ([shortcut_editor/registry_editor.py](../uitk/widgets/editors/shortcut_editor/registry_editor.py)) |
-| `SwitchboardBrowser` | Searchable launcher over every UI registered with a Switchboard — filter by name/tags (the tag strip shows while the search row is hovered or a tag filter is on), launch, hide, open in Designer; right-click the header to show or hide columns (Description, each entry's one-sentence `HandlerEntry.description`, is off by default; `hidden_by_default=` sets another default, and `layout_key=` keeps a browser's columns and window size apart from the UI Browser's; the window reopens at the size it was closed at) ([switchboard_browser/](../uitk/widgets/editors/switchboard_browser/__init__.py)) |
-| `PresetEditor` | Every tool's presets in one window — lock, rename, tag, group into collections, back up, import — see [Preset Editor](#preset-editor) below ([preset_editor.py](../uitk/widgets/editors/preset_editor.py)) |
+| `EditorPanel` | Shared base ([editor_panel.py](../../uitk/widgets/editors/editor_panel.py)): a `WindowPanel` with opt-in preset management — subclasses call `init_preset_row(dir_name)` and override `export_preset_data` / `import_preset_data`; save/load/rename/delete delegate to `PresetManager` |
+| `StyleEditor` | Edits global stylesheet variables (color and length tokens) live, with presets ([style_editor.py](../../uitk/widgets/editors/style_editor.py)) |
+| `IconEditor` | Picks the drawing an icon shows, across the application or on one button — see [Icon Editor](#icon-editor) below ([icon_editor.py](../../uitk/widgets/editors/icon_editor.py)) |
+| `ColorMappingEditor` / `ColorMappingDialog` | Named color-mapping editor — `color_map()` / `apply_color_map()`, `colors_changed(dict)` signal; the dialog wrapper adds header/footer and presets ([color_mapping_editor.py](../../uitk/widgets/editors/color_mapping_editor.py)) |
+| `ShortcutEditor` | Edits shortcut and command bindings — see [Shortcut & command registry](#shortcut--command-registry) below ([shortcut_editor/registry_editor.py](../../uitk/widgets/editors/shortcut_editor/registry_editor.py)) |
+| `SwitchboardBrowser` | Searchable launcher over every UI registered with a Switchboard — filter by name/tags (the tag strip shows while the search row is hovered or a tag filter is on), launch, hide, open in Designer; right-click the header to show or hide columns (Description, each entry's one-sentence `HandlerEntry.description`, is off by default; `hidden_by_default=` sets another default, and `layout_key=` keeps a browser's columns and window size apart from the UI Browser's; the window reopens at the size it was closed at) ([switchboard_browser/](../../uitk/widgets/editors/switchboard_browser/__init__.py)) |
+| `PresetEditor` | Every tool's presets in one window — lock, rename, tag, group into collections, back up, import — see [Preset Editor](#preset-editor) below ([preset_editor.py](../../uitk/widgets/editors/preset_editor.py)) |
 
-They're exposed on the Switchboard via `sb.editors` ([uitk/switchboard/editors.py](../uitk/switchboard/editors.py)) — a lazy, auto-recovering singleton registry. Each editor is named for its window title: `style_editor`, `icon_editor`, `shortcut_editor`, `global_shortcuts` (the ShortcutEditor pinned to its Commands view), `ui_browser`, and `preset_editor`. An unknown name raises `KeyError`:
+They're exposed on the Switchboard via `sb.editors` ([uitk/switchboard/editors.py](../../uitk/switchboard/editors.py)) — a lazy, auto-recovering singleton registry. Each editor is named for its window title: `style_editor`, `icon_editor`, `shortcut_editor`, `global_shortcuts` (the ShortcutEditor pinned to its Commands view), `ui_browser`, and `preset_editor`. An unknown name raises `KeyError`:
 
 ```python
 sb.editors.show("style_editor")          # open / focus by name
@@ -966,7 +880,7 @@ A UI with no icon button is left out until **Hide empty UIs** is turned off in t
 
 Select a row and click an icon in the grid: it shows at once and is kept between sessions. The list and the grid each have their own filter. The arrow on a changed row takes it back. A preset holds the whole map.
 
-The same map from code, `IconManager.icon_map` ([icon_map.py](../uitk/managers/icon_map.py)):
+The same map from code, `IconManager.icon_map` ([icon_map.py](../../uitk/managers/icon_map.py)):
 
 ```python
 from uitk import IconManager
@@ -1004,24 +918,26 @@ lib.apply(plan)
 
 Shortcuts live in two layers; `ShortcutEditor` is the single UI over both.
 
-**Widget-side primitives** — [`uitk/managers/shortcut_manager.py`](../uitk/managers/shortcut_manager.py), usable without a Switchboard:
+**Widget-side primitives** — [`uitk/managers/shortcut_manager.py`](../../uitk/managers/shortcut_manager.py), usable without a Switchboard:
 
 - `GlobalShortcut` — wraps a `QShortcut` for press activation and adds an application-level event filter to reliably detect key **release** (which plain `QShortcut` can't) — for hold-and-release interactions like the marking menu, in hosts (Maya) that swallow key events. Signals: `pressed`, `released`.
-- `ShortcutManager` — per-widget registry: `add_shortcut(key, action, description, context)`, `add_global_shortcut`, `add_shortcuts_batch`, `rebind_shortcut(old, new)`, `get_registry()`; `show_editor()` opens `ShortcutEditor` over a bare manager via `ManagerSwitchboardFacade` ([manager_facade.py](../uitk/widgets/editors/shortcut_editor/manager_facade.py)), which presents the manager as a one-UI Switchboard.
+- `ShortcutManager` — per-widget registry: `add_shortcut(key, action, description, context)`, `add_global_shortcut`, `add_shortcuts_batch`, `rebind_shortcut(old, new)`, `get_registry()`; `show_editor()` opens `ShortcutEditor` over a bare manager via `ManagerSwitchboardFacade` ([manager_facade.py](../../uitk/widgets/editors/shortcut_editor/manager_facade.py)), which presents the manager as a one-UI Switchboard.
 - `host_namespace_suffix(context_tags)` — the settings-key suffix (`"_maya"` / `"_blender"`, `""` standalone) that namespaces persisted bindings per host, shared by the marking-menu binding store and the Switchboard shortcut store so per-DCC overrides can't collide.
 
-**Switchboard-side registry** — [`uitk/switchboard/shortcuts.py`](../uitk/switchboard/shortcuts.py) (`_Shortcuts`, behind the `Switchboard`'s shortcut methods):
+**Switchboard-side registry** — [`uitk/switchboard/shortcuts.py`](../../uitk/switchboard/shortcuts.py) (`_Shortcuts`, behind the `Switchboard`'s shortcut methods):
 
 - Slot shortcuts: decorate a slot with `@Shortcut("Ctrl+S")`; `register_slots_shortcuts(ui, slots_instance)` scans the Slots class, applies user overrides from `ui.settings`, and live-binds. `set_user_shortcut(ui, slot_name, sequence, scope)` persists an override and rebinds the active shortcut.
 - Commands: `register_command(name, callback, sequence=..., scope=...)` registers a UI-less, shortcut-bindable command (listed under the editor's "⌘ Commands" pseudo-UI; may ship unbound, hidden, or non-editable). `set_command_shortcut(name, sequence, scope)` is the command twin of `set_user_shortcut`; an empty sequence unbinds.
 
-**The editor** — `ShortcutEditor` lists both slot bindings (per registered UI) and commands in one table with in-cell key capture, a per-row window/application scope toggle, reset-to-default, view options in the header menu (reveal bindings registered `hidden`; drop UIs with no shortcuts from the target list), and pluggable collision checking (`add_collision_checker`; conflicts are `CollisionConflict` records that can offer a clear action). The `global_shortcuts` editor name opens the same class focused on commands only. Any *non*-Switchboard binding store renders in the same editor via `RegistrySwitchboardFacade` ([registry_facade.py](../uitk/widgets/editors/shortcut_editor/registry_facade.py)) — plain `groups`/`get_entries`/`apply_binding` callables, with optional re-branding (title, UI-column label/combo prefix, default show-all) and a preset row over the provider's own store (`preset_config`); the mayatk/blendertk Macro Manager (`Macros.show_editor()`) is the canonical consumer, and `ManagerSwitchboardFacade` is its thinnest (single-group) configuration.
+**The editor** — `ShortcutEditor` lists both slot bindings (per registered UI) and commands in one table with in-cell key capture, a per-row window/application scope toggle, reset-to-default, view options in the header menu (reveal bindings registered `hidden`; drop UIs with no shortcuts from the target list), and pluggable collision checking (`add_collision_checker`; conflicts are `CollisionConflict` records that can offer a clear action). The `global_shortcuts` editor name opens the same class focused on commands only. Any *non*-Switchboard binding store renders in the same editor via `RegistrySwitchboardFacade` ([registry_facade.py](../../uitk/widgets/editors/shortcut_editor/registry_facade.py)) — plain `groups`/`get_entries`/`apply_binding` callables, with optional re-branding (title, UI-column label/combo prefix, default show-all) and a preset row over the provider's own store (`preset_config`); the mayatk/blendertk Macro Manager (`Macros.show_editor()`) is the canonical consumer, and `ManagerSwitchboardFacade` is its thinnest (single-group) configuration.
 
 ---
 
-## See also
+## Links
 
-- [Slots](SLOTS.md) — how widgets connect to methods
-- [Marking Menu](MARKING_MENU.md) — radial menu built on top of these widgets
-- [Architecture](ARCHITECTURE.md) — how widgets register, why mixins, lifecycle
-- [Cookbook](COOKBOOK.md) — patterns: option_box with browse, preset menus, tree population
+- [Option box](option_box.md): the options any input wears
+- [Slots](slots.md): how widgets connect to methods
+- [Marking menu](marking_menu.md): the radial menu built on these widgets
+- [Handlers](handlers.md): how windows show and persist
+- [Architecture](../design/architecture.md): how widgets register, why mixins, the lifecycle
+- [Cookbook](../COOKBOOK.md): an option box with browse, preset menus, a tree filled from data

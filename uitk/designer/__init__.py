@@ -1,6 +1,6 @@
 # !/usr/bin/python
 # coding=utf-8
-"""Qt Designer integration for uitk's custom widgets.
+"""``python -m uitk.designer``: Qt Designer with uitk's widgets, or another package's.
 
 Exposes :class:`~uitk.designer._designer.DesignerPlugin` — the registrar that
 publishes uitk widgets to Qt Designer's widget box so they can be dragged onto a

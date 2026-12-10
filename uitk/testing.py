@@ -1,6 +1,6 @@
 # !/usr/bin/python
 # coding=utf-8
-"""Test isolation for every suite in the ecosystem — keep test runs off live user state.
+"""The sandbox a test suite runs in, off the user's live state.
 
 uitk's *production* state lives in the real per-user stores: ``QSettings`` (``HKCU\\Software\\uitk``
 on Windows, ``~/.config/uitk`` elsewhere) and the consolidated preset root. Constructing almost any

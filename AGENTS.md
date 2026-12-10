@@ -12,7 +12,7 @@ Shared rules (packs; Claude Code loads them, other agents read them first): [doc
 
 - **PySide6 through `qtpy` only.** `from qtpy import QtWidgets, QtCore, QtGui` — never import `PySide6` (or `PySide2`) directly in widget code; binding names appear only in the `.ui` compile / Designer helpers that must spell them.
 - **snake_case** for Python wrappers. Only use camelCase when overriding Qt methods (e.g. `showEvent`).
-- **No application logic.** uitk names no DCC, product or domain: no Maya attribute names, no shot-system models (stores, manifests) or exporters. (The sequencer is generic NLE widgetry -- tracks, clips, keys, ranges; a domain's marks on the timeline, like the Shot Sequencer's shot lane and gaps, live with the tool's panel in tentacle and plug in as a layer (`SequencerWidget.add_layer`). `bridge/` is the generic UI half of pythontk's handoff kit and speaks only its scope/carrier vocabulary, never a product's.) A widget takes the host's vocabulary as data (the sequencer's channel colors arrive from `ptk.Palette.channels()`); DCC-free Qt that carries domain logic splits — model to a pythontk engine, generic widgetry here, the tool's panel glue in tentacle, its host halves in mayatk / blendertk ([CODE_STANDARD §14](../m3trik/docs/CODE_STANDARD.md)).
+- **No application logic.** uitk names no DCC, product or domain: no Maya attribute names, no shot-system models (stores, manifests) or exporters. (The sequencer is generic NLE widgetry -- tracks, clips, keys, ranges; a domain's marks on the timeline, like the Shot Sequencer's shot lane and gaps, live with the tool's panel in tentacle and plug in as a layer (`SequencerWidget.add_layer`). `bridge/` is the generic UI half of pythontk's handoff kit and speaks only its scope/carrier vocabulary, never a product's.) A widget takes the host's vocabulary as data (the sequencer's channel colors arrive from `ptk.Palette.channels()`); DCC-free Qt that carries domain logic splits — model to a pythontk engine, generic widgetry here, the tool's panel glue in tentacle, its host halves in mayatk / blendertk ([CODE_STANDARD §14](../m3trik/docs/design/CODE_STANDARD.md)).
 - **One build idiom.** A window or panel primitive builds its body as `Menu` does: `add("<WidgetClass>", setObjectName=..., label=..., hint=...)`, setters and signals through `set_attributes`, the widget exposed as `panel.<objectName>`. A declarative layer (`FormPanel`'s `fields=`) is sugar over `add()`, never a new dialect. Name a primitive for its effect in uitk's vocabulary: *state* is a persisted value (`StateManager`), `add()` adds a widget.
 - **No side-effects on import; lazy by default.** Widget classes registered via root `DEFAULT_INCLUDE`; a subpackage `__init__` publishes through `lazy_exports`, never an eager import.
 
@@ -22,7 +22,7 @@ Searched live (`api.search`; MCP `api_search`), never a committed file — rules
 
 ## Docs
 
-Hand-written docs are ledgered in [`docs/DOCMAP.md`](docs/DOCMAP.md) (status, module→doc coverage, backlog); workflow contract: [`docs/MAINTAINING.md`](docs/MAINTAINING.md). After any docs or public-API change: `python ../m3trik/scripts/check_docs.py --root .` must exit 0 (fix-or-ledger, like the parity sweep).
+Docs follow the workspace's docs standard (`m3trik/docs/design/DOCS_STANDARD.md`); after any docs change, `python m3trik/scripts/check_docs.py --workspace .` from the workspace root must exit 0.
 
 ## Test
 
@@ -42,7 +42,7 @@ What a change reaches: `python m3trik/scripts/affected_tests.py <files> --run` (
 ## Architecture
 
 - `uitk/widgets/` — reusable widgets. **Placeable widgets' module filenames are frozen public API**: `.ui` files across the ecosystem reference them as custom-widget headers (`uitk.widgets.pushButton`) — never rename or move one (the grandfathered exception to root's `my_class.py` naming rule; windows/popups Designer never places (`designer_spec`) and new modules elsewhere follow it).
-- `uitk/widgets/mixins/` — capabilities several widgets share: the mixins and the small collaborators they compose (`TooltipPresenter`, `RichTextFormatter`, `CornerSizeGrip`, `IconStates`). A large widget is a facade over collaborators, never a stack of single-use mixins ([CODE_STANDARD §14](../m3trik/docs/CODE_STANDARD.md)). Standalone services live in `uitk/managers/`.
+- `uitk/widgets/mixins/` — capabilities several widgets share: the mixins and the small collaborators they compose (`TooltipPresenter`, `RichTextFormatter`, `CornerSizeGrip`, `IconStates`). A large widget is a facade over collaborators, never a stack of single-use mixins ([CODE_STANDARD §14](../m3trik/docs/design/CODE_STANDARD.md)). Standalone services live in `uitk/managers/`.
 - `uitk/managers/` — service objects (settings, state, values, presets, icons, shortcuts, cursors) consumed compositionally by widgets, handlers, bridge, and Switchboard.
 - `uitk/themes/` — QSS theming: `StyleSheet` engine + `style.qss`.
 - `uitk/switchboard/` — dynamic UI loader; `slots.py`: `Signals` decorator, `SlotWrapper` dispatch.
