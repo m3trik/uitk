@@ -1,5 +1,5 @@
 # coding=utf-8
-"""NLE-style timeline sequencer widget.
+"""The timeline: tracks, clips, keys, markers, the graph editor, audio scrub, transport.
 
 Public API for the sequencer package.  See root ``uitk.__init__`` for
 top-level registration via ``DEFAULT_INCLUDE``.

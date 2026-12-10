@@ -1,8 +1,6 @@
 # Parameter Forms and Panels
 
-Two layers under [`uitk/bridge/`](../uitk/bridge/). **Parameter forms** — `AttributeSpec`, the `KindFactory` registry, `Formatters`, `ParamRegistry` — describe a set of parameters once and build, read and write their widgets; they stand alone (`AttributeWindow` uses them). **Parameter panels** — `ParamPanelSlots` — assemble them into a tool panel: a template picker, the parameter rows, presets, a log and a Run button, for any job that renders a template's parameters and hands them to a process. A DCC bridge (Marmoset, Substance, RizomUV) is one such job; so are the photogrammetry, Unity and WebXR apps.
-
-**Nav**: [← README](README.md) · [Widgets](WIDGETS.md) · [Architecture](ARCHITECTURE.md) · [Cookbook](COOKBOOK.md) · [API](API_REFERENCE.md)
+Two layers under [`uitk/bridge/`](../../uitk/bridge/). **Parameter forms** — `AttributeSpec`, the `KindFactory` registry, `Formatters`, `ParamRegistry` — describe a set of parameters once and build, read and write their widgets; they stand alone (`AttributeWindow` uses them). **Parameter panels** — `ParamPanelSlots` — assemble them into a tool panel: a template picker, the parameter rows, presets, a log and a Run button, for any job that renders a template's parameters and hands them to a process. A DCC bridge (Marmoset, Substance, RizomUV) is one such job; so are the photogrammetry, Unity and WebXR apps.
 
 ## Why it exists
 
@@ -10,16 +8,16 @@ Every "run a parameterized job from a panel" tool is the same tool wearing a dif
 
 ## Anatomy of a parameter panel
 
-The subsystem is six public modules under [`uitk/bridge/`](../uitk/bridge/), all re-exported (lazily) from [`__init__.py`](../uitk/bridge/__init__.py) so consumers write `from uitk.bridge import AttributeSpec, KindFactory, Formatters, Parameters, ParamRegistry, Tooltip, ParamPanelSlots`:
+The subsystem is six public modules under [`uitk/bridge/`](../../uitk/bridge/), all re-exported (lazily) from [`__init__.py`](../../uitk/bridge/__init__.py) so consumers write `from uitk.bridge import AttributeSpec, KindFactory, Formatters, Parameters, ParamRegistry, Tooltip, ParamPanelSlots`:
 
 | Module | Owns |
 |:---|:---|
-| [`attribute_spec.py`](../uitk/bridge/attribute_spec.py) | `AttributeSpec` — the Qt-free parameter description (a registry is declared without a Qt binding) |
-| [`spec.py`](../uitk/bridge/spec.py) | `KindFactory` — the `KindHandler` registry (widget build/read/write/change-signal per kind) |
-| [`formatters.py`](../uitk/bridge/formatters.py) | `Formatters` — per-target-language value renderers (`python_literal`, `lua_literal`, `js_literal`, `cli_raw`) |
-| [`parameters.py`](../uitk/bridge/parameters.py) | `Parameters` — helpers over a per-bridge `PARAMS` dict (`referenced_keys`, `defaults`, `render_context`) plus the shared specs (`scope_spec`, `carrier_spec`, `rig_mode_spec`); `ParamRegistry` — the base a bridge's registry subclasses so it declares only its `PARAMS` |
-| [`tooltip.py`](../uitk/bridge/tooltip.py) | `Tooltip` — rich-text parameter tooltips + per-template description extraction |
-| [`slots.py`](../uitk/bridge/slots.py) | `ParamPanelSlots` — the slot base class that assembles it all into a panel. The module is the facade (the contract, the init flow, bridge access, scope); the machinery lives in one private part per concept: the stateful `_OutputDirRow` / `_ParamRows` / `_Presets` the panel builds and the stateless `_TemplateCombo` / `_LogPane` / `_HeaderMenu` that take the panel per call, while `_ParamPanelSlotsInternal` holds the protected hooks they call through the panel: [`_output_dir.py`](../uitk/bridge/_output_dir.py), [`_param_rows.py`](../uitk/bridge/_param_rows.py), [`_presets.py`](../uitk/bridge/_presets.py), [`_template_combo.py`](../uitk/bridge/_template_combo.py), [`_log_panel.py`](../uitk/bridge/_log_panel.py), [`_header_menu.py`](../uitk/bridge/_header_menu.py). Every hook below is overridable exactly as on one class |
+| [`attribute_spec.py`](../../uitk/bridge/attribute_spec.py) | `AttributeSpec` — the Qt-free parameter description (a registry is declared without a Qt binding) |
+| [`spec.py`](../../uitk/bridge/spec.py) | `KindFactory` — the `KindHandler` registry (widget build/read/write/change-signal per kind) |
+| [`formatters.py`](../../uitk/bridge/formatters.py) | `Formatters` — per-target-language value renderers (`python_literal`, `lua_literal`, `js_literal`, `cli_raw`) |
+| [`parameters.py`](../../uitk/bridge/parameters.py) | `Parameters` — helpers over a per-bridge `PARAMS` dict (`referenced_keys`, `defaults`, `render_context`) plus the shared specs (`scope_spec`, `carrier_spec`, `rig_mode_spec`); `ParamRegistry` — the base a bridge's registry subclasses so it declares only its `PARAMS` |
+| [`tooltip.py`](../../uitk/bridge/tooltip.py) | `Tooltip` — rich-text parameter tooltips + per-template description extraction |
+| [`slots.py`](../../uitk/bridge/slots.py) | `ParamPanelSlots` — the slot base class that assembles it all into a panel. The module is the facade (the contract, the init flow, bridge access, scope); the machinery lives in one private part per concept: the stateful `_OutputDirRow` / `_ParamRows` / `_Presets` the panel builds and the stateless `_TemplateCombo` / `_LogPane` / `_HeaderMenu` that take the panel per call, while `_ParamPanelSlotsInternal` holds the protected hooks they call through the panel: [`_output_dir.py`](../../uitk/bridge/_output_dir.py), [`_param_rows.py`](../../uitk/bridge/_param_rows.py), [`_presets.py`](../../uitk/bridge/_presets.py), [`_template_combo.py`](../../uitk/bridge/_template_combo.py), [`_log_panel.py`](../../uitk/bridge/_log_panel.py), [`_header_menu.py`](../../uitk/bridge/_header_menu.py). Every hook below is overridable exactly as on one class |
 
 **The surface is class-only.** Each module exposes one class namespace; there are no flat function re-exports (`KindFactory.make_widget`, `Formatters.python_literal`, `Parameters.referenced_keys`, `Tooltip.format_param_tooltip`).
 
@@ -52,6 +50,10 @@ Optional overrides:
 - `REQUIRE_OUTPUT_DIR` — set `False` for bridges with no user-visible output; the row is never built and `require_output_dir()` returns `""`.
 - `TEMP_OUTPUT_FALLBACK` — set `True` for file-staging bridges whose output is transient export artifacts; `require_output_dir()` then falls back to a per-tag temp dir (`ensure_bridge_temp_dir`: a detached `ptk.TempArtifacts` store that outlives the host -- a launched app's project may still read it -- and is swept 7 days after its last write) instead of erroring, so an unsaved scene can still hand off.
 - `resolve_scope_objects(scope)` — turn a `SCOPE` value into host objects; implemented once on a host-flavored base (tentacle's `HostBridge` asks the host library's `BridgeHost.resolve_scope`), which hands its scene reads (selection, whole scene, visible) to `pythontk.HandoffScope.resolve` — the words and their fallbacks (unknown → selected; a widening read that cannot answer → the selection) are pythontk's (default: empty list = no scope support). Slot code consumes it via `scoped_objects(params)`, which logs a scope-aware message when the set is empty.
+- `TRANSIENT_OUTPUT_MODES` — modes whose Output Dir holds only intermediates the run consumes (a bake whose maps go to the project's texture folder): a blank field gets a scratch folder the bridge removes after the run; a folder the user typed is kept.
+- `live_param_tooltips()` — `{key: provider}` for rows whose tooltip follows live state (a set the user defines from a selection); each provider returns the whole tooltip, fold the static text back in with `format_param_tooltip(spec)`, and runs on every hover.
+- `add_script_rows()` — the rows a user's own script declares in its header (`# Row: __KEY__ int 4 "Label"`, `pythontk.ScriptTemplate.declared_rows`) join the panel as built-in rows do, under `SCRIPT_ROWS_SECTION` unless the line names a section; a key the registry has stays the built-in row. Returns the keys added.
+- `rpc_plugin()` — the app plugin the bridge class declares (its `RPC_PLUGIN`, a `pythontk.RpcPluginSpec`): the header menu offers to install it in the app, or uninstall it.
 - `TEMPLATE_EXTENSION` — `.py` (default) or `.lua` etc.; locates the placeholder source for row visibility and dispatches the description extractor.
 - `make_preset_store()` — return a `pythontk.PresetStore` to switch presets to semantic mode (see [Panel services](#panel-services)).
 - `_relevant_param_keys()` — which parameter rows are visible for the current selection (default: the `__KEY__` tokens referenced by the active template file). Run-mode panels override this to gate on a mode instead of a template file. A panel may re-run `_refresh_param_visibility()` off a live edit: a set already on screen is not re-applied, so the window is not re-fitted per keystroke.
@@ -61,7 +63,7 @@ Optional overrides:
 - `LABEL_MIN_WIDTH` — the label column's floor (90). The built panel widens it to its widest row label and keeps that as the instance's value, so every row -- the Output Dir row and a subclass's own rows built from it afterwards included -- starts its value at one x.
 - `_configure_output_dir_options(edit)` — the option-box buttons on the Output Dir field (default: persisted recent-values history + directory browse).
 - `OUTPUT_DIR_LABEL` / `OUTPUT_DIR_PLACEHOLDER` / `OUTPUT_DIR_TOOLTIP` — the Output Dir row's words, in the job's terms. The defaults (`"Output Dir:"`, `"(blank: the panel's default)"`, a tooltip naming no artifact) suit any panel; tentacle's `HostBridge` names a hand-off's export artifacts, the photogrammetry apps an output root, the Unity Scripts app its project.
-- `template_description(path)` / `format_param_tooltip(spec)` — per-bridge rendering hooks; defaults delegate to [`tooltip.py`](../uitk/bridge/tooltip.py).
+- `template_description(path)` / `format_param_tooltip(spec)` — per-bridge rendering hooks; defaults delegate to [`tooltip.py`](../../uitk/bridge/tooltip.py).
 - `HEADER_MENU_TITLE` / `HEADER_MENU_ITEMS` / `HELP_SPEC` (or the `header_menu_items()` / `help_spec()` hooks) — header-menu data (see [Panel services](#panel-services)).
 - `DOCS_URL` / `DOCS_LABEL` (or the `docs_url()` hook) — the panel's documentation link, logged once at open as a clickable anchor in the log pane (see [Panel services](#panel-services)); empty (the default) logs nothing.
 
@@ -86,7 +88,7 @@ with self.sb.progress(text=f"Working: Send to {self.target_app} ({template})"):
 
 ## Parameter specs and kind handlers
 
-[`spec.py`](../uitk/bridge/spec.py) is the single registry powering both the DCC bridges and `AttributeWindow` — it originally lived inside `uitk.widgets.attributeWindow` before being promoted to the bridge package; the `AttributeSpec` dataclass itself sits apart in the Qt-free [`attribute_spec.py`](../uitk/bridge/attribute_spec.py).
+[`spec.py`](../../uitk/bridge/spec.py) is the single registry powering both the DCC bridges and `AttributeWindow`; the `AttributeSpec` dataclass itself sits apart in the Qt-free [`attribute_spec.py`](../../uitk/bridge/attribute_spec.py).
 
 ### `AttributeSpec`
 
@@ -134,7 +136,7 @@ The choice-driven kinds (`choice`, `check_list`) take `choices` as bare values, 
 
 ### Formatters
 
-Each formatter is a `Formatters` staticmethod in [`formatters.py`](../uitk/bridge/formatters.py) with the signature `formatter(spec, value) -> str`, rendering a value as a literal in one target language. Decoupling formatters from the spec lets one `AttributeSpec` serve any number of target languages — the bridge author picks a formatter at render time. All four share one float renderer that formats to `spec.decimals` and strips trailing zeros (plain `repr` when `decimals` is unset).
+Each formatter is a `Formatters` staticmethod in [`formatters.py`](../../uitk/bridge/formatters.py) with the signature `formatter(spec, value) -> str`, rendering a value as a literal in one target language. Decoupling formatters from the spec lets one `AttributeSpec` serve any number of target languages — the bridge author picks a formatter at render time. All four share one float renderer that formats to `spec.decimals` and strips trailing zeros (plain `repr` when `decimals` is unset).
 
 | Formatter | Booleans | Strings | Used by |
 |:---|:---|:---|:---|
@@ -145,7 +147,7 @@ Each formatter is a `Formatters` staticmethod in [`formatters.py`](../uitk/bridg
 
 ### The per-bridge `parameters` module
 
-[`parameters.py`](../uitk/bridge/parameters.py) defines the `Parameters` staticmethods that operate over a per-bridge `PARAMS` dict (`{key: AttributeSpec}`, display order = iteration order):
+[`parameters.py`](../../uitk/bridge/parameters.py) defines the `Parameters` staticmethods that operate over a per-bridge `PARAMS` dict (`{key: AttributeSpec}`, display order = iteration order):
 
 - `Parameters.referenced_keys(script_text, params)` — the registry keys whose `__KEY__` token appears in the text (placeholder pattern: `__` + upper-case letter + upper-case letters/digits/underscores + `__`). Unregistered tokens are silently ignored — substitution leaves them intact for the target app to complain about. This drives per-template row visibility.
 - `Parameters.defaults(params)` — `{key: default}` for every spec.
@@ -158,14 +160,12 @@ Each bridge binds these to its own `PARAMS` once, by subclassing `ParamRegistry`
 ```python
 from uitk.bridge import AttributeSpec, ParamRegistry
 
-
 PARAMS = {
     "ASSETS_SUBDIR": AttributeSpec(
         key="ASSETS_SUBDIR", label="Assets Subfolder", kind="str", default="Imported",
     ),
     # ... one entry per __KEY__ token the templates may reference
 }
-
 
 class Parameters(ParamRegistry):
     PARAMS = PARAMS
@@ -187,20 +187,20 @@ On every combo change, `ParamPanelSlots`:
 
 1. **Refreshes row visibility** — the default `_relevant_param_keys()` reads the file `template_path(template)` resolves to and shows only rows whose keys `params_module.referenced_keys` finds in it. Section separators hide when their whole section is hidden; the Parameters group hides when nothing is relevant.
 2. **Re-points the preset dir** (widget-state preset mode only) to `PRESETS_ROOT / <template stem>`.
-3. **Logs the template's description** — `template_description(path)` — the slot hook, delegating to `Tooltip.template_description` (from [`tooltip.py`](../uitk/bridge/tooltip.py)) dispatches on extension: `.py` returns the module docstring via `ast.get_docstring` (parsing works pre-substitution because `__KEY__` tokens are valid Python names); `.lua` returns the contiguous leading `--` comment block, and `.cs` the leading `//` block (Unity Scripts' C# scripts); anything else returns `None` (nothing logged).
+3. **Logs the template's description** — `template_description(path)` — the slot hook, delegating to `Tooltip.template_description` (from [`tooltip.py`](../../uitk/bridge/tooltip.py)) dispatches on extension: `.py` returns the module docstring via `ast.get_docstring` (parsing works pre-substitution because `__KEY__` tokens are valid Python names); `.lua` returns the contiguous leading `--` comment block, and `.cs` the leading `//` block (Unity Scripts' C# scripts); anything else returns `None` (nothing logged).
 
 ## Panel services
 
-What every subclass gets for free from [`slots.py`](../uitk/bridge/slots.py):
+What every subclass gets for free from [`slots.py`](../../uitk/bridge/slots.py):
 
 **Output Dir row** (`REQUIRE_OUTPUT_DIR`, default `True`) — a line edit inserted above the parameters, carrying uitk option-box buttons: a persisted recent-values history plus a directory-browse button by default (`_configure_output_dir_options` hook to swap them). `require_output_dir()` resolves in order: the typed value → `default_output_dir()` → (when `TEMP_OUTPUT_FALLBACK` is set) an age-swept temp dir from `ensure_bridge_temp_dir` — each fallback written back into the field and announced in the log with a clickable link — → log an error, focus the field, return `None` so the caller aborts. With `REQUIRE_OUTPUT_DIR = False` the row is never built and both `resolved_output_dir()` and `require_output_dir()` return `""`, so callers need no guard.
 
-**Presets** — a preset combo plus a "Reset to Defaults" button, driven by `PresetManager` ([`preset_manager.py`](../uitk/managers/preset_manager.py)), in one of two modes chosen by `make_preset_store()`:
+**Presets** — a preset combo plus a "Reset to Defaults" button, driven by `PresetManager` ([`preset_manager.py`](../../uitk/managers/preset_manager.py)), in one of two modes chosen by `make_preset_store()`:
 
 - *Widget-state mode* (default, `make_preset_store()` → `None`): raw widget snapshots keyed by `objectName`, stored per-template under `PRESETS_ROOT`. Used by the DCC bridges.
 - *Semantic mode* (return a `pythontk.PresetStore`): presets are `{param_key: value}` run-templates keyed by spec name, shared with a headless CLI through the same store (built-in + user tiers), template-agnostic. Captured via `collect_param_values`; applied with overlay semantics — unknown keys ignored, absent keys keep current widget values.
 
-Every parameter widget's change signal (via `KindFactory.connect_changed`) re-evaluates the combo's "modified" marker. The Reset button speaks uitk's shared reset grammar through [`ResetGesture`](../uitk/managers/reset_gesture.py) over `_BridgeDefaults`: Click writes each widget's spec `default` (or the value saved over it) and abandons the active preset, Shift+Click saves the current values as the panel's defaults, Ctrl+Shift+Click forgets them. A live switch (`preset=False`) is outside all three.
+Every parameter widget's change signal (via `KindFactory.connect_changed`) re-evaluates the combo's "modified" marker. The Reset button speaks uitk's shared reset grammar through [`ResetGesture`](../../uitk/managers/reset_gesture.py) over `_BridgeDefaults`: Click writes each widget's spec `default` (or the value saved over it) and abandons the active preset, Shift+Click saves the current values as the panel's defaults, Ctrl+Shift+Click forgets them. A live switch (`preset=False`) is outside all three.
 
 **Log panel** — the bridge's logger is piped into `txt000` through the registered `TextEditLogHandler` widget (no-op when unavailable). `action://open?path=...` links in log output open the path in the OS file manager cross-platform — handled inside uitk so panels work as standalone apps. Node-based actions (select / reveal in the Outliner) go through dependency inversion: DCC packages register a handler via `ParamPanelSlots.register_log_link_handler` (mayatk and blendertk each register their `UiUtils.dispatch_log_link` from their `UiHandler.__init__`), so uitk never imports a DCC package; handlers are tried in registration order, and with none registered (standalone app) non-`open` links no-op. `STARTUP_INFO` on the bridge class, if declared, is logged once at panel load; so is the slot's `DOCS_URL` (as `"<DOCS_LABEL>: <url>"`), via `panel_log` so it still shows when the optional engine is missing. Plain `http(s)` anchors — that docs link, or any URL a bridge logs — open in the default browser: `TextEditLogHandler.route_links` (applied by the handler's constructor and again explicitly in `__init__`) disables the browser widget's own navigation and routes web schemes to `QDesktopServices` off `anchorClicked`, leaving `action://` to the dispatch above. The header help is deliberately not where the docs link lives — it is a `QToolTip`, which renders rich text but cannot be clicked.
 
@@ -209,6 +209,8 @@ Every parameter widget's change signal (via `KindFactory.connect_changed`) re-ev
 **Row enablement (supersessions)** — visibility answers "does this template use the knob?"; enablement answers "is it in effect right now?", and grays rather than hides so the user still sees the value that *would* apply and why it doesn't (`set_param_enabled(key, enabled, reason)` — the reason goes on the ROW, because Qt sends no tooltip event to a disabled widget). Two sources feed it. Declarative: `(trigger, governed, reason)` triples read from `params_module.SUPERSESSIONS` when the registry declares them, else the panel's `PARAM_SUPERSESSIONS` — "while this toggle is on, those rows are inactive", applied by the default `_refresh_param_enablement`. Declaring them **on the registry** is what lets two panels sharing one `parameters.py` (a bridge's Maya and Blender halves) gray the same rows without either restating the rule. Imperative: a subclass overrides `_refresh_param_enablement` for anything keyed off live session state — calling `super()` first, or the declared triples stop being applied — and must not touch `self.bridge` there (it runs during construction, where an optional engine may be absent). It re-runs on every template change, on every panel show (session state changes while a panel is closed), and on every edit of a supersession trigger.
 
 **Parameter tooltips** — each row's label and widget get `format_param_tooltip(spec)`: rich-text HTML with the spec's title and body plus Type / Range / Step / Default rows and, for the choice-driven kinds (`choice` / `check_list`), a bullet list of options (`\n` in registry tooltips becomes `<br>` so hand-wrapped text keeps its line breaks).
+
+**Optional packages** — an engine in a package the user may not have installed still gets its panel: `make_bridge()` returns `None` (the `bridge` property then raises), `optional_package_available(spec)` asks without a dialog, and `ensure_optional_package(spec, feature=...)`, for an explicit user action only, offers to install it into the host's own interpreter (`optional_packages` is the panel's `OptionalPackageManager`).
 
 ## Writing a new parameter panel
 
@@ -247,9 +249,8 @@ class MyBridgeSlots(ParamPanelSlots):
 
 6. **Custom widget kinds** (only if needed) — `KindFactory.register_kind("my_kind", KindHandler(...))` once at import time; every spec with `kind="my_kind"` then renders through it, in this bridge and every other registry consumer.
 
-## See also
+## Links
 
-- [WIDGETS.md](WIDGETS.md) — the uitk widgets (`CheckBox`, `SpinBox`, `ComboBox`, option box) the parameter forms are built from
-- [SLOTS.md](SLOTS.md) — the Switchboard slot/naming conventions (`cmb000_init`, `b000`) the panel hooks rely on
-- [ARCHITECTURE.md](ARCHITECTURE.md) — where slot classes and handlers fit overall
-- [DOCMAP.md](DOCMAP.md) — this doc's ledger row and coverage rules
+- [Widgets](widgets.md) and the [option box](option_box.md): what the parameter forms are built from
+- [Slots](slots.md): the naming conventions (`cmb000_init`, `b000`) the panel hooks rely on
+- [Architecture](../design/architecture.md): where slot classes and handlers fit overall

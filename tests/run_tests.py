@@ -469,7 +469,7 @@ class TestSuiteRunner:
 
         Delegates to the ecosystem-wide SSoT (``ptk.StatusBadge``) so the count
         means the same thing here as in every sibling package: individual test
-        cases, skips excluded. See m3trik/docs/TEST_BADGE_STANDARD.md.
+        cases, skips excluded. See m3trik/docs/design/TEST_BADGE_STANDARD.md.
 
         A partial run must not stamp the badge, whether it was scoped by argument
         or by environment (no Qt binding available, so those modules never

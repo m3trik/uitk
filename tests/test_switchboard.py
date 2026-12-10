@@ -843,7 +843,7 @@ class TestSwitchboardCenterWidget(QtBaseTestCase):
         ``maximumSize`` from Designer that predates their current (longer)
         label text, which used to clamp the resize back below the button's
         own minimumSizeHint -- text rendered flush against the edges instead
-        of padded. See uitk/docs/MARKING_MENU.md "Widget centering".
+        of padded. See uitk/docs/reference/marking_menu.md "Widget centering".
         """
         button = self.track_widget(QtWidgets.QPushButton())
         button.setText("A Fairly Long Button Label")

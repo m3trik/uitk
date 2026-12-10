@@ -1,15 +1,13 @@
 # Architecture
 
-How UITK is built internally, and why. Read this after the [User Guide](USER_GUIDE.md) and [Slots](SLOTS.md) — those explain *what* to do; this explains *how it works*.
-
-**Nav**: [← README](README.md) · [User Guide](USER_GUIDE.md) · [Slots](SLOTS.md) · [Widgets](WIDGETS.md) · [Marking Menu](MARKING_MENU.md) · [Cookbook](COOKBOOK.md) · [API](API_REFERENCE.md)
+How uitk is built and why: the Switchboard and its collaborators, how a slot is called, how state and handlers work, the two load paths. The [user guide](../USER_GUIDE.md) and [slots](../reference/slots.md) say what to do; this says how it works.
 
 ---
 
 ## 1. Design principles
 
 1. **Convention over configuration.** Names carry meaning. UI filenames map to slot classes; `objectName`s map to methods; `#`-tags map to UI hierarchy. Every convention is overridable.
-2. **Composition over inheritance.** Widgets gain capabilities through narrow mixins (`MenuMixin`, `OptionBoxMixin`, `AttributesMixin`, `RichText`), not deep class trees. The Switchboard itself is a facade (`_core.py`) over private collaborators in [uitk/switchboard/](../uitk/switchboard/), each owning one subsystem's state; every public method stays on `Switchboard`.
+2. **Composition over inheritance.** Widgets gain capabilities through narrow mixins (`MenuMixin`, `OptionBoxMixin`, `AttributesMixin`, `RichText`), not deep class trees. The Switchboard itself is a facade (`_core.py`) over private collaborators in [uitk/switchboard/](../../uitk/switchboard/), each owning one subsystem's state; every public method stays on `Switchboard`.
 3. **Lazy everything.** Widgets register on first access. UIs load on first attribute access (`sb.loaded_ui.editor`). Menus and option boxes create themselves only when touched. Slot signatures are introspected once, then cached.
 4. **Dependency injection, not global state.** Slot classes receive the `Switchboard` via constructor kwargs. Handlers are registered with the Switchboard. No singletons in the hot paths (`SingletonMixin` appears only where one-per-host *is* the semantics: `MarkingMenu`, and `BaseHandler` for handler instances).
 5. **Extend via registries and handlers.** New widgets, slots, icons, and UIs get added to typed registries. New behaviors (window positioning, styling, DCC integration) get added as handlers on `sb.handlers.*`.
@@ -21,7 +19,7 @@ How UITK is built internally, and why. Read this after the [User Guide](USER_GUI
 ```
                      ┌─────────────────────────────────────┐
                      │           Switchboard                │
-                     │ (loader delegate + 8 partials +      │
+                     │ (loader delegate + collaborators +   │
                      │  RegistryManager)                    │
                      └─────────────────────────────────────┘
                                        │
@@ -52,9 +50,9 @@ How UITK is built internally, and why. Read this after the [User Guide](USER_GUI
 
 ## 3. Switchboard — the orchestrator
 
-[uitk/switchboard/_core.py](../uitk/switchboard/_core.py). The Switchboard
+[uitk/switchboard/_core.py](../../uitk/switchboard/_core.py). The Switchboard
 is a facade: each public method delegates in one line to a private
-collaborator co-located in the [uitk/switchboard/](../uitk/switchboard/)
+collaborator co-located in the [uitk/switchboard/](../../uitk/switchboard/)
 package, which owns that subsystem's behavior and state:
 
 ```python
@@ -87,15 +85,14 @@ it, so an override or patch of `sb.<method>` reaches every caller. They are impl
 imported outside the package — the `switchboard` subpackage is the
 encapsulation boundary.
 
-The companion module [uitk/managers/shortcut_manager.py](../uitk/managers/shortcut_manager.py)
+The companion module [uitk/managers/shortcut_manager.py](../../uitk/managers/shortcut_manager.py)
 holds the *generic* shortcut primitives (``GlobalShortcut``,
 ``ShortcutManager``) that any Qt widget can adopt
 without involving Switchboard.
 
 ### Registries
 
-Built by `RegistryManager` in [uitk/managers/registry_manager.py](../uitk/managers/registry_manager.py)
-(formerly `FileManager` in `uitk/file_manager.py`; that alias shim was removed 2026-09-16). Four typed registries:
+Built by `RegistryManager` in [uitk/managers/registry_manager.py](../../uitk/managers/registry_manager.py). Four typed registries:
 
 | Registry | Inclusion pattern | Fields |
 |:---|:---|:---|
@@ -104,7 +101,7 @@ Built by `RegistryManager` in [uitk/managers/registry_manager.py](../uitk/manage
 | `widget_registry` | `*.py` (excluding `*_ui.py`) | classname, classobj, filename, filepath |
 | `icon_registry` | `*.svg, *.png, *.jpg, *.jpeg, *.bmp, *.ico` | filename, filepath |
 
-Each accepts paths, module objects, directories (recursive or not), or class objects. The `FileRegistry` abstraction (formerly `FileContainer`) extends `ptk.NamedTupleContainer` for query / filter operations.
+Each accepts paths, module objects, directories (recursive or not), or class objects. The `FileRegistry` abstraction extends `ptk.NamedTupleContainer` for query / filter operations.
 
 ### Namespace handlers
 
@@ -121,13 +118,13 @@ Three use `WeakValueDictionary` under the hood (`loaded_ui`, `registered_widgets
 
 ### Settings
 
-`sb.settings = SettingsManager(namespace="switchboard")` — QSettings wrapper with dot-notation `SettingItem` proxies. Each key supports `.get()`, `.set()`, `.changed.connect(cb)`.
+`sb.settings = SettingsManager(namespace="switchboard")` — a QSettings wrapper whose attributes are `SettingItem` proxies, one key each: `.get()`, `.set()`, `.changed.connect(cb)`. A proxy has no sub-keys (`branch(name)` nests a namespace), and assigning (`sb.settings.key = 1`) raises `AttributeError`, so a value never replaces its proxy by accident.
 
 `sb.configurable = sb.settings.branch("configurable")` — nested namespace for handler DEFAULTS and app-wide config.
 
 ```python
-sb.configurable.ui.default_position.set("cursor")
-sb.configurable.my_feature.enabled.changed.connect(self._on_toggle)
+sb.configurable.branch("ui").default_position.set("cursor")
+sb.configurable.branch("my_feature").enabled.changed.connect(self._on_toggle)
 ```
 
 ### Handler ecosystem
@@ -140,13 +137,13 @@ sb.handlers.ui                    # instance
 sb.handlers.my_svc.do_something()
 ```
 
-Handler class attribute `DEFAULTS = {...}` is merged into `sb.configurable.<handler_name>` so handler config is automatically persistent and reactive. See [handlers/ui_handler.py](../uitk/handlers/ui_handler.py) for the `UiHandler.DEFAULTS` example.
+Handler class attribute `DEFAULTS = {...}` is merged into `sb.configurable.<handler_name>` so handler config is automatically persistent and reactive. See [handlers/ui_handler.py](../../uitk/handlers/ui_handler.py) for the `UiHandler.DEFAULTS` example.
 
 ---
 
 ## 4. Package bootstrap — lazy symbol exposure
 
-`uitk/__init__.py` uses `pythontk.bootstrap_package` to expose ~110 public symbols via a module-level `__getattr__`. The `DEFAULT_INCLUDE` dict maps `module.path` to symbol name(s):
+`uitk/__init__.py` uses `pythontk.bootstrap_package` to expose every public symbol via a module-level `__getattr__`. The `DEFAULT_INCLUDE` dict maps `module.path` to symbol name(s):
 
 ```python
 DEFAULT_INCLUDE = {
@@ -165,7 +162,7 @@ This matters because UITK is used inside DCCs (Maya, Blender) where import-time 
 
 ## 5. MainWindow — the UI wrapper
 
-[uitk/widgets/mainWindow.py](../uitk/widgets/mainWindow.py). Every loaded `.ui` file is wrapped in a `MainWindow` (not the `QMainWindow` from the `.ui` — UITK wraps it).
+[uitk/widgets/mainWindow.py](../../uitk/widgets/mainWindow.py). Every loaded `.ui` file is wrapped in a `MainWindow` (not the `QMainWindow` from the `.ui` — UITK wraps it).
 
 ### Responsibilities
 
@@ -201,7 +198,7 @@ def eventFilter(self, watched, event):
 | `widget.legal_name()` | Illegal chars replaced with `_` |
 | `widget.type` | `type(widget)` |
 | `widget.derived_type` | Nearest `QtWidgets` base class |
-| `widget.default_signals()` | Default signal name: the widget's own `state_signal`, else its type's ([Slots §3](SLOTS.md#3-default-signals)) |
+| `widget.default_signals()` | Default signal name: the widget's own `state_signal`, else its type's ([Slots §3](../reference/slots.md#3-default-signals)) |
 | `widget.get_slot()` | Connected slot method or None |
 | `widget.init_slot()` | Manually invoke `*_init` (args ignored) |
 | `widget.call_slot(*a, **kw)` | Manually invoke the handler |
@@ -209,8 +206,12 @@ def eventFilter(self, watched, event):
 | `widget.is_initialized` | Flag for first-show setup |
 | `widget.refresh_on_show` | Re-run `*_init` on each show |
 | `widget.restore_state` | Opt out of state persistence |
+| `widget.block_signals_on_restore` | Restore its value without emitting |
+| `widget.debounce` | Milliseconds to coalesce its signal (also a `.ui` dynamic property); held while `widget.adjusting` is true |
+| `widget.slot_timeout` | Seconds before a cancelable slot warns; else `ui.default_slot_timeout` |
+| `widget.tooltip` | The rich-tooltip proxy (`pythontk.TooltipFormat`), shown by `TooltipPresenter` |
 
-(plus `perform_restore_state()`, `register_children()`, and a `tooltip` rich-text proxy).
+(plus `perform_restore_state()` and `register_children()`). The mixins add `widget.menu` (`MenuMixin`), `widget.option_box` (`OptionBoxMixin`) and `set_attributes` / `set_flags` (`AttributesMixin`).
 
 The widget is then added to `self.widgets`, `on_child_registered` is emitted, and `widget.init_slot()` is called (which runs the slot class's `<name>_init` method if one exists).
 
@@ -242,7 +243,7 @@ When a widget's default signal fires, `MainWindow._add_child_changed_signal` for
 
 ## 6. Slot system — how `btn_save()` actually gets called
 
-Implementation: [switchboard/slots.py](../uitk/switchboard/slots.py).
+Implementation: [switchboard/slots.py](../../uitk/switchboard/slots.py).
 
 ### Resolution
 
@@ -278,7 +279,7 @@ class Signals:
         return wrapper
 ```
 
-The wrapper annotation (`wrapper.signals`) is the override signal. `Signals()` with no args still attaches an empty tuple — used to mean "don't auto-connect".
+The wrapper annotation (`wrapper.signals`) is the override signal. `Signals()` with no args attaches an empty tuple, which means "don't auto-connect"; a named signal the widget lacks is skipped.
 
 `@Signals.blockSignals` is a separate classmethod decorator that calls `self.blockSignals(True)` around execution and restores the *prior* block state on exit (not an unconditional unblock).
 
@@ -320,54 +321,16 @@ Protections in `StateManager`:
 Handlers extend UITK without subclassing `Switchboard`. Three touchpoints:
 
 1. **Instantiation.** Pass `handlers={"name": HandlerClass}` to `Switchboard`. Each class is instantiated with `switchboard=self` (or `HandlerClass.instance(switchboard=self)` if it has an `instance` classmethod, as `SingletonMixin` does).
-2. **Defaults.** `HandlerClass.DEFAULTS = {...}` is merged into `sb.configurable.<name>`. The handler reads its config via `self.sb.configurable.<name>.<key>.get()`.
+2. **Defaults.** `HandlerClass.DEFAULTS = {...}` seeds `sb.configurable.branch(<name>)`. The handler reads its config through that branch (`BaseHandler.config`), so it is saved and live.
 3. **Registration.** The handler instance is attached at `sb.handlers.<name>`. Slot classes and other handlers access it directly: `self.sb.handlers.ui.apply_styles(ui)`.
 
-### Built-in handlers
-
-`UiHandler` ([handlers/ui_handler.py](../uitk/handlers/ui_handler.py)):
-- `DEFAULT_STYLE` — `{attributes, flags, theme, style_class, header_buttons}`.
-- `apply_styles(ui)` — merges DEFAULT_STYLE with tag overrides (stacked menus get `translucentBgNoBorder`), applies to widget.
-- `show(ui, pos, force)` — positions window (`cursor`/`screen`/QPoint/tuple) with layout activation for accurate sizing.
-- `setup_lifecycle(ui, hide_signal)` — wires a hide signal (typically `marking_menu.key_show_release`) to `ui.request_hide()` for pin-aware auto-hide.
-- **Window persistence** — sole owner of pin-vs-hide chrome, for every init path (marking menu, launcher, already-open). `default_persistence(ui)` is the per-window default (a UI registered under `UiHandler.PANEL_TAG`, a tool panel, is sticky; anything else transient; a subclass may override it); `window_persistence` + `persistence_override(name)` are the persisted user choices the UI Browser edits. See [API_REFERENCE.md](API_REFERENCE.md#window-persistence).
-
-`EditorHandler` ([handlers/editor_handler.py](../uitk/handlers/editor_handler.py)) — registered on every Switchboard as `sb.handlers.editor` (opt out with `handlers={"editor": None}`): lists the `sb.editors` windows as launcher rows, so the UI Browser finds itself.
-
-Every launchable handler may render `launch_code(name, **options)` — Python that relaunches an entry in a fresh session (plain interpreter or DCC shelf) — the UI Browser's *Copy launch code*. See [API_REFERENCE.md](API_REFERENCE.md#uitkuihandler).
-
-`ExternalAppHandler` ([handlers/external_app_handler.py](../uitk/handlers/external_app_handler.py)) launches the apps provider packages advertise under the `uitk.external_apps[.in_process]` entry points. `ExternalAppHub` ([widgets/editors/switchboard_browser/external_app_hub.py](../uitk/widgets/editors/switchboard_browser/external_app_hub.py)) is the same handler with no host: a provider that declares one as `HUB` in its `__main__` runs as a program (`python -m <package> [app]`, or its gui-script), and the browser's external-app rows offer *Create desktop shortcut* / *Add to Start menu* through it (`can_create_shortcut` / `create_shortcut`, optional contract methods any handler may implement), inside a DCC too, where the launcher runs the DCC's own Python. See [API_REFERENCE.md](API_REFERENCE.md#uitkexternalapphub).
-
-`MarkingMenu` registers itself as `sb.handlers.marking_menu`. See [MARKING_MENU.md](MARKING_MENU.md).
-
-### Custom handler example
-
-```python
-class ClipboardHandler(ptk.LoggingMixin):
-    DEFAULTS = {"history_size": 50}
-
-    def __init__(self, switchboard, **kwargs):
-        self.sb = switchboard
-        self._history = []
-
-    @property
-    def history_size(self):
-        return self.sb.configurable.clipboard.history_size.get(50)
-
-    def push(self, value):
-        self._history.append(value)
-        self._history = self._history[-self.history_size:]
-
-sb = Switchboard(handlers={"clipboard": ClipboardHandler})
-sb.handlers.clipboard.push("foo")
-sb.configurable.clipboard.history_size.set(100)
-```
+The built-in handlers (`UiHandler`, `EditorHandler`, `ExternalAppHandler`, the marking menu), the launcher's contract, window persistence, launch code and a handler of your own: [Handlers](../reference/handlers.md).
 
 ---
 
 ## 9. StyleSheet & theming
 
-[themes/style_sheet.py](../uitk/themes/style_sheet.py). Palette-driven theming rather than free-form CSS.
+[themes/style_sheet.py](../../uitk/themes/style_sheet.py). Palette-driven theming rather than free-form CSS.
 
 Themes are Python dicts:
 ```python
@@ -395,7 +358,7 @@ Monochrome SVG icons are auto-colored by the `IconManager` service — `StyleShe
 
 ## 10. UI hierarchy via tag depth
 
-`get_ui_relatives(ui, upstream=False, exact=False, downstream=False, reverse=False)` in [_core.py](../uitk/switchboard/_core.py).
+`get_ui_relatives(ui, upstream=False, exact=False, downstream=False, reverse=False)` in [_core.py](../../uitk/switchboard/_core.py).
 
 1. Resolve target to base name (`get_base_name("menu#file") == "menu"`).
 2. Find all UIs in `ui_registry` sharing that base name.
@@ -413,7 +376,7 @@ Returns names or loaded widgets depending on input type. Enables:
 
 ## 11. Resolution order for `sb.loaded_ui.xxx`
 
-From `_resolve_ui` in [_core.py](../uitk/switchboard/_core.py):
+From `_resolve_ui` in [_core.py](../../uitk/switchboard/_core.py):
 
 ```
 sb.loaded_ui.editor
@@ -456,12 +419,12 @@ How a `.ui` file becomes a live widget tree. Two interchangeable delegates imple
 
 ### The loader contract
 
-`Switchboard(loader=...)` resolves the kwarg via `_build_loader` in [_core.py](../uitk/switchboard/_core.py):
+`Switchboard(loader=...)` resolves the kwarg via `_build_loader` in [_core.py](../../uitk/switchboard/_core.py):
 
 | `loader` | Delegate | Mechanism |
 |:---|:---|:---|
-| `"runtime"` (default) | `RuntimeLoader` — [loaders/runtime.py](../uitk/loaders/runtime.py) | `QtUiTools.QUiLoader` parses the .ui XML per load. No subprocess, no on-disk artifact. |
-| `"compiled"` | `CompiledLoader` — [loaders/compiled.py](../uitk/loaders/compiled.py) | Imports a generated, hash-stamped `_ui.py`; auto-recompiles when missing or stale. |
+| `"runtime"` (default) | `RuntimeLoader` — [loaders/runtime.py](../../uitk/loaders/runtime.py) | `QtUiTools.QUiLoader` parses the .ui XML per load. No subprocess, no on-disk artifact. |
+| `"compiled"` | `CompiledLoader` — [loaders/compiled.py](../../uitk/loaders/compiled.py) | Imports a generated, hash-stamped `_ui.py`; auto-recompiles when missing or stale. |
 | class or instance | custom delegate | Instantiated with the Switchboard (classes); validated against the contract. |
 
 The contract is three methods — `load(file)`, `read_ui_tags(path)`, `on_tags_written(path)` — checked up front in `_build_loader`, so a typo'd custom delegate fails at `Switchboard()` construction, not at first UI load. `sb.load_ui(file)` is a one-line dispatch to `self._loader.load(file)`; `_get_ui_tags` and `save_ui_tags` dispatch the other two.
@@ -472,7 +435,7 @@ The contract is three methods — `load(file)`, `read_ui_tags(path)`, `on_tags_w
 
 ### CompiledLoader — import a hash-stamped `_ui.py`
 
-`CompiledLoader.load` calls `ensure_compiled` ([compile.py](../uitk/compile.py)) — regenerate `<stem>_ui.py` next to the .ui if missing or stale — then imports the artifact under a unique path-keyed module name, instantiates its `__base_class__`, and runs `Ui_*().setupUi(form)`. The .ui stays the canonical source of truth; the artifact is disposable. What the compiled path buys:
+`CompiledLoader.load` calls `ensure_compiled` ([compile.py](../../uitk/compile.py)) — regenerate `<stem>_ui.py` next to the .ui if missing or stale — then imports the artifact under a unique path-keyed module name, instantiates its `__base_class__`, and runs `Ui_*().setupUi(form)`. The .ui stays the canonical source of truth; the artifact is disposable. What the compiled path buys:
 
 - **Embedded metadata.** The generated header carries `__source_hash__`, `__uitk_tags__`, `__base_class__`, `__form_class__`, `__customwidgets__`, `__binding__` — readable via `read_embedded_hash/tags/base_class/form_class` without an XML parse or uic run.
 - **Amortized load cost.** uic runs once per .ui edit, not once per load; repeat loads of an unchanged .ui in a session reuse the already-imported module (`_load_cache`, keyed on .ui mtime) and only re-run `setupUi` to build a fresh tree.
@@ -522,108 +485,8 @@ Both delegates read `uitk_tags` from the .ui XML directly (`extract_metadata`), 
 
 ---
 
-## 14. File map
+## Links
 
-```
-uitk/
-├── __init__.py                # DEFAULT_INCLUDE + bootstrap_package
-├── compile.py                 # .ui → hash-stamped _ui.py compiler + precompile_async + CLI
-├── events.py                  # EventFactoryFilter, MouseTracking, TreeDragReparentFilter
-│
-├── managers/                  # standalone services (Switchboard- and widget-consumed)
-│   ├── registry_manager.py    # RegistryManager + FileRegistry (typed registries)
-│   ├── settings_manager.py    # QSettings wrapper
-│   ├── state_manager.py       # widget state persistence
-│   ├── value_manager.py       # get/set widget value by signal
-│   ├── icon_manager.py        # theme-aware icon coloring
-│   ├── preset_manager.py      # PresetManager: named preset save/load (facade); its parts:
-│   │                          #   _preset_widgets.py (scope + value authority),
-│   │                          #   _preset_combo.py (the selector), _preset_migration.py
-│   ├── shortcut_manager.py    # GlobalShortcut, ShortcutManager, ShortcutMixin
-│   ├── recent_values_store.py # per-widget recent-value history
-│   ├── cancel_manager.py      # CancelManager, CancelProvider (slot cancellation)
-│   └── optional_package_manager.py # in-session provisioning of optional packages
-│
-├── themes/
-│   ├── style_sheet.py         # StyleSheet engine (themes + QSS template)
-│   ├── style.qss              # QSS template
-│   └── presets/               # built-in theme presets
-│
-├── switchboard/               # orchestrator package
-│   ├── _core.py               # Switchboard class (composes the partials below)
-│   ├── slots.py               # slot resolution, Signals, SlotWrapper, default_signals
-│   ├── widgets.py             # widget resolution + registration
-│   ├── widget_values.py       # what a control's value means (read / write / change signal)
-│   ├── rules.py               # enable_when / show_when / text_from / value_from
-│   ├── control_groups.py      # button groups, toggle_multi, linked spin boxes, reset buttons
-│   ├── dialogs.py             # message/input/file/form dialogs, progress, busy cursor
-│   ├── placement.py           # center_widget, cursor offset
-│   ├── event_loop.py          # defer_with_timer, simulate_key_press, gc_protect
-│   ├── names.py               # tag/base name parsing, legal names, name patterns
-│   ├── shortcuts.py           # keyboard shortcut registration
-│   ├── editors.py             # sb.editors registry
-│   ├── style.py               # sb.style — lazy StyleSheet accessor
-│   ├── namespace.py           # __getattr__ fallback: sb.<AnyPublicUitkSymbol>
-│   └── history.py             # History — capped weak/strong UI + slot history
-│
-├── loaders/                   # RuntimeLoader (default, QUiLoader), CompiledLoader (compiled _ui.py)
-│
-├── handlers/
-│   ├── ui_handler.py          # UiHandler (sb.handlers.ui)
-│   ├── base_handler.py        # shared lifecycle for handler subclasses
-│   ├── external_app_handler.py  # ExternalAppHandler (sb.handlers.external_app)
-│   ├── editor_handler.py      # EditorHandler (sb.handlers.editor)
-│   └── handler_entry.py
-│
-├── widgets/
-│   ├── mainWindow.py          # MainWindow (UI wrapper)
-│   ├── menu.py                # Menu facade (frozen path): construction, show/hide lifecycle,
-│   │                          #   placement (MenuPositioner), MenuConfig
-│   ├── menu_parts/            # Menu's collaborators, one per concept, each owning its state: _layout, _items,
-│   │                          #   _triggers, _leave, _popup_window, _actions, _persistent_mode,
-│   │                          #   _registration
-│   ├── popup/                 # popup kit Menu / ExpandableList / MainWindow share:
-│   │                          #   placement.py (screen clamp), window.py (popup-window
-│   │                          #   promotion), dismissal.py (ancestor-move / outside-click)
-│   ├── header.py, footer.py   # frameless window chrome
-│   ├── pushButton.py, checkBox.py, comboBox.py, lineEdit.py, ...
-│   ├── marking_menu/
-│   │   ├── _marking_menu.py   # MarkingMenu facade: construction, instance registry, activation
-│   │   ├── _bindings.py, _hosting.py, _navigation.py, _input.py, _presentation.py
-│   │   │                      #   its parts, one mixin per concept (see MARKING_MENU.md)
-│   │   ├── _resolver.py       # Qt-free chord resolution + the gesture-page tag set
-│   │   └── overlay.py         # gesture trail + widget cloning
-│   ├── optionBox/
-│   │   ├── _optionBox.py      # OptionBox, OptionBoxContainer
-│   │   ├── option_box_manager.py  # OptionBoxManager (fluent option API + widget patching)
-│   │   ├── _menu_binding.py   # its menu partial
-│   │   ├── _deferred_wrap.py  # its deferred-wrap partial
-│   │   └── options/           # ClearOption, BrowseOption, PinValuesOption, ...
-│   ├── attribute_window.py    # AttributeWindow: generic attribute editor (kinds: bridge/spec.py)
-│   ├── sequencer/             # full animation timeline
-│   ├── editors/               # ColorMappingEditor, StyleEditor, IconEditor, PresetEditor, EditorPanel,
-│   │                          #   switchboard_browser/ (panel, model, filtering, row_delegate, launch),
-│   │                          #   shortcut_editor/ (registry_editor + _action_cells, _collision_checks)
-│   └── mixins/
-│       ├── attributes.py      # set_attributes / set_flags
-│       ├── menu_mixin.py      # .menu descriptor
-│       ├── option_box_mixin.py # .option_box descriptor
-│       ├── text.py            # RichTextFormatter, RichText, TextOverlay
-│       ├── tooltip_mixin.py   # TooltipPresenter + widget.tooltip / sb.tooltip (the DSL is pythontk.TooltipFormat)
-│       ├── item_format.py     # ItemFormatMixin: the table/tree format mixins' shared core
-│       ├── convert.py, size_grip.py, feedback.py,
-│       ├── icon_states.py, spin_box_display.py, wheel_step.py
-│
-├── icons/                     # monochrome SVGs (auto-colored)
-└── examples/
-    └── example.py             # UITK package explorer app
-```
-
----
-
-## See also
-
-- [Slots](SLOTS.md) — the slot method contract in detail
-- [Widgets](WIDGETS.md) — widget catalog and option system
-- [Marking Menu](MARKING_MENU.md) — the flagship consumer pattern
-- [API Reference](API_REFERENCE.md) — public signatures
+- [uitk's AGENTS.md](../../AGENTS.md#architecture): where code goes, and the rules it keeps
+- [Handlers](../reference/handlers.md), [slots](../reference/slots.md), [widgets](../reference/widgets.md), [the marking menu](../reference/marking_menu.md): each part in use
+- [CODE_STANDARD](https://github.com/m3trik/m3trik/blob/main/docs/design/CODE_STANDARD.md): the ecosystem's shape, which this follows

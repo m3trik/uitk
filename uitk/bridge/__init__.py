@@ -1,4 +1,4 @@
-"""Parameter forms and the parameter panel built on them.
+"""Parameter forms and panels: the specs, the rows built from them, the panel that runs a job.
 
 This subpackage owns everything reusable for "kind-driven" parameter
 panels -- panels whose widgets are built from a registry of

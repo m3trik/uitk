@@ -32,25 +32,29 @@ A widget named `btn_save` calls the method `btn_save`, whether the panel comes f
 
 ## What's in it
 
+<!-- map:uitk:switchboard,widgets,widgets/marking_menu,widgets/sequencer,widgets/editors,widgets/optionBox,managers,handlers,loaders,themes,bridge,designer,testing -->
+<!-- Each package's docstring, written here by m3trik/scripts/sync_doc_blocks.py: edit it there, never here. -->
 | Package | What it holds |
 |:---|:---|
-| [`switchboard`](https://github.com/m3trik/uitk/blob/main/docs/SLOTS.md) | `Switchboard`: discovery, wiring by name, slot dispatch, dialogs, shortcuts, settings, rules between widgets |
-| [`widgets`](https://github.com/m3trik/uitk/blob/main/docs/WIDGETS.md) | The widgets, `MainWindow` (the wrapper every UI gets), window shells, item delegates, a script console fed by `logging` |
-| [`widgets/marking_menu`](https://github.com/m3trik/uitk/blob/main/docs/MARKING_MENU.md) | The marking menu (a radial menu on a held key), its chord bindings and the host adapter |
-| [`widgets/sequencer`](https://github.com/m3trik/uitk/blob/main/docs/WIDGETS.md#sequencer-package) | The timeline: tracks, clips, keys, markers, the graph editor, audio scrub, transport |
-| [`widgets/editors`](https://github.com/m3trik/uitk/blob/main/docs/WIDGETS.md#editors-package) | Style, Icon, Shortcut, Preset and UI Browser windows, opened by name from `sb.editors`; a color editor with ramps |
-| [`widgets/optionBox`](https://github.com/m3trik/uitk/blob/main/docs/WIDGETS.md#option-box-system) | The options an input wears beside it, and the base class for new ones |
-| [`managers`](https://github.com/m3trik/uitk/blob/main/docs/reference/features.md#services-underneath) | Saved state, presets and recent values, icons, cursors, shortcuts, live preview, fields bound to a document, background tasks, cancel |
-| [`handlers`](https://github.com/m3trik/uitk/blob/main/docs/ARCHITECTURE.md#8-handler-ecosystem-in-detail) | What a host does differently, injected; external apps and their install |
-| [`loaders`](https://github.com/m3trik/uitk/blob/main/docs/ARCHITECTURE.md#12-ui-loading--compilation) | `.ui` files parsed at run time or compiled ahead (`python -m uitk.compile`) |
-| [`themes`](https://github.com/m3trik/uitk/blob/main/docs/USER_GUIDE.md#8-theming) | The style-sheet template, the theme files, blur and drop shadows |
-| [`bridge`](https://github.com/m3trik/uitk/blob/main/docs/BRIDGE.md) | Parameter specs, the form rows built from them, the panel that runs a job |
-| [`designer`](https://github.com/m3trik/uitk/blob/main/docs/WIDGETS.md#using-the-widgets-in-qt-designer) | `python -m uitk.designer`: Qt Designer with uitk's widgets, or another package's |
-| `testing` | The sandbox a test suite runs in |
+| `switchboard` | `Switchboard`: UIs and their [slots](https://github.com/m3trik/uitk/blob/main/docs/reference/slots.md) found by name and wired, dialogs, shortcuts, settings, rules between controls |
+| `widgets` | The [widgets](https://github.com/m3trik/uitk/blob/main/docs/reference/widgets.md), `MainWindow` (the wrapper every UI gets), window shells, item delegates, a script console fed by `logging` |
+| `widgets/marking_menu` | The [marking menu](https://github.com/m3trik/uitk/blob/main/docs/reference/marking_menu.md) (a radial menu on a held key), its chord bindings and the host adapter |
+| `widgets/sequencer` | The timeline: tracks, clips, keys, markers, the graph editor, audio scrub, transport |
+| `widgets/editors` | Style, Icon, Shortcut, Preset and UI Browser windows, opened by name from `sb.editors`; a color editor with ramps |
+| `widgets/optionBox` | The [option box](https://github.com/m3trik/uitk/blob/main/docs/reference/option_box.md) an input wears beside it, and the base class for new options |
+| `managers` | Saved state, presets and recent values, icons, cursors, shortcuts, live preview, fields bound to a document, background tasks, cancel |
+| `handlers` | [Handlers](https://github.com/m3trik/uitk/blob/main/docs/reference/handlers.md): what a host does differently, injected; external apps and their install |
+| `loaders` | `.ui` files parsed at run time or compiled ahead (`python -m uitk.compile`) |
+| `themes` | The style-sheet template, the theme files, blur and drop shadows |
+| `bridge` | [Parameter forms and panels](https://github.com/m3trik/uitk/blob/main/docs/reference/bridge.md): the specs, the rows built from them, the panel that runs a job |
+| `designer` | `python -m uitk.designer`: Qt Designer with uitk's widgets, or another package's |
+| `testing` | The sandbox a test suite runs in, off the user's live state |
+<!-- /map -->
 
 ## Install
 
 <!-- embed:docs/USER_GUIDE.md#quick-start -->
+<!-- Embedded from docs/USER_GUIDE.md#quick-start by m3trik/scripts/sync_doc_blocks.py: edit it there, never here. -->
 ```bash
 pip install uitk PySide6          # standalone; inside Maya or Blender, pip install uitk (the host brings Qt)
 python -m uitk.examples.example   # a tour of the whole feature set
@@ -86,23 +90,23 @@ pip install "pythontk[mcp]" uitk
 claude mcp add ops -- python -m pythontk ops mcp
 ```
 
-Other clients and the command line: the [agent setup](https://github.com/m3trik/m3trik/blob/main/docs/AGENT_INSTRUCTIONS.md#elsewhere).
+Other clients and the command line: the [agent setup](https://github.com/m3trik/m3trik/blob/main/docs/design/AGENT_INSTRUCTIONS.md#elsewhere).
 
 ## Examples
 
-- **[Marking menu](https://github.com/m3trik/uitk/blob/main/docs/MARKING_MENU.md)**: any application hosts it by overriding only what it answers differently; pages warm while the host idles, so the first press never lags.
-- **[Timeline](https://github.com/m3trik/uitk/blob/main/docs/WIDGETS.md#sequencer-package)**: Maya's Graph Editor gestures on the curves; a host adds its own lanes as a layer, never a subclass, and can own the undo.
-- **[Preset Editor](https://github.com/m3trik/uitk/blob/main/docs/WIDGETS.md#preset-editor)**: lock a preset against overwrites, hide a built-in; a bundle installs and updates in place, after a backup and a per-preset review.
-- **[Shortcut editor](https://github.com/m3trik/uitk/blob/main/docs/WIDGETS.md#shortcut--command-registry)**: slot hotkeys, app-wide shortcuts and named commands in one registry; a clash offers to free the other binding, the host's own included.
-- **[Qt Designer plugin](https://github.com/m3trik/uitk/blob/main/docs/WIDGETS.md#using-the-widgets-in-qt-designer)**: no promotion step; each widget is painted as it runs and named by the convention as it is dropped.
-- **[Parameter panels](https://github.com/m3trik/uitk/blob/main/docs/BRIDGE.md)**: a job's parameters declared as specs become rows, presets, a log and a Run button, the values written as Python, Lua, JavaScript or a command line.
+- **[Marking menu](https://github.com/m3trik/uitk/blob/main/docs/reference/marking_menu.md)**: any application hosts it by overriding only what it answers differently; pages warm while the host idles, so the first press never lags.
+- **[Timeline](https://github.com/m3trik/uitk/blob/main/docs/reference/widgets.md#sequencer-package)**: Maya's Graph Editor gestures on the curves; a host adds its own lanes as a layer, never a subclass, and can own the undo.
+- **[Preset Editor](https://github.com/m3trik/uitk/blob/main/docs/reference/widgets.md#preset-editor)**: lock a preset against overwrites, hide a built-in; a bundle installs and updates in place, after a backup and a per-preset review.
+- **[Shortcut editor](https://github.com/m3trik/uitk/blob/main/docs/reference/widgets.md#shortcut--command-registry)**: slot hotkeys, app-wide shortcuts and named commands in one registry; a clash offers to free the other binding, the host's own included.
+- **[Qt Designer plugin](https://github.com/m3trik/uitk/blob/main/docs/reference/widgets.md#using-the-widgets-in-qt-designer)**: no promotion step; each widget is painted as it runs and named by the convention as it is dropped.
+- **[Parameter panels](https://github.com/m3trik/uitk/blob/main/docs/reference/bridge.md)**: a job's parameters declared as specs become rows, presets, a log and a Run button, the values written as Python, Lua, JavaScript or a command line.
 
 ## Links
 
 - **[Every feature](https://github.com/m3trik/uitk/blob/main/docs/reference/features.md)**: the whole list, by category, then each part in full: the Switchboard, its handlers, the marking menu, every widget.
 - **[User guide](https://github.com/m3trik/uitk/blob/main/docs/USER_GUIDE.md)**: the quick start, the conventions and their overrides, saved state, theming, dialogs.
 - **[Tutorial](https://github.com/m3trik/uitk/blob/main/docs/EXAMPLES.md)** and **[cookbook](https://github.com/m3trik/uitk/blob/main/docs/COOKBOOK.md)**: a text editor built step by step; recipes for hosted and standalone launch, presets, panels kept in sync.
-- **[Architecture](https://github.com/m3trik/uitk/blob/main/docs/ARCHITECTURE.md)**: the Switchboard and its collaborators, how a slot is called, the two load paths.
+- **[Architecture](https://github.com/m3trik/uitk/blob/main/docs/design/architecture.md)**: the Switchboard and its collaborators, how a slot is called, the two load paths.
 - **[Contributing](https://github.com/m3trik/uitk/blob/main/AGENTS.md)**, the **[changelog](https://github.com/m3trik/uitk/blob/main/CHANGELOG.md)** and the **[issues](https://github.com/m3trik/uitk/issues)**.
 
 <!-- diagram:ecosystem/uitk -->

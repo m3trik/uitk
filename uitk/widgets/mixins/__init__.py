@@ -1,5 +1,17 @@
 # !/usr/bin/python
 # coding=utf-8
-"""Inheritance mixins for widget classes — see root ``uitk.__init__`` for
-public API. Standalone services (settings, state, icons, presets, …) live
-in ``uitk.managers`` / ``uitk.themes``, not here."""
+"""Mixins: behavior widget classes inherit; services they use (settings, state, icons, presets) are
+``uitk.managers``.
+
+- ``AttributesMixin``, ``ConvertMixin``: set any property, method or signal by keyword, and convert common Qt
+  values.
+- ``MenuMixin``, ``OptionBoxMixin``: a widget's own menu, and its option box.
+- ``TooltipMixin``, ``FeedbackMixin``, ``TextValidationMixin``: tooltips, a passing HUD message, and a refused
+  field's red state.
+- ``RichText``, ``TextOverlay``: rich text and text drawn over a widget.
+- ``IconStates``, ``ItemFormatMixin``: a button's icon per state, and the format item views share.
+- ``WheelStepMixin``, ``SpinBoxTextColorMixin``, ``PrefixColumnMixin``: the spin boxes' wheel steps and
+  display.
+- ``ShortcutGuardMixin``, ``SizeGripMixin``: an editing chord kept with the field being typed in, and a size
+  grip on any widget.
+"""
