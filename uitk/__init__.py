@@ -49,7 +49,7 @@ from pythontk.core_utils.module_resolver import (
 )
 
 __package__ = "uitk"
-__version__ = "1.14.2"
+__version__ = "1.14.3"
 
 
 DEFAULT_INCLUDE = {
