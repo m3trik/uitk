@@ -101,7 +101,7 @@ widget.set_flags(FramelessWindowHint=True, WindowStaysOnTopHint=True)
 ```
 
 ### Rich text & icons
-`RichText` mixin lets any text-carrying widget accept HTML. `IconManager` (`uitk/managers/icon_manager.py`) is a theme-aware SVG icon loader — the active theme sets a default icon color via `IconManager.set_default_color`.
+`RichText` mixin lets any text-carrying widget accept HTML. `IconManager` (`uitk/managers/icon_manager.py`) is a theme-aware SVG icon loader — the active theme sets a default icon color via `IconManager.set_default_color`. Code asks for an icon by what it is for and the icon map says which drawing that is: a menu button asks for `"menu"` and draws vertical dots. People change it in the [Icon Editor](#icon-editor), across the application or on one button.
 
 ```python
 button.setText('<b>Bold</b> and <i style="color:red;">Red</i>')
@@ -475,7 +475,7 @@ Added widgets are accessible by `objectName` on the menu: `menu.btn_apply.clicke
 ```python
 widget.menu.add_apply_button = True    # "Apply" bar at bottom
 widget.menu.add_defaults_button = True # "Restore Defaults"
-widget.menu.add_presets = True         # Preset combo + option-box toolbar (Refresh/Save/⋯-menu)
+widget.menu.add_presets = True         # Preset combo + option-box toolbar (Refresh/Save/menu)
 widget.menu.presets.preset_dir = "~/.myapp/presets"  # custom preset dir
 ```
 
@@ -941,31 +941,55 @@ Real-world integration: [tentacle's Shot Sequencer panel](https://github.com/m3t
 |:---|:---|
 | `EditorPanel` | Shared base ([editor_panel.py](../uitk/widgets/editors/editor_panel.py)): a `WindowPanel` with opt-in preset management — subclasses call `init_preset_row(dir_name)` and override `export_preset_data` / `import_preset_data`; save/load/rename/delete delegate to `PresetManager` |
 | `StyleEditor` | Edits global stylesheet variables (color and length tokens) live, with presets ([style_editor.py](../uitk/widgets/editors/style_editor.py)) |
+| `IconEditor` | Picks the drawing an icon shows, across the application or on one button — see [Icon Editor](#icon-editor) below ([icon_editor.py](../uitk/widgets/editors/icon_editor.py)) |
 | `ColorMappingEditor` / `ColorMappingDialog` | Named color-mapping editor — `color_map()` / `apply_color_map()`, `colors_changed(dict)` signal; the dialog wrapper adds header/footer and presets ([color_mapping_editor.py](../uitk/widgets/editors/color_mapping_editor.py)) |
 | `ShortcutEditor` | Edits shortcut and command bindings — see [Shortcut & command registry](#shortcut--command-registry) below ([shortcut_editor/registry_editor.py](../uitk/widgets/editors/shortcut_editor/registry_editor.py)) |
 | `SwitchboardBrowser` | Searchable launcher over every UI registered with a Switchboard — filter by name/tags (the tag strip shows while the search row is hovered or a tag filter is on), launch, hide, open in Designer; right-click the header to show or hide columns (Description, each entry's one-sentence `HandlerEntry.description`, is off by default; `hidden_by_default=` sets another default, and `layout_key=` keeps a browser's columns and window size apart from the UI Browser's; the window reopens at the size it was closed at) ([switchboard_browser/](../uitk/widgets/editors/switchboard_browser/__init__.py)) |
 | `PresetEditor` | Every tool's presets in one window — lock, rename, tag, group into collections, back up, import — see [Preset Editor](#preset-editor) below ([preset_editor.py](../uitk/widgets/editors/preset_editor.py)) |
 
-They're exposed on the Switchboard via `sb.editors` ([uitk/switchboard/editors.py](../uitk/switchboard/editors.py)) — a lazy, auto-recovering singleton registry. Each editor is named for its window title: `style_editor`, `shortcut_editor`, `global_shortcuts` (the ShortcutEditor pinned to its Commands view), `ui_browser`, and `preset_editor`. The earlier names (`style`, `shortcut`, `browser`, `presets`) still resolve, with a `DeprecationWarning`:
+They're exposed on the Switchboard via `sb.editors` ([uitk/switchboard/editors.py](../uitk/switchboard/editors.py)) — a lazy, auto-recovering singleton registry. Each editor is named for its window title: `style_editor`, `icon_editor`, `shortcut_editor`, `global_shortcuts` (the ShortcutEditor pinned to its Commands view), `ui_browser`, and `preset_editor`. An unknown name raises `KeyError`:
 
 ```python
 sb.editors.show("style_editor")          # open / focus by name
-sb.editors.browser                # property access (style / shortcut / browser / presets)
+sb.editors.browser                # property access (style / icons / shortcut / browser / presets)
 sb.editors.add_post_build_hook("shortcut_editor", wire_dcc_collision_checker)
 ```
+
+### Icon Editor
+
+`sb.editors.show("icon_editor")`, the Style Editor's menu, or its row in the UI Browser. **Target UI** picks what the list holds:
+
+- **Application**: every icon by name. A choice shows wherever that icon does, in every panel.
+- **A UI**: its own buttons that show an icon, whether or not it has been opened. A choice is that button's alone and wins over the application's. The buttons uitk adds to every panel (the header's, the footer's, an option box's) are the application's, so they are not listed.
+
+A UI with no icon button is left out until **Hide empty UIs** is turned off in the header menu. Which have one is read from their Slots classes (a call to `set_icon`), so a UI whose icons other code sets is listed once it has been opened.
+
+Select a row and click an icon in the grid: it shows at once and is kept between sessions. The list and the grid each have their own filter. The arrow on a changed row takes it back. A preset holds the whole map.
+
+The same map from code, `IconManager.icon_map` ([icon_map.py](../uitk/managers/icon_map.py)):
+
+```python
+from uitk import IconManager
+
+IconManager.icon_map.set("menu", "more")                             # horizontal dots, everywhere
+IconManager.icon_map.set("menu", None)                               # back to uitk's choice
+IconManager.icon_map.set("undo", "refresh", button="my_panel/b000")  # one button alone
+```
+
+A button is listed when its panel's Slots class handles it (`b000` or `b000_init`) and its icon was set with `IconManager.set_icon`; its key is `"<panel>/<objectName>"`, the same in the panel's submenu. One built outside a panel joins with `IconManager.name_button(button, key)`. `IconManager.render(name)` draws the file of that name whatever the map says. `sb.get_icon` reads a registered file and is not mapped.
 
 ### Preset Editor
 
 `PresetEditor` is the window over `pythontk.PresetLibrary`: every preset store under the presets root (`UITK_PRESETS_ROOT`, default `%LOCALAPPDATA%/uitk`), shown as a tree of App › Tool › Mode beside a filterable table. It never imports or builds a tool: a store announces itself with a `.domain` marker in its folder, and a preset's metadata sits in a sidecar `.<name>.preset` beside it (id, label as typed, lock, collection, tags, description, hidden); a hidden built-in, which has no sidecar, is listed in the store's `.hidden` file. The preset file itself is never modified, so tools and older installs read exactly what they always did.
 
-- **Lock** a preset (row menu), a whole collection (the collections box's ☰ menu) or everything under a tree node (its menu) -- a mix of locked and unlocked offers both Lock and Unlock -- and its panel selector shows it italic with a lock tooltip, hides Rename/Delete, and seeds Save with `"<name> copy"`; `PresetManager.save` raises `pythontk.PresetReadOnlyError` for it. A lock guards against accidents; it is not security.
+- **Lock** a preset (row menu), a whole collection (the collections box's menu) or everything under a tree node (its menu) -- a mix of locked and unlocked offers both Lock and Unlock -- and its panel selector shows it italic with a lock tooltip, hides Rename/Delete, and seeds Save with `"<name> copy"`; `PresetManager.save` raises `pythontk.PresetReadOnlyError` for it. A lock guards against accidents; it is not security.
 - **Hide** a preset (row menu, or a tree node's *Hide all*; built-ins too, the main declutter case): its panel's preset dropdown leaves it out -- except the one the panel is on, which stays until the panel moves off it -- while the file stays on disk and loads as before. Here it is dimmed; untick *Listed* under the Show list's *In panel lists* to see only the hidden ones, and the row menu's *Show* lists a preset again. A hide is the user's own view: a collection export never carries it.
 - **Table** — a header click sorts by that column and a second reverses it (names naturally, Modified by time, the rest by their text ignoring case; the list is sorted, never the view, so every edit still lands on the row's preset; the sort survives filtering and rescans). *Description* is edited in place for your presets and shows a built-in's shipped `_meta.description` read-only; it is searched by the filter text and is the preset's tooltip in its panel dropdown. *Description* is the last column and takes the width the window has to spare; its tooltip shows the whole description wrapped (up to `DESCRIPTION_TIP_CHARS`, 1000, cut at a word past that). Right-click the header to show, hide or reorder columns (a click on a row toggles it, a drag moves it; Name stays; remembered with the window), via [column config](#column-config) with `reorderable=True`.
 - **Tree** — right-click a node (App, Tool, Mode, or *All presets*) for *Hide all* / *Show all*, *Lock all* / *Unlock all* (each only when it would change something), *Open folder* and *Back up these presets* (to the backups folder, named for the node) -- everything under the node, whatever the filter row shows.
 - **Filter row** — the text field (`FilterOption` grammar: comma terms, exact unless `*`, `!` excludes; the filter icon silences it; matches name, description, tool, collection and tags) carries one `ChoiceOption` show list (the eye): every kind of preset, ticked while shown, in sections (Kind: built-in / locked / editable; In panel lists: listed / hidden; Since export or install: edited / unchanged; Tags: untagged + each tag). Untick a kind to hide it; a row shows while one of its kinds is ticked in every section, and the popup stays open between flips. Beside it, the **collections box** is both the collection filter and where collections are managed.
-- **Collections** — a named set of presets (at most one per preset). In the collections box: **＋** opens a New collection form (name, description, and "add the selected presets"); **☰** imports a collection (*Import…*, always there) and acts on the one the box shows — *Edit…*, *Lock* / *Unlock* (its presets), *Export…* (writes a bundle and bumps its version), *Delete* (presets kept, untagged) with *Delete with its presets* in its flyout (unedited members deleted, backup first); a double-click renames it in place. Rows show version and preset count, so an empty collection is as manageable as a full one. A preset's **Collection cell** (click it, or right-click) moves presets in, between and out of collections — it acts on the whole selection when the clicked row is part of it. Importing a later version of a collection updates unedited members in place, even locked ones.
+- **Collections** — a named set of presets (at most one per preset). In the collections box: **＋** opens a New collection form (name, description, and "add the selected presets"); the **menu button** imports a collection (*Import…*, always there) and acts on the one the box shows — *Edit…*, *Lock* / *Unlock* (its presets), *Export…* (writes a bundle and bumps its version), *Delete* (presets kept, untagged) with *Delete with its presets* in its flyout (unedited members deleted, backup first); a double-click renames it in place. Rows show version and preset count, so an empty collection is as manageable as a full one. A preset's **Collection cell** (click it, or right-click) moves presets in, between and out of collections — it acts on the whole selection when the clicked row is part of it. Importing a later version of a collection updates unedited members in place, even locked ones.
 - **Focus** — `PresetEditor(inc=..., exc=...)` or `set_entry_filter(inc, exc)` limits the window to some stores: shell-style patterns naming folders under the root, each taking its stores with it (`"mayatk"`, `"mayatk/scene_*"`; `pythontk.PresetLibrary.in_scope`). Collections stay root-wide (counts show the presets in view), and a backup still covers everything.
-- **Backup / import** share one bundle format (a `.zip`): a collection is imported from the ☰ menu, a backup restored from the header menu (*Restore from backup…*, opening in the backups folder). Either opens a review page (per-preset status: new / identical / update / conflict / removed, with an editable action) and writes nothing until *Apply*, which takes a backup first; an installed collection is then what the box shows. Deleting from the editor also backs up first.
+- **Backup / import** share one bundle format (a `.zip`): a collection is imported from the menu, a backup restored from the header menu (*Restore from backup…*, opening in the backups folder). Either opens a review page (per-preset status: new / identical / update / conflict / removed, with an editable action) and writes nothing until *Apply*, which takes a backup first; an installed collection is then what the box shows. Deleting from the editor also backs up first.
 - Open panels learn about changes through `PresetManager.notify(keys)`; another process's selector re-lists its folder when its dropdown opens.
 
 ```python
@@ -991,7 +1015,7 @@ Shortcuts live in two layers; `ShortcutEditor` is the single UI over both.
 - Slot shortcuts: decorate a slot with `@Shortcut("Ctrl+S")`; `register_slots_shortcuts(ui, slots_instance)` scans the Slots class, applies user overrides from `ui.settings`, and live-binds. `set_user_shortcut(ui, slot_name, sequence, scope)` persists an override and rebinds the active shortcut.
 - Commands: `register_command(name, callback, sequence=..., scope=...)` registers a UI-less, shortcut-bindable command (listed under the editor's "⌘ Commands" pseudo-UI; may ship unbound, hidden, or non-editable). `set_command_shortcut(name, sequence, scope)` is the command twin of `set_user_shortcut`; an empty sequence unbinds.
 
-**The editor** — `ShortcutEditor` lists both slot bindings (per registered UI) and commands in one table with in-cell key capture, a per-row window/application scope toggle, reset-to-default, view options in the header ⋯-menu (reveal bindings registered `hidden`; drop UIs with no shortcuts from the target list), and pluggable collision checking (`add_collision_checker`; conflicts are `CollisionConflict` records that can offer a clear action). The `global_shortcuts` editor name opens the same class focused on commands only. Any *non*-Switchboard binding store renders in the same editor via `RegistrySwitchboardFacade` ([registry_facade.py](../uitk/widgets/editors/shortcut_editor/registry_facade.py)) — plain `groups`/`get_entries`/`apply_binding` callables, with optional re-branding (title, UI-column label/combo prefix, default show-all) and a preset row over the provider's own store (`preset_config`); the mayatk/blendertk Macro Manager (`Macros.show_editor()`) is the canonical consumer, and `ManagerSwitchboardFacade` is its thinnest (single-group) configuration.
+**The editor** — `ShortcutEditor` lists both slot bindings (per registered UI) and commands in one table with in-cell key capture, a per-row window/application scope toggle, reset-to-default, view options in the header menu (reveal bindings registered `hidden`; drop UIs with no shortcuts from the target list), and pluggable collision checking (`add_collision_checker`; conflicts are `CollisionConflict` records that can offer a clear action). The `global_shortcuts` editor name opens the same class focused on commands only. Any *non*-Switchboard binding store renders in the same editor via `RegistrySwitchboardFacade` ([registry_facade.py](../uitk/widgets/editors/shortcut_editor/registry_facade.py)) — plain `groups`/`get_entries`/`apply_binding` callables, with optional re-branding (title, UI-column label/combo prefix, default show-all) and a preset row over the provider's own store (`preset_config`); the mayatk/blendertk Macro Manager (`Macros.show_editor()`) is the canonical consumer, and `ManagerSwitchboardFacade` is its thinnest (single-group) configuration.
 
 ---
 

@@ -302,6 +302,10 @@ class TableWidget(QtWidgets.QTableWidget, MenuMixin, AttributesMixin, ItemFormat
 
         self.set_attributes(**kwargs)
 
+    def refresh_item_icons(self) -> None:
+        """Draw the action columns' icons again; the icon map's change calls it."""
+        self.actions.refresh_icons()
+
     # ------------------------------------------------------------------
     # Header click sorting
     # ------------------------------------------------------------------

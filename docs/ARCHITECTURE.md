@@ -389,7 +389,7 @@ Three themes ship built in: `dark`, `light`, and `high-contrast` (opaque, WCAG-m
 
 Validation feedback on `LineEdit` is palette-driven: the widget stamps an `actionState` dynamic property, and `style.qss` property selectors map each state to the `ACTION_VALID_FG/BG`, `ACTION_INVALID_FG/BG`, `ACTION_WARNING_FG/BG`, `ACTION_INFO_FG/BG`, `ACTION_INACTIVE_FG` tokens.
 
-Monochrome SVG icons are auto-colored by the `IconManager` service — `StyleSheet.set` pushes the resolved `ICON_COLOR` into it on every apply. The set (`uitk/icons/`) is drawn in one grammar, held by `tests/test_icons.py`: a 16 px grid, a 1.5 px round stroke, one placeholder color; context at a second tone (`opacity="0.45"`), an off state as its glyph dimmed under a full slash; a name that says the thing and then its state (`_off`, `_filled`, `_open`), a family sharing its first word; one glyph per name. It names no domain: a product registers its own folder (`IconManager.register_icon_dir`).
+Monochrome SVG icons are auto-colored by the `IconManager` service — `StyleSheet.set` pushes the resolved `ICON_COLOR` into it on every apply. The set (`uitk/icons/`) is drawn in one grammar, held by `tests/test_icons.py`: a 16 px grid, a 1.5 px round stroke, one placeholder color; context at a second tone (`opacity="0.45"`), an off state as its glyph dimmed under a full slash; a name that says the thing and then its state (`_off`, `_filled`, `_open`), a family sharing its first word; one glyph per name. It names no domain: a product registers its own folder (`IconManager.register_icon_dir`). A name is drawn through `IconManager.icon_map` (`IconMap`): the button's own choice, else the application's, else uitk's, else the file of that name. The switchboard names the buttons that can have their own (`IconManager.name_button`): those a panel's Slots class handles.
 
 ---
 
@@ -601,7 +601,7 @@ uitk/
 │   │   └── options/           # ClearOption, BrowseOption, PinValuesOption, ...
 │   ├── attribute_window.py    # AttributeWindow: generic attribute editor (kinds: bridge/spec.py)
 │   ├── sequencer/             # full animation timeline
-│   ├── editors/               # ColorMappingEditor, HotkeyEditor, StyleEditor, EditorPanel,
+│   ├── editors/               # ColorMappingEditor, StyleEditor, IconEditor, PresetEditor, EditorPanel,
 │   │                          #   switchboard_browser/ (panel, model, filtering, row_delegate, launch),
 │   │                          #   shortcut_editor/ (registry_editor + _action_cells, _collision_checks)
 │   └── mixins/

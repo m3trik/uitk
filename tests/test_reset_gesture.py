@@ -195,6 +195,26 @@ class TestAttachedButton(QtBaseTestCase):
         gesture._flash_timer.timeout.emit()
         self.assertEqual(button.text(), "Restore Defaults")
 
+    def test_a_button_showing_only_an_icon_keeps_it(self):
+        """A footer's square button has no room for words: a preview or a
+        result written on it would crowd its icon out."""
+        button = self.track_widget(QtWidgets.QPushButton())
+        button.setIcon(self.style_icon())
+        button.setFixedSize(18, 18)
+        self.held = Qt.ShiftModifier
+        state = _SavingState()
+        ResetGesture(button, state, modifiers=lambda: self.held)
+        self._hover(button)
+        self.assertEqual(button.text(), "", "no preview")
+        button.click()
+        self.assertEqual(state.calls, [("save", None)])
+        self.assertEqual(button.text(), "", "no flash")
+
+    def style_icon(self):
+        return QtWidgets.QApplication.style().standardIcon(
+            QtWidgets.QStyle.SP_BrowserReload
+        )
+
     def test_a_state_that_cannot_save_resets_and_offers_no_preview(self):
         state = _ResetOnlyState()
         button, _ = self._make(state, Qt.ShiftModifier)

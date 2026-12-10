@@ -63,7 +63,7 @@ class _OptionalPackageManagerInternal(object):
 
     @staticmethod
     def split_requirement(spec: str) -> Tuple[str, Optional[Tuple[int, ...]]]:
-        """``"unitytk>=0.0.8"`` -> ``("unitytk", (0, 0, 8))``; a bare name -> floor None.
+        """``"somepkg>=0.0.8"`` -> ``("somepkg", (0, 0, 8))``; a bare name -> floor None.
 
         One string carries both the pip requirement and the runtime range, so a
         caller can never let the two drift apart. Every specifier
@@ -132,12 +132,12 @@ class OptionalPackageManager(_OptionalPackageManagerInternal):
         exploding inside the caller.
 
         A bare repo/workspace folder on ``sys.path`` masquerades as an empty
-        *namespace* package -- ``import unitytk`` "succeeds" against
-        ``_scripts/unitytk/`` (the repo dir, which holds the real package one
+        *namespace* package -- ``import somepkg`` "succeeds" against
+        ``<workspace>/somepkg/`` (the repo dir, which holds the real package one
         level down) and then every attribute access fails. A module with no
         ``__file__`` is exactly that case and reads as unavailable.
 
-        A version range (``"unitytk>=0.0.8"``, ``"extapps>=0.8.0,<0.9"``) makes a
+        A version range (``"somepkg>=0.0.8"``, ``"other>=0.8.0,<0.9"``) makes a
         package installed outside it read as unavailable too. That case is not
         hypothetical: a pyproject extra only constrains a fresh install, so a
         session already carrying the older release imports fine and then raises

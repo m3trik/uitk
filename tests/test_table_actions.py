@@ -129,6 +129,55 @@ class TestNonInteractiveStateSuppressesHover(unittest.TestCase):
         self.assertFalse(item.data(ACTION_NONINTERACTIVE_ROLE))
 
 
+class TestAStateStaysWithItsRow(QtBaseTestCase):
+    """A state was kept by row number, so after a sort a row showing one state
+    ran another's action (measured: the cell drawn ``off`` answered ``on``)."""
+
+    def setUp(self):
+        super().setUp()
+        self.hits = []
+        self.table = self.track_widget(TableWidget())
+        self.table.add([["a", ""], ["b", ""]], headers=["name", "flag"])
+        self.table.actions.add(
+            1,
+            states={
+                name: {
+                    "icon": icon,
+                    "tooltip": name,
+                    "action": lambda row, col, n=name: self.hits.append(n),
+                }
+                for name, icon in (("on", "lock"), ("off", "lock_open"))
+            },
+        )
+        self.table.actions.set(0, 1, "on")
+        self.table.actions.set(1, 1, "off")
+
+    def _rows(self):
+        rows = range(self.table.rowCount())
+        return {self.table.item(r, 0).text(): self.table.actions.get(r, 1) for r in rows}
+
+    def test_a_sort_moves_the_state_with_its_row(self):
+        self.table.sortItems(0, QtCore.Qt.DescendingOrder)
+        self.assertEqual(self.table.item(0, 0).text(), "b")
+        self.assertEqual(self._rows(), {"a": "on", "b": "off"})
+        self.table.actions._on_click(0, 1)
+        self.assertEqual(self.hits, [self.table.item(0, 1).toolTip()])
+
+    def test_a_row_inserted_above_takes_no_state(self):
+        self.table.insertRow(0)
+        self.assertIsNone(self.table.actions.get(0, 1))
+        self.assertEqual(self.table.actions.get(1, 1), "on")
+
+    def test_drawing_the_icons_again_changes_nothing_else(self):
+        self.table.item(0, 1).setToolTip("the panel's own words")
+        edits = []
+        self.table.cellChanged.connect(lambda *cell: edits.append(cell))
+        self.table.refresh_item_icons()
+        self.assertEqual(self.table.item(0, 1).toolTip(), "the panel's own words")
+        self.assertEqual(edits, [])
+        self.assertEqual(self._rows(), {"a": "on", "b": "off"})
+
+
 class TestActionColumnPressAndDrag(QtBaseTestCase):
     """A press or drag on an action column reaches the action, modifiers and all.
 

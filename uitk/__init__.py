@@ -49,7 +49,7 @@ from pythontk.core_utils.module_resolver import (
 )
 
 __package__ = "uitk"
-__version__ = "1.14.2"
+__version__ = "1.14.3"
 
 
 DEFAULT_INCLUDE = {
@@ -246,6 +246,7 @@ DEFAULT_INCLUDE = {
     "managers.window_height": "WindowHeight",
     "managers.window_auto_hide": "WindowAutoHide",
     "managers.icon_manager": "IconManager",
+    "managers.icon_map": "IconMap",
     "managers.optional_package_manager": "OptionalPackageManager",
     "managers.panel_renames": "PanelRenames",
     "managers.preset_manager": "PresetManager",

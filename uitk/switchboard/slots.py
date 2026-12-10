@@ -10,6 +10,7 @@ from qtpy import QtWidgets, QtCore
 import pythontk as ptk
 from uitk.managers.cancel_manager import CancelManager
 from uitk.managers.cursor_manager import CursorManager
+from uitk.managers.icon_manager import IconManager
 from uitk.switchboard.history import History
 
 
@@ -650,7 +651,7 @@ class _Slots:
         # 1. Try resolving by class name (Standard convention)
         try_names = self._sb.get_slot_class_names(base_name)
 
-        self._sb.logger.debug(f"[_find_slots_class] Looking for classes: {try_names}")
+        self._sb.logger.debug(f"[find_slots_class] Looking for classes: {try_names}")
 
         for name in try_names:
             cls = self._sb.registry.slot_registry.get(
@@ -658,14 +659,14 @@ class _Slots:
             )
             if cls:
                 self._sb.logger.debug(
-                    f"[_find_slots_class] Resolved class '{name}' to {cls}"
+                    f"[find_slots_class] Resolved class '{name}' to {cls}"
                 )
                 return cls
 
         # 2. Try resolving by module/file name (Fallback)
         # Look for files like <name>Slots.py or <name>_slots.py and use the first class found in them
         try_files = self._sb.get_slot_file_names(base_name)
-        self._sb.logger.debug(f"[_find_slots_class] Looking for files: {try_files}")
+        self._sb.logger.debug(f"[find_slots_class] Looking for files: {try_files}")
 
         for name in try_files:
             # Check assuming standard .py extension.
@@ -676,7 +677,7 @@ class _Slots:
             )
             if cls:
                 self._sb.logger.debug(
-                    f"[_find_slots_class] Resolved file '{name}.py' to {cls}"
+                    f"[find_slots_class] Resolved file '{name}.py' to {cls}"
                 )
                 return cls
 
@@ -701,7 +702,7 @@ class _Slots:
             unique = list(dict.fromkeys(registered))
             if len(unique) == 1:
                 self._sb.logger.debug(
-                    f"[_find_slots_class] No name match for '{base_name}'; binding "
+                    f"[find_slots_class] No name match for '{base_name}'; binding "
                     f"the sole registered slot class {unique[0]}"
                 )
                 return unique[0]
@@ -851,7 +852,13 @@ class _Slots:
             return
 
         # Check for and call the widget-specific init method
-        slot_func = getattr(slots, f"{widget.objectName()}{self._sb.INIT_SUFFIX}", None)
+        name = widget.objectName()
+        slot_func = getattr(slots, f"{name}{self._sb.INIT_SUFFIX}", None)
+        if isinstance(widget, QtWidgets.QAbstractButton) and (
+            slot_func or callable(getattr(slots, name, None))
+        ):  # the panel's own, so its icon can be changed by itself
+            base_name = self._sb.get_base_name(ui.objectName())
+            IconManager.name_button(widget, f"{base_name}/{name}")
         if slot_func:
             try:
                 slot_func(widget)

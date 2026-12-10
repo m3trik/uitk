@@ -248,7 +248,7 @@ def btn_open_init(self, widget):
     widget.menu.presets.scope = "window"   # snapshot the editor's widgets
 ```
 
-The preset bar materializes the first time the menu opens: a preset combo with inline Refresh / Save buttons and a ⋯ menu (Rename / Open folder / Delete) — for free. `scope = "window"` makes each preset capture the whole editor's widget values (path, wrap, font) instead of just the menu's own contents.
+The preset bar materializes the first time the menu opens: a preset combo with inline Refresh / Save buttons and a menu (Rename / Open folder / Delete) — for free. `scope = "window"` makes each preset capture the whole editor's widget values (path, wrap, font) instead of just the menu's own contents.
 
 For "recent files", save a preset each time a file loads:
 

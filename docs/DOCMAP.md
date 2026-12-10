@@ -10,8 +10,7 @@ Legend — **Status**: `current` (verified against code on the Verified date, ze
 
 | Doc | Role | Status | Verified | Sources of truth |
 |:--|:--|:--|:--|:--|
-| [../README.md](../README.md) | landing | current | 2026-12-04 | `uitk/__init__.py` · `uitk/examples/example.py` · quickstart must run verbatim |
-| [README.md](README.md) | landing | current | 2026-12-04 | the PyPI long-description (`pyproject.toml` readme) · shares the `qt-install-note` and `quickstart` sync blocks with ../README.md |
+| [README.md](README.md) | landing | current | 2026-12-09 | the front page on GitHub and PyPI (`pyproject.toml` readme) · embeds USER_GUIDE.md's Quick start, which must run verbatim · its category lines link reference/features.md |
 | [USER_GUIDE.md](USER_GUIDE.md) | guide | current | 2026-08-14 | `uitk/switchboard/` · `uitk/widgets/mainWindow.py` · `uitk/managers/settings_manager.py` · `state_manager.py` |
 | [SLOTS.md](SLOTS.md) | reference | current | 2026-08-14 | `uitk/switchboard/slots.py` · `uitk/switchboard/_core.py` |
 | [WIDGETS.md](WIDGETS.md) | reference | current | 2026-07-08 | `uitk/widgets/` · `optionBox/` · `sequencer/` · `editors/` · `delegates/` |
@@ -20,6 +19,7 @@ Legend — **Status**: `current` (verified against code on the Verified date, ze
 | [COOKBOOK.md](COOKBOOK.md) | guide | current | 2026-08-14 | consumer repos (mayatk, tentacle) · each recipe must run offscreen where possible |
 | [EXAMPLES.md](EXAMPLES.md) | guide | current | 2026-08-14 | the tutorial project it walks through · `uitk/examples/example.py` |
 | [API_REFERENCE.md](API_REFERENCE.md) | reference | current | 2026-08-14 | the public modules (`api.search` / `api.describe` for full signatures) |
+| [reference/features.md](reference/features.md) | reference | current | 2026-12-09 | every public name in `uitk/__init__.py` and every public method of `Switchboard`, `UiHandler`, `ExternalAppHandler` and `MarkingMenu` has a row; each row's link names the section that explains it |
 | [BRIDGE.md](BRIDGE.md) | reference | current | 2026-10-31 | `uitk/bridge/slots.py` (+ its `_output_dir` / `_param_rows` / `_presets` / `_template_combo` / `_log_panel` / `_header_menu` parts) · `spec.py` · `formatters.py` · `parameters.py` · `tooltip.py` |
 | [DOCMAP.md](DOCMAP.md) | meta | current | 2026-07-04 | this file — ledger, coverage map, backlog |
 | [MAINTAINING.md](MAINTAINING.md) | meta | current | 2026-07-04 | the maintenance contract and conventions |

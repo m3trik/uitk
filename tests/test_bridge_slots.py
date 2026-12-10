@@ -2172,8 +2172,8 @@ class TestCheckListKind(BaseTestCase):
 class TestEnsureOptionalPackage(unittest.TestCase):
     """`ensure_optional_package` — prompt-and-install for optional engines.
 
-    A panel whose engine lives in an optional distribution (unitytk behind the
-    Unity bridge) must offer to install it rather than dead-end. pip is never
+    A panel whose engine lives in an optional distribution (an engine's package
+    behind its bridge) must offer to install it rather than dead-end. pip is never
     invoked here: the install hook is overridden, so these pin the decision
     logic, not the network.
     """
@@ -2254,19 +2254,19 @@ class TestEnsureOptionalPackage(unittest.TestCase):
 
     # ------------------------------------------------------------ version floor
     #
-    # A pyproject extra (``unity = ["unitytk>=0.0.8"]``) only constrains a FRESH
+    # A pyproject extra (``engine = ["somepkg>=0.0.8"]``) only constrains a FRESH
     # install, so a session already carrying the older release imported fine and
     # then raised AttributeError on the API the caller came for. The floor rides
     # on the requirement string so the probe, the prompt and pip read one value.
 
     def test_requirement_splits_into_name_and_floor(self):
         split = OptionalPackageManager.split_requirement
-        self.assertEqual(split("unitytk>=0.0.8"), ("unitytk", (0, 0, 8)))
-        self.assertEqual(split("unitytk >= 0.0.8"), ("unitytk", (0, 0, 8)))
+        self.assertEqual(split("somepkg>=0.0.8"), ("somepkg", (0, 0, 8)))
+        self.assertEqual(split("somepkg >= 0.0.8"), ("somepkg", (0, 0, 8)))
         # A bare name keeps the historical "any version will do" behavior.
-        self.assertEqual(split("unitytk"), ("unitytk", None))
+        self.assertEqual(split("somepkg"), ("somepkg", None))
         # Extras / other markers are not part of the distribution name.
-        self.assertEqual(split("mayatk[unity]"), ("mayatk", None))
+        self.assertEqual(split("hostpkg[engine]"), ("hostpkg", None))
 
     def test_version_tuple_orders_and_truncates_at_a_suffix(self):
         vt = OptionalPackageManager.version_tuple
@@ -2377,7 +2377,7 @@ class TestEnsureOptionalPackage(unittest.TestCase):
     def test_silent_probe_rejects_a_namespace_shadow(self):
         """A bare repo/workspace folder on ``sys.path`` imports as an EMPTY
         namespace package (``__file__`` is None) — the live-Maya failure where
-        ``_scripts/`` shadowed the real unitytk one level down. The probe must
+        ``_scripts/`` shadowed the real package one level down. The probe must
         read that as unavailable, not available-then-exploding in the bridge
         constructor."""
         import shutil

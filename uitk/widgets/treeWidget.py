@@ -683,8 +683,7 @@ class _HeaderActionBar(QtWidgets.QWidget):
         h = max(self._tree.header().height() - 4, 16)
         btn.setFixedSize(h, h)
         icon_size = max(int(h * 0.7), 10)
-        btn.setIconSize(QtCore.QSize(icon_size, icon_size))
-        btn.setIcon(IconManager.get(icon, size=(icon_size, icon_size)))
+        IconManager.set_icon(btn, icon, size=(icon_size, icon_size))
         btn.setObjectName(f"hdr_action_{name}")
 
         if toggle:
@@ -1733,11 +1732,12 @@ class TreeWidget(
     def refresh_item_icons(self, color: str = None):
         """Refresh all item icons with the current theme color.
 
-        Called when theme changes to update tree item icons.
+        Called when the theme or the icon map changes.
 
         Args:
-            color: Optional color to use. If None, uses IconManager default.
+            color: Optional color to use. If None, uses this tree's theme's.
         """
+        color, _ = IconManager._resolve_icon_color(self, color, True)
 
         def refresh_item(item):
             for col in range(item.columnCount()):

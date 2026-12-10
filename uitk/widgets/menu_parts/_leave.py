@@ -144,7 +144,7 @@ class _MenuLeave:
 
         Walks the QObject parent chain (not the visual-ancestor test) so it
         also matches widgets living in a *separate top-level popup* opened from
-        inside the menu — a ComboBox dropdown, an option-box ⋯ menu — whose
+        inside the menu — a ComboBox dropdown, an option-box menu — whose
         chain crosses the window boundary back to the menu. ``isAncestorOf``
         is same-window-only and misses those.
         """

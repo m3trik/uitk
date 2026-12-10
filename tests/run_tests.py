@@ -57,7 +57,7 @@ TEST_DIR = Path(__file__).parent
 LOG_DIR = TEST_DIR / "logs"
 # uitk keeps two front doors (the repo landing page and the packaged docs one);
 # both carry the badge row, so both get stamped.
-README_PATHS = (PACKAGE_ROOT / "README.md", PACKAGE_ROOT / "docs" / "README.md")
+README_PATHS = (PACKAGE_ROOT / "docs" / "README.md",)
 
 if str(PACKAGE_ROOT) not in sys.path:
     sys.path.insert(0, str(PACKAGE_ROOT))

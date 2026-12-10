@@ -2,8 +2,8 @@
 # coding=utf-8
 """The bundled editor windows behind ``Switchboard.editors``.
 
-The Switchboard ships four top-level editor windows that operate on its
-state — :class:`StyleEditor`, :class:`ShortcutEditor`,
+The Switchboard ships five top-level editor windows that operate on its
+state — :class:`StyleEditor`, :class:`IconEditor`, :class:`ShortcutEditor`,
 :class:`SwitchboardBrowser` and :class:`PresetEditor`. Without a central exposure point each caller
 re-implements the same five-line pattern of "cache, probe for deletion,
 recreate if dead, show, raise". The registry centralizes that:
@@ -52,6 +52,9 @@ class _EditorRegistry:
     # headers.
     _EDITORS: Dict[str, tuple] = {
         "style_editor": ("uitk.widgets.editors.style_editor", "StyleEditor", False),
+        # Its own window, not a page of the Style Editor: that one's values
+        # belong to a theme, and an icon stays the one picked in every theme.
+        "icon_editor": ("uitk.widgets.editors.icon_editor", "IconEditor", True),
         "shortcut_editor": (
             "uitk.widgets.editors.shortcut_editor.registry_editor",
             "ShortcutEditor",
@@ -84,6 +87,7 @@ class _EditorRegistry:
     #: What each editor does, one sentence: the launcher's Description column.
     _DESCRIPTIONS: Dict[str, str] = {
         "style_editor": "Pick a theme and tune its colors and metrics, saved as presets.",
+        "icon_editor": "Pick the drawing an icon shows, everywhere or on one button.",
         "shortcut_editor": "Search, edit and reset every shortcut, with presets and import/export.",
         "global_shortcuts": "Set the marking-menu key and the navigation commands' shortcuts.",
         "ui_browser": "Search, launch and tag every registered UI and app.",
@@ -97,6 +101,7 @@ class _EditorRegistry:
         # host packages (tentacle/mayatk) wire DCC-specific configuration
         # (e.g. Maya collision checkers) without coupling uitk to them.
         self._post_build_hooks: Dict[str, List[Callable]] = {}
+        self.add_post_build_hook("style_editor", self._offer_icon_editor)
 
     # ── Public API ──────────────────────────────────────────────────────────
 
@@ -182,9 +187,9 @@ class _EditorRegistry:
     def requires_switchboard(self, name: str) -> bool:
         """Whether *name* operates on this switchboard's registry.
 
-        True for the UI Browser and the Shortcut Editors, which list the
-        registered UIs; False for editors reading their own stores (the Style
-        and Preset Editors).
+        True for the UI Browser and the Shortcut and Icon Editors, which list
+        the registered UIs; False for editors reading their own stores (the
+        Style and Preset Editors).
         """
         name = self._known(name)
         return bool(self._EDITORS[name][2])
@@ -216,6 +221,10 @@ class _EditorRegistry:
         return self.get("style_editor")
 
     @property
+    def icons(self) -> "QtWidgets.QWidget":
+        return self.get("icon_editor")
+
+    @property
     def shortcut(self) -> "QtWidgets.QWidget":
         return self.get("shortcut_editor")
 
@@ -240,6 +249,17 @@ class _EditorRegistry:
                 f"Unknown editor {name!r}. Available: {', '.join(self.names())}"
             )
         return name
+
+    def _offer_icon_editor(self, style_editor) -> None:
+        """Put the Icon Editor in the Style Editor's menu: how a tool looks is
+        looked for there, and the Style Editor itself knows no switchboard."""
+        style_editor.header.menu.add(
+            "QPushButton",
+            setObjectName="btn_icon_editor",
+            setText="Icon Editor…",
+            setToolTip=self.description("icon_editor"),
+            clicked=lambda *_: self.show("icon_editor"),
+        )
 
     def _resolve_parent(self):
         """Pick the most appropriate parent for a freshly-built editor.

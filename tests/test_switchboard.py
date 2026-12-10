@@ -2338,7 +2338,7 @@ class TestInitSlotShortCircuit(QtBaseTestCase):
     """Regression: init_slot must short-circuit when slots are already instantiated.
 
     Bug: init_slot always called _add_to_placeholder (which may call
-    _find_slots_class) even when the slot instance already exists. This caused
+    find_slots_class) even when the slot instance already exists. This caused
     redundant registry lookups for every widget after the first.
     Fix: Check slots_instantiated(key) first and skip placeholder path.
     Fixed: 2026-03-01
@@ -3116,7 +3116,7 @@ class TestExplicitSlotBinding(QtBaseTestCase):
 
     Regression: when the texture_maps panels' ``.ui`` basenames were
     de-stuttered (``map_packer.ui`` -> ``packer.ui``) but the slot classes kept
-    the old ``Map*Slots`` names, ``_find_slots_class('packer')`` matched nothing
+    the old ``Map*Slots`` names, ``find_slots_class('packer')`` matched nothing
     and ``ui.slots`` was ``None`` (every panel was slot-less). A Switchboard
     built for a single panel now honors its sole registered slot class
     regardless of name; name/file matching still takes precedence, and the
@@ -3131,12 +3131,12 @@ class TestExplicitSlotBinding(QtBaseTestCase):
         sb = Switchboard(slot_source=WeirdlyNamedSlots)
         # Slot-creation callers opt into the single-class fallback...
         self.assertIs(
-            sb._find_slots_class("packer", allow_sole_fallback=True),
+            sb.find_slots_class("packer", allow_sole_fallback=True),
             WeirdlyNamedSlots,
         )
         # ...but the strict (default) lookup, used by UI-name resolution, does
         # NOT — so it can't fabricate slots for an arbitrary name.
-        self.assertIsNone(sb._find_slots_class("packer"))
+        self.assertIsNone(sb.find_slots_class("packer"))
 
     def test_strict_lookup_never_fabricates_a_ui(self):
         """The single-class fallback must not leak into UI resolution: an
@@ -3164,10 +3164,10 @@ class TestExplicitSlotBinding(QtBaseTestCase):
         # Two classes: resolve by name, never via the single-class fallback
         # (even when the fallback is allowed).
         self.assertIs(
-            sb._find_slots_class("packer", allow_sole_fallback=True), PackerSlots
+            sb.find_slots_class("packer", allow_sole_fallback=True), PackerSlots
         )
         self.assertIs(
-            sb._find_slots_class("compositor", allow_sole_fallback=True),
+            sb.find_slots_class("compositor", allow_sole_fallback=True),
             CompositorSlots,
         )
 
@@ -3182,7 +3182,7 @@ class TestExplicitSlotBinding(QtBaseTestCase):
 
         sb = Switchboard(slot_source=[FooSlots, BarSlots])
         # More than one class: the fallback can't disambiguate even when allowed.
-        self.assertIsNone(sb._find_slots_class("nomatch", allow_sole_fallback=True))
+        self.assertIsNone(sb.find_slots_class("nomatch", allow_sole_fallback=True))
 
 
 class TestNoDuplicateTopLevelDefinitions(unittest.TestCase):
