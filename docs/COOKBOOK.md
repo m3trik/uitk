@@ -1,6 +1,6 @@
 # Cookbook
 
-Patterns extracted from real UITK apps — among them [mayatk](https://github.com/m3trik/mayatk) (Maya utilities) and [tentacle](https://github.com/m3trik/tentacle) (a DCC launcher). Each recipe shows the setup, the code, and when to use it; the host apps named are examples, and the patterns work in any Qt app.
+Patterns from apps built on uitk, among them [mayatk](https://github.com/m3trik/mayatk) (Maya utilities) and [tentacle](https://github.com/m3trik/tentacle) (a DCC launcher). Each recipe shows the setup, the code, and when to use it; the host apps named are examples, and the patterns work in any Qt app.
 
 ---
 
@@ -105,7 +105,7 @@ class ShotsController:
 
 `setKeyboardTracking(False)` makes the spinbox only emit `valueChanged` on commit (Enter / focus loss / arrow click), not on every keystroke. Without it, clearing "100" to retype "200" emits `valueChanged(0)` mid-edit. See the keyboard-tracking block of tentacle's Shots panel ([`slots/tools/_shots/controller.py`](https://github.com/m3trik/tentacle/blob/main/tentacle/slots/tools/_shots/controller.py)) for the real scenario this guards against.
 
-The uitk spin boxes go one step further: they report `adjusting` while a mouse button is held on the box or a typed edit is uncommitted, and the debounced dispatch waits for that to clear — so a slot that re-renders on every value (the Shadow Rig's Softness) runs once, when the user lets go. Both settings can live in the `.ui`: `keyboardTracking` is a Qt property, `debounce` a dynamic one (`stdset="0"`).
+The uitk spin boxes go one step further: they report `adjusting` while a mouse button is held on the box or a typed edit is uncommitted, and the debounced dispatch waits for that to clear, so a slot that re-renders on every value runs once, when the user lets go. Both settings can live in the `.ui`: `keyboardTracking` is a Qt property, `debounce` a dynamic one (`stdset="0"`).
 
 ---
 
@@ -189,9 +189,9 @@ def process_all(items):
 
 **A slot with no checkpoints cannot be canceled.** If the whole slot is one long host call (`cmds.bakeResults`, an export), nothing can interrupt it from inside the process — the dialog says so rather than implying Esc will work. For those, either break the work into chunks that report progress, or run it in a subprocess where cancel means killing the child.
 
-Plain (undecorated) slots run without monitor overhead — the dispatcher's universal wait cursor is the only feedback. The decorator is opt-in for genuinely heavy operations so the per-invocation thread-spawn cost isn't paid for every UI click.
+Undecorated slots run without the monitor: the wait cursor is their only feedback, and no click pays for a monitor thread.
 
-Runtime override: `widget.slot_timeout = N` (set in a `*_init` method) takes precedence over the decorator. `ui.default_slot_timeout = N` still works as a UI-wide fallback when a host explicitly opts in.
+Runtime override: `widget.slot_timeout = N` (set in a `*_init` method) takes precedence over the decorator. `ui.default_slot_timeout = N` is a UI-wide fallback on a UI that sets it.
 
 Implementation in [SlotWrapper._invoke_cancelable](../uitk/switchboard/slots.py); host strategy in [managers/cancel_manager.py](../uitk/managers/cancel_manager.py).
 
@@ -299,18 +299,15 @@ def txt_search(self, widget):
 
 ## Option box with BrowseOption
 
-**Problem**: a path input that should have a "..." button opening a file dialog.
+**Problem**: a path input that should have a button opening a file dialog.
 
-**Solution**: `BrowseOption` plugin.
+**Solution**: `BrowseOption`. It opens the dialog and writes the pick into the field; an optional `callback` receives the path after.
 
 ```python
 from uitk import OptionBox, BrowseOption
 
 def txt_file_path_init(self, widget):
-    browse = BrowseOption(
-        callback=lambda: self.sb.file_dialog(file_types="Audio (*.wav *.mp3)"),
-        icon="folder",
-    )
+    browse = BrowseOption(file_types="Audio (*.wav *.mp3)")  # mode="directory" for a folder
     container = OptionBox(options=[browse]).wrap(widget)
     # container goes into your layout in the .ui file, or add it dynamically
 ```
@@ -318,10 +315,7 @@ def txt_file_path_init(self, widget):
 Shorthand via the auto-patched manager:
 ```python
 def txt_file_path_init(self, widget):
-    widget.option_box.set_action(
-        lambda: self.sb.file_dialog(file_types="Audio (*)"),
-        icon="folder",
-    )
+    widget.option_box.browse(file_types="Audio (*.wav *.mp3)")
 ```
 
 ---
@@ -412,7 +406,7 @@ Attribute access is a *single-level* key proxy — `configurable.theme`, not `co
 
 ## Marking menu recipes
 
-*DCC-only*: these run inside a host with a main window to hook (the examples use Maya via `mayatk`). Verified against [\_marking_menu.py](../uitk/widgets/marking_menu/_marking_menu.py) and the tentacle/mayatk consumers.
+*DCC-only*: these run inside a host with a main window to hook (the examples use Maya via `mayatk`).
 
 ### Starting a bare marking menu (Maya)
 
@@ -434,7 +428,7 @@ The host brings Maya's main window as the parent (which installs the activation 
 
 In the startmenu UI, add a `MenuButton` ([menuButton.py](../uitk/widgets/menuButton.py)) with its `target` property set to the UI name to open (e.g. `texture_editor` for a standalone window, `polygons#submenu` for a radial child). Optional `filterTags` reveals only matching groupboxes of a shared submenu.
 
-Hover → navigates to a `#submenu` target. Click on a standalone target → launches the window and dismisses the marking menu. (The old convention — `QPushButton` named `i…` with the target smuggled into `accessibleName` — is retired.)
+Hover → navigates to a `#submenu` target. Click on a standalone target → launches the window and dismisses the marking menu.
 
 ### Launching a standalone UI from a regular slot
 
@@ -455,7 +449,7 @@ mm.bindings = {
     "Key_F11":                "mytools#startmenu",
     "Key_F11|LeftButton":     "render#startmenu",
 }
-# MarkingMenu.bindings.setter persists + triggers _build_bindings via the changed signal
+# the setter persists them and rebuilds the bindings
 ```
 
 ---

@@ -1,6 +1,6 @@
 # User Guide
 
-A practical walk-through for building a real application with UITK.
+A walk-through for building an application with uitk.
 
 **Fits:** fleets of small-to-medium tools, built in Qt Designer or in code (`sb.register_ui`), standalone or hosted in an application such as a DCC, where consistency and iteration speed beat a bespoke UI architecture. **Doesn't:** a single large application with its own UI layer, or a target that isn't Qt.
 
@@ -9,7 +9,7 @@ A practical walk-through for building a real application with UITK.
 ## Quick start
 
 ```bash
-pip install uitk PySide6          # standalone; inside Maya or Blender, pip install uitk (the host brings Qt)
+pip install uitk PySide6          # standalone; inside Maya, pip install uitk (Maya brings Qt)
 python -m uitk.examples.example   # a tour of the whole feature set
 ```
 
@@ -47,7 +47,7 @@ from uitk import Switchboard
 print(Switchboard.__module__)   # 'uitk.switchboard._core'
 ```
 
-UITK targets PySide6 through `qtpy` (Maya 2025+ and Blender ship it; standalone: `pip install PySide6`).
+uitk runs on PySide6 through `qtpy`: Maya 2025+ ships it; anywhere else, `pip install PySide6`.
 
 ---
 
@@ -123,7 +123,7 @@ Run it:
 python main.py
 ```
 
-That's a complete working application — file dialog, rich text loading, live path validation, persistent window geometry — in ~20 lines of Python.
+That is a complete application: a file dialog, rich text loading, live path validation, and a window that reopens where it was left.
 
 ### Or build the UI in code
 
@@ -165,7 +165,7 @@ Complete details in [slots](reference/slots.md).
 
 ## 4. Widget conveniences
 
-uitk's widget classes (used when a Designer widget is promoted, or when built directly) gain lazy capabilities; `.option_box` is additionally patched onto the common plain Qt input widgets (`QLineEdit`, `QTextEdit`, `QPlainTextEdit`, `QPushButton`, `QComboBox`, spin boxes).
+uitk's widget classes (used when a Designer widget is promoted, or when built directly) gain lazy capabilities; `.option_box` is also patched onto the common plain Qt input widgets (`QLineEdit`, `QTextEdit`, `QPlainTextEdit`, `QPushButton`, `QCheckBox`, `QComboBox`, spin boxes) once a Switchboard exists.
 
 ### `.menu`
 ```python
@@ -239,10 +239,10 @@ combo.restore_by = "text"   # match the saved item by display text (or "data")
 
 Switching an existing combo to `restore_by` keeps each user's saved choice: an
 index stored under the old mode is read once, against the rows as they are on
-that load, and stored back as the item's text (or data) -- unless an earlier row
-shares that text, which would restore the wrong row, so the index stays. So a
-release that switches a combo must not also reorder its rows -- renaming an item
-that sorts elsewhere included -- or that one read lands on the wrong item.
+that load, and stored back as the item's text or data. Where an earlier row
+shares that text, the index stays. A release that switches a combo must not
+also reorder its rows (renaming an item that sorts elsewhere included), or that
+one read lands on the wrong item.
 
 Per-UI opt-out:
 ```python
@@ -347,7 +347,7 @@ icon = sb.get_icon("save")                # raw registered QIcon (no recoloring)
 
 Which drawing a name shows is the user's to change, across the application or on one button: see [Icon Editor](reference/widgets.md#icon-editor).
 
-`WINDOW_BLUR` (`"on"`/`"off"`; on by default, except in the opaque `high-contrast` theme) blurs the desktop seen through a translucent window background — frosted glass instead of see-through — for every window `style.set` styles and the popups they open (Windows 10+, macOS, and KDE Plasma on X11 while its blur effect is on; elsewhere -- native Wayland, GNOME, other X11 window managers -- the background just stays translucent, see `Bootstrap.blurs()`). It is a theme token like any other: the Style Editor shows it as a check box under *Effects*, and `StyleSheet.set_variable("WINDOW_BLUR", "off", theme="dark")` sets the same persisted override.
+`WINDOW_BLUR` (`"on"`/`"off"`; on by default, except in the opaque `high-contrast` theme) blurs the desktop seen through a translucent window background — frosted glass instead of see-through — for every window `style.set` styles and the popups they open (Windows 10+, macOS, and KDE Plasma on X11 while its blur effect is on; elsewhere the background stays translucent, and `Bootstrap.blurs()` says which). It is a theme token like any other: the Style Editor shows it as a check box under *Effects*, and `StyleSheet.set_variable("WINDOW_BLUR", "off", theme="dark")` sets the same persisted override.
 
 `WINDOW_BLUR_OPACITY` (a percent; `"60%"` by default) is how much of `WINDOW_BACKGROUND`'s alpha a window keeps while it is blurred: lower shows more of the frosted desktop. The blur's own strength is the desktop's and cannot be set. Where nothing blurs (`WINDOW_BLUR` off, or a desktop without blur) the background keeps its full alpha, so an unblurred window never turns more see-through; context menus (`QMenu`, `ContextMenu`) are opaque, on `MENU_BACKGROUND`. It follows the theme, not each window: a window a caller keeps opaque, or a panel docked into a host, paints the thinner fill over its own ground. The Style Editor shows it as a `%` spin box under *Effects*, grayed out while `WINDOW_BLUR` is off or the desktop can't blur; `StyleSheet.set_variable("WINDOW_BLUR_OPACITY", "65%", theme="dark")` sets it in code.
 
@@ -545,7 +545,7 @@ Widget must have a non-empty `objectName` and a recognized default signal (see [
 Verify `ui_source` path. `find_ui_filename` does pattern-matching against the registry; if the name has unusual characters, it may not match. Try `sb.registry.ui_registry.get("filename")` to see what's registered.
 
 **Slot class not loading.**
-Check both class name and file name resolution rules in [slots §1](reference/slots.md#1-class-resolution). An exception during the slot class `__init__` doesn't propagate — it's logged at error level with a full traceback (visible at the default `warning` log level).
+Check both class name and file name resolution rules in [slots §1](reference/slots.md#1-class-resolution). An exception during the slot class `__init__` doesn't propagate: it is logged as a warning with its traceback, and the window opens with no behavior.
 
 **QCheckBox not firing `chk_xxx` on check change.**
 Default signal is `toggled(bool)` — your method must accept `state: bool`. If you need `stateChanged(int)` (tristate), use `@Signals("stateChanged")`.

@@ -137,7 +137,7 @@ sb.handlers.ui                    # instance
 sb.handlers.my_svc.do_something()
 ```
 
-Handler class attribute `DEFAULTS = {...}` is merged into `sb.configurable.<handler_name>` so handler config is automatically persistent and reactive. See [handlers/ui_handler.py](../../uitk/handlers/ui_handler.py) for the `UiHandler.DEFAULTS` example.
+A handler class's `DEFAULTS = {...}` seeds `sb.configurable.branch("<handler_name>")`, so its config is saved and live. See [handlers/ui_handler.py](../../uitk/handlers/ui_handler.py) for the `UiHandler.DEFAULTS` example.
 
 ---
 
@@ -177,7 +177,7 @@ This matters because UITK is used inside DCCs (Maya, Blender) where import-time 
 
 ### Child widget registration
 
-The clever bit. When a widget is added to the central widget tree, Qt fires a `QEvent.ChildPolished` on the `MainWindow`. The `MainWindow.eventFilter` catches it and calls `register_widget(child)`. No manual registration, no timing issues.
+When a widget is added to the central widget tree, Qt fires a `QEvent.ChildPolished` on the `MainWindow`. The `MainWindow.eventFilter` catches it and calls `register_widget(child)`. No manual registration, no timing issues.
 
 ```python
 def eventFilter(self, watched, event):
@@ -479,7 +479,7 @@ Both delegates read `uitk_tags` from the .ui XML directly (`extract_metadata`), 
 | Add cross-cutting behavior | New handler with `DEFAULTS` dict, register via `handlers={...}` | Don't monkeypatch `Switchboard` |
 | Add a widget capability | New mixin in your own package, declare on your widgets | Don't edit UITK's mixins in-place |
 | Run slots in background | Wrap slot body in `QThread` / `QtConcurrent.run`; surface progress via `sb.progress(...)` → `Footer.progress` | Don't offload inside the SlotWrapper |
-| Persist custom config | `sb.configurable.<namespace>.<key>.set/get/.changed.connect` | Don't bypass with raw `QSettings` |
+| Persist custom config | `sb.configurable.branch("<namespace>").<key>` with `.get()`, `.set()`, `.changed.connect()` | Don't bypass with raw `QSettings` |
 | React to theme change | Connect to `ui.style.theme_changed(widget, name, vars)` | Don't poll styles |
 | React to widget lifecycle | Connect to `ui.on_show`, `on_first_show`, `on_child_registered`, etc. | Don't override `showEvent` without super |
 

@@ -1,6 +1,7 @@
 # uitk — Changelog
 
 ## 2026
+- **2026-12-11 -- Docs: every page tightened and checked against the code (`docs/`).** The bridge's kinds table lists all 12 kinds, the cookbook's BrowseOption recipe passes the right callback, and a Slots class that fails to build logs a warning, not an error. The Sequencer's reference is split by part.
 - **2026-12-10 -- Fixed: a log line no longer delivers a click queued while a run works (`widgets/textEditLogHandler.py` `TextEditLogHandler._safe_append`).** Each line painted through a bare `processEvents()`, so in Maya or Blender a second click on a panel's run button started that run inside the first, the case the progress bar's pump already keeps out. A line now pumps the host's way too (`CancelManager.provider().pump()`).
   - Tests: `tests/test_text_edit_log_handler.py` `test_a_line_pumps_the_way_its_host_does` (red first).
 - **2026-12-10 -- Docs: the front page's What's in it is generated from the packages' docstrings, each opening with its row.** Edit a docstring, then run `m3trik/scripts/sync_doc_blocks.py`.

@@ -124,8 +124,6 @@ def tbl_cells(self, row, column): ...         # QTableWidget.cellChanged
 def tbl_cells(self, row, column, widget): ... # + widget
 ```
 
-Signatures are cached per-slot, so introspection cost is paid once.
-
 ---
 
 ## 5. `@Signals` — overriding the default
@@ -189,7 +187,7 @@ Implementation: [switchboard/slots.py](../../uitk/switchboard/slots.py), [widget
 
 ### `@Cancelable(timeout=N)` (recommended) and `widget.slot_timeout`
 
-Two equivalent ways to opt a slot into cooperative cancellation — a `ptk.CancelScope` for the call, the host's Esc source, a warning dialog and near-cursor spinner after `timeout` seconds. Plain slots skip the wrapper entirely (no per-call thread spawn).
+Two equivalent ways to opt a slot into cooperative cancellation: a `ptk.CancelScope` for the call, the host's Esc source, and a warning dialog and spinner near the cursor after `timeout` seconds. Other slots run without the wrapper.
 
 ```python
 from uitk.switchboard import Cancelable
@@ -210,7 +208,7 @@ class MyTool(SlotsBase):
         widget.slot_timeout = 60.0
 ```
 
-Fallback: `ui.default_slot_timeout` applies to slots without either of the above — only honored when a UI explicitly sets it (the marking menu does not).
+Fallback: `ui.default_slot_timeout` applies to slots without either of the above, only on a UI that sets it.
 
 **Cancellation is cooperative — the slot must have checkpoints.** Requesting a cancel sets a flag; the slot stops when it next reaches a checkpoint. Two ways to have one, both feeding the same scope:
 
@@ -254,7 +252,7 @@ def chk_mode_init(self, widget):
 
 ### `widget.perform_restore_state(force=False)`
 
-Manually re-apply persisted state to the widget. Rarely needed.
+Re-applies the persisted state to the widget.
 
 ---
 
