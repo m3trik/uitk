@@ -156,6 +156,32 @@ class TestSafeAppendHiddenWidgetNoForcePaint(QtBaseTestCase):
         self.assertIn("hello visible", edit.toPlainText())
         self.assertEqual(calls, ["repaint"], "visible widget keeps the live repaint")
 
+    def test_a_line_pumps_the_way_its_host_does(self):
+        """A run's log line runs Qt's events through the host's own pump, as
+        the progress bar does: Maya's and Blender's keep a queued click out,
+        and one delivered mid-run starts a second run inside the first."""
+        from uitk import CancelManager, CancelProvider
+
+        pumped = []
+
+        class Host(CancelProvider):
+            exclude_user_input = True
+
+            def pump(self):
+                pumped.append("pump")
+
+        CancelManager.register(Host())
+        self.addCleanup(CancelManager.reset)
+        handler, edit, _calls = self._handler_with_repaint_spy()
+        handler._safe_append("hidden")
+        self.assertEqual(pumped, [], "a hidden log pumps nothing")
+        edit.show()
+        handler._last_repaint = 0
+        with mock.patch.object(QtWidgets.QApplication, "processEvents") as bare:
+            handler._safe_append("visible")
+        self.assertEqual(pumped, ["pump"])
+        bare.assert_not_called()
+
 
 class TestCrossThreadEmit(QtBaseTestCase):
     """Regression: a record logged from a plain worker thread must reach the widget.

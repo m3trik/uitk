@@ -4,6 +4,7 @@ import time
 from qtpy import QtWidgets, QtCore, QtGui
 import logging
 from pythontk.core_utils.logging_mixin import LoggerExt
+from uitk.managers.cancel_manager import CancelManager
 from uitk.widgets.mixins.text import RichTextFormatter
 
 
@@ -238,7 +239,9 @@ class TextEditLogHandler(logging.Handler):
                     self._last_repaint = now
                     if self.widget.isVisible():
                         self.widget.repaint()
-                        QtWidgets.QApplication.processEvents()
+                        # The host's own pump, as the progress bar's: in
+                        # a DCC a queued click waits for the run to end.
+                        CancelManager.provider().pump()
             else:
                 print("Logging error: widget does not support append.")
         except Exception as e:
