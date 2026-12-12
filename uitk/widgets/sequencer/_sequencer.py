@@ -1219,6 +1219,22 @@ class SequencerWidget(QtWidgets.QSplitter, AttributesMixin):
         return self._navigation.frame_time_range(t_min, t_max, fit_values)
 
     # -- drag cancel -------------------------------------------------------
+    def has_active_drag(self) -> bool:
+        """Whether a timeline item owns an in-flight gesture, its press included.
+
+        For a host to ask before it rebuilds the widget from outside a
+        gesture (a debounced refresh): a rebuild retires the item under the
+        pointer, which cancels its drag, and the edit is dropped.
+        """
+        scene = self._timeline._scene
+        if scene is None:
+            return False
+        for item in scene.items():
+            live = getattr(item, "_is_drag_active", None)
+            if callable(live) and live():
+                return True
+        return False
+
     def _cancel_active_drag(self) -> bool:
         """Abort any in-progress drag on the timeline.
 
