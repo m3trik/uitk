@@ -620,6 +620,61 @@ class TestLegacyIndexMigration(_ComboPersistBase):
         self.assertEqual(c2.currentText(), "presetB")
 
 
+class TestRenamedItems(_ComboPersistBase):
+    """A combo that retired an entry names its successor (``renamed_items``,
+    ``{old: new}``): a selection stored under the old name restores as the
+    new one, at session start and from a saved preset alike."""
+
+    OLD = {"None": None, "alpha": "a.preset", "beta": "b.preset"}
+    NEW = {"game_asset": "g.preset", "alpha": "a.preset", "beta": "b.preset"}
+
+    def _saved(self, text):
+        saved = self.make_combo(self.OLD, restore_by="text")
+        saved.setCurrentText(text)
+        self.sm.save(saved)
+
+    def test_a_retired_text_restores_as_its_successor(self):
+        self._saved("None")
+        combo = self.make_combo(self.NEW, restore_by="text")
+        combo.renamed_items = {"None": "game_asset"}
+        combo.setCurrentIndex(2)  # so a no-op restore would show
+        self.sm.load(combo)
+        self.assertEqual(combo.currentText(), "game_asset")
+
+    def test_an_applied_retired_text_selects_its_successor(self):
+        """A saved preset's value goes through ``apply``."""
+        combo = self.make_combo(self.NEW, restore_by="text")
+        combo.renamed_items = {"None": "game_asset"}
+        combo.setCurrentIndex(1)
+        self.assertTrue(self.sm.apply(combo, "None"))
+        self.assertEqual(combo.currentText(), "game_asset")
+
+    def test_an_entry_still_listed_wins_over_its_rename(self):
+        self._saved("alpha")
+        combo = self.make_combo(self.NEW, restore_by="text")
+        combo.renamed_items = {"alpha": "game_asset"}
+        combo.setCurrentIndex(2)
+        self.sm.load(combo)
+        self.assertEqual(combo.currentText(), "alpha")
+
+    def test_a_missing_text_with_no_successor_keeps_the_selection(self):
+        self._saved("None")
+        combo = self.make_combo(self.NEW, restore_by="text")
+        combo.setCurrentIndex(2)
+        self.sm.load(combo)
+        self.assertEqual(combo.currentText(), "beta")
+
+    def test_a_retired_data_restores_as_its_successor(self):
+        saved = self.make_combo(self.OLD, restore_by="data")
+        saved.setCurrentText("alpha")
+        self.sm.save(saved)
+        combo = self.make_combo(self.NEW, restore_by="data")
+        combo.renamed_items = {"a.preset": "b.preset"}
+        combo.removeItem(1)  # alpha is gone; its data names beta's now
+        self.sm.load(combo)
+        self.assertEqual(combo.currentText(), "beta")
+
+
 class TestRestoreByIsSettableDeclaratively(_ComboPersistBase):
     """``set_attributes(widget, restore_by="text")`` must reach the widget.
 
