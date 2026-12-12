@@ -322,7 +322,7 @@ class StyleEditor(EditorPanel):
         colors_word = "color" if len(colors) == 1 else "colors"
         sizes_word = "size" if len(lengths) == 1 else "sizes"
         self.footer.setStatusText(
-            f"{len(colors)} {colors_word}, {len(lengths)} {sizes_word} — "
+            f"{len(colors)} {colors_word}, {len(lengths)} {sizes_word}: "
             f"{current_theme} theme ({tier.lower()})"
         )
 
@@ -331,13 +331,13 @@ class StyleEditor(EditorPanel):
             self._add_color_row(row, var_name, current_theme)
             row += 1
         if lengths:
-            self._add_section_header(row, "— Sizes —")
+            self._add_section_header(row, "Sizes")
             row += 1
             for var_name in lengths:
                 self._add_spin_row(row, var_name, current_theme)
                 row += 1
         if effects:
-            self._add_section_header(row, "— Effects —")
+            self._add_section_header(row, "Effects")
             row += 1
             for var_name in effects:
                 if var_name in SWITCH_TOKENS:

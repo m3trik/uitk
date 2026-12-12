@@ -1416,7 +1416,7 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
             self._loader.on_tags_written(path)
         except Exception:
             self.logger.warning(
-                f"[save_ui_tags] failed to regenerate _ui.py for '{path}' — "
+                f"[save_ui_tags] failed to regenerate _ui.py for '{path}': "
                 f"will retry on next load",
                 exc_info=True,
             )

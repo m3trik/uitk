@@ -1231,7 +1231,7 @@ class FooterApply:
         self._on_apply = on_apply
         self._text = text
         self._tooltip = tooltip
-        self._note = note or f"Dry run — {text} to commit"
+        self._note = note or f"Dry run: {text} to commit"
         self._icon_name = icon_name
         self._pending: Optional[Callable] = None
         #: The footer's Apply button, once a dry run has armed it.

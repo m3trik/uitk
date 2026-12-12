@@ -73,7 +73,7 @@ class CompiledLoader:
         """
         cls = getattr(QtWidgets, name, None)
         if cls is None:
-            raise AttributeError(f"Unknown form base class '{name}' — not in QtWidgets")
+            raise AttributeError(f"Unknown form base class '{name}': not in QtWidgets")
         return cls
 
     @staticmethod

@@ -699,8 +699,8 @@ class ParamPanelSlots(_ParamPanelSlotsInternal):
             self._bridge = self.make_bridge()
         if self._bridge is None:
             raise RuntimeError(
-                f"{type(self).__name__}: this panel's engine is unavailable — "
-                f"its optional package is not installed. Install it from the "
+                f"{type(self).__name__}: this panel's engine is unavailable. "
+                f"Its optional package is not installed. Install it from the "
                 f"panel's own controls, or install it manually and reopen."
             )
         return self._bridge

@@ -217,7 +217,7 @@ class ShortcutEditor(_ActionCellsMixin, _CollisionChecksMixin, EditorPanel):
         self.le_filter.setToolTip(
             "Filter the shortcut list by action name / description.\n"
             "\n"
-            "• Multi-term: separate terms with commas — any matching term\n"
+            "• Multi-term: separate terms with commas; any matching term\n"
             "  keeps the row.\n"
             "• Matching is exact unless you add wildcards:\n"
             "    *  any sequence (*move* = contains)   ?  any single char\n"
@@ -640,7 +640,7 @@ class ShortcutEditor(_ActionCellsMixin, _CollisionChecksMixin, EditorPanel):
             entries.append(
                 (
                     self._ASSIGNED_LABEL,
-                    "Show only actions that have a shortcut assigned — "
+                    "Show only actions that have a shortcut assigned: "
                     "across every UI and command.",
                 )
             )
@@ -698,7 +698,7 @@ class ShortcutEditor(_ActionCellsMixin, _CollisionChecksMixin, EditorPanel):
             # UIs' dropped them all. Name the cause — a silent blank table
             # reads as a broken editor, and the filter is undone in the menu.
             self._show_message_row(
-                "No UIs with shortcuts — turn off 'Hide empty UIs' to list them all."
+                "No UIs with shortcuts: turn off 'Hide empty UIs' to list them all."
                 if self._hide_empty_uis
                 else "No UIs registered.",
                 status="0 UIs",
@@ -891,7 +891,7 @@ class ShortcutEditor(_ActionCellsMixin, _CollisionChecksMixin, EditorPanel):
             seq_flags |= QtCore.Qt.ItemIsEditable
             item_seq.setToolTip(row_tooltip)
         else:
-            item_seq.setToolTip("Fixed key — not user-rebindable.")
+            item_seq.setToolTip("Fixed key: not user-rebindable.")
         item_seq.setFlags(seq_flags)
         if current_seq != default_seq:
             item_seq.setForeground(QtGui.QBrush(QtGui.QColor("#4CAF50")))  # modified
@@ -931,7 +931,7 @@ class ShortcutEditor(_ActionCellsMixin, _CollisionChecksMixin, EditorPanel):
         if is_command:
             item_ui = QtWidgets.QTableWidgetItem(self._COMMAND_TAG)
             item_ui.setForeground(QtGui.QBrush(QtGui.QColor(self._COMMAND_TAG_COLOR)))
-            item_ui.setToolTip("Global command — not tied to any UI.")
+            item_ui.setToolTip("Global command: not tied to any UI.")
         else:
             item_ui = QtWidgets.QTableWidgetItem(ui_name)
         item_ui.setFlags(QtCore.Qt.ItemIsEnabled | QtCore.Qt.ItemIsSelectable)
@@ -1127,7 +1127,7 @@ class ShortcutEditor(_ActionCellsMixin, _CollisionChecksMixin, EditorPanel):
         cb = QtWidgets.QCheckBox("Hide menu items with shortcuts")
         cb.setToolTip(
             "Once an action has a key, omit its row from uitk menus.\n"
-            "A global preference — it applies to every menu, not just here."
+            "A global preference: it applies to every menu, not just here."
         )
         cb.setFixedHeight(self.HEADER_WIDGET_HEIGHT)
         cb.setChecked(ShortcutManager.hide_bound_menu_items())
@@ -1316,7 +1316,7 @@ class ShortcutEditor(_ActionCellsMixin, _CollisionChecksMixin, EditorPanel):
         status = getattr(self, "_base_status", "")
         if visible is not None and visible != total:
             tail = f"showing {visible} of {total}"
-            status = f"{status} — {tail}" if status else tail.capitalize()
+            status = f"{status}: {tail}" if status else tail.capitalize()
         return status
 
     def _update_status(self, visible, total) -> None:
@@ -1364,7 +1364,7 @@ class ShortcutEditor(_ActionCellsMixin, _CollisionChecksMixin, EditorPanel):
             msg = (
                 f"'{new_seq}' is already assigned"
                 + (f" to {targets}" if targets else "")
-                + " — left unchanged."
+                + ", left unchanged."
             )
             self.footer.setStatusText(msg, level="warning")
             self.sb.logger.warning(f"[shortcut_editor] {msg}")

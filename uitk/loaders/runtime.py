@@ -135,7 +135,7 @@ class RuntimeLoader:
                 # blowing up. The Switchboard logger captures the gap so
                 # registry holes are diagnosable without aborting the load.
                 self.sb.logger.debug(
-                    f"[runtime_loader] unknown custom widget '{class_name}' — "
+                    f"[runtime_loader] unknown custom widget '{class_name}': "
                     "QUiLoader will fall back to QWidget"
                 )
                 return

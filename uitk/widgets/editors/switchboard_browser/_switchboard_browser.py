@@ -240,7 +240,7 @@ class SwitchboardBrowser(_LaunchMixin, EditorPanel):
         self._search.setToolTip(
             "Search the registered UI list.\n"
             "\n"
-            "• Multi-term: separate terms with commas — any matching term\n"
+            "• Multi-term: separate terms with commas; any matching term\n"
             "  keeps the row, e.g.  *char*, *light*  matches either.\n"
             "• Matching is exact unless you add wildcards:\n"
             "    *      any sequence  (*char* = contains, char* = starts with)\n"
@@ -530,7 +530,7 @@ class SwitchboardBrowser(_LaunchMixin, EditorPanel):
                     "icon": "refresh",
                     "color": "#555555",
                     "tooltip": (
-                        "Force-recompile: off. Click to enable — next "
+                        "Force-recompile: off. Click to enable: next "
                         "'Compile all' will recompile every .ui regardless "
                         "of hash."
                     ),
@@ -539,7 +539,7 @@ class SwitchboardBrowser(_LaunchMixin, EditorPanel):
                 {
                     "icon": "refresh",
                     "tooltip": (
-                        "Force-recompile: on. Click to disable — next "
+                        "Force-recompile: on. Click to disable: next "
                         "'Compile all' will skip files whose hash already "
                         "matches."
                     ),
@@ -558,9 +558,9 @@ class SwitchboardBrowser(_LaunchMixin, EditorPanel):
             setObjectName="cmb_show_mode",
             setToolTip=(
                 "Which UIs appear in the list:\n"
-                "  visible — exclude UIs/tags from the hide lists.\n"
-                "  hidden  — show only UIs/tags that are currently hidden.\n"
-                "  all     — ignore the hide lists entirely."
+                "  visible: exclude UIs/tags from the hide lists.\n"
+                "  hidden : show only UIs/tags that are currently hidden.\n"
+                "  all    : ignore the hide lists entirely."
             ),
             addItems=[SHOW_VISIBLE, SHOW_HIDDEN, SHOW_ALL],
         )
@@ -588,7 +588,7 @@ class SwitchboardBrowser(_LaunchMixin, EditorPanel):
                 "Hide tags declared at registration time (filename "
                 "suffix, source-dir tag, entry-point extras) and the "
                 "kind chip (e.g. external:in-proc). Only "
-                "user-added tags remain visible — both in row chips "
+                "user-added tags remain visible: both in row chips "
                 "and in the tag chip-filter strip."
             ),
             setChecked=bool(self._settings.value("hide_inherited_tags", False)),
@@ -706,7 +706,7 @@ class SwitchboardBrowser(_LaunchMixin, EditorPanel):
                 "Let the marking-menu key do both. Let go of it right after a "
                 "window opens and the window stays, pinned, like a normal "
                 "window. Keep holding it and letting go still dismisses the "
-                "window — a glance costs nothing.\n\n"
+                "window: a glance costs nothing.\n\n"
                 "Off: letting go of the key always dismisses the window."
             ),
             setChecked=self._pin_on_tap(),
@@ -917,7 +917,7 @@ class SwitchboardBrowser(_LaunchMixin, EditorPanel):
             else:
                 self.footer.setStatusText(
                     f"Compile all: nothing to do "
-                    f"({len(ui_paths)} files already up-to-date — "
+                    f"({len(ui_paths)} files already up-to-date; "
                     f"toggle the refresh icon to force-recompile)."
                 )
             return
@@ -954,7 +954,7 @@ class SwitchboardBrowser(_LaunchMixin, EditorPanel):
             self._on_refresh_clicked()
             done_verb = "force-recompiled" if force else "compiled"
             done_msg = (
-                f"Compile all: done — {done_verb} {compile_count} "
+                f"Compile all: done, {done_verb} {compile_count} "
                 f"of {len(ui_paths)} UIs in {elapsed:.2f}s."
             )
             QtCore.QTimer.singleShot(
@@ -997,7 +997,7 @@ class SwitchboardBrowser(_LaunchMixin, EditorPanel):
             visible = bool(idx.data(SwitchboardBrowserModel.VisibleRole))
             # Editor rows have no backing file: no dangling separator.
             details = [d for d in ("● visible" if visible else "", path) if d]
-            text = " — ".join([name, *details])
+            text = " · ".join([name, *details])
         else:
             registered = self._model.rowCount()
             visible_count = sum(
@@ -1225,8 +1225,8 @@ class SwitchboardBrowser(_LaunchMixin, EditorPanel):
             open_as = menu.addMenu("Open as")
             for label, mode in (
                 (f"Default ({self._effective_default(name)})", None),
-                ("Sticky — stays open (hide button)", PERSISTENCE_STICKY),
-                ("Transient — hides on leave (pin button)", PERSISTENCE_TRANSIENT),
+                ("Sticky: stays open (hide button)", PERSISTENCE_STICKY),
+                ("Transient: hides on leave (pin button)", PERSISTENCE_TRANSIENT),
             ):
                 act = open_as.addAction(label)
                 act.setCheckable(True)

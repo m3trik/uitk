@@ -201,7 +201,7 @@ class AffixMode:
             description=(
                 description
                 or f"follows the shared naming convention for {title} "
-                f"(read-only here — edit it in the Naming panel)"
+                f"(read-only here: edit it in the Naming panel)"
             ),
             resolver=lambda _text, default: NamingConvention.affix_parts(
                 resolve_key(), default=default
@@ -533,7 +533,7 @@ class AffixOption(PersistedOption, ButtonOption):
         cycle = " -> ".join(self._modes[k].label for k in self._order)
         head = f"Affix mode: {spec.label}"
         if spec.description:
-            head = f"{head} — {spec.description}"
+            head = f"{head}: {spec.description}"
         return f"{head}.\nClick to cycle: {cycle}."
 
     # -------------------------------------------------- field effects

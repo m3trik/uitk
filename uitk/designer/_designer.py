@@ -524,7 +524,7 @@ class DesignerPlugin(_DesignerPluginInternal):
             from qtpy.QtDesigner import QPyDesignerCustomWidgetCollection
         except ImportError as error:
             logger.warning(
-                "Qt Designer bindings unavailable (%s) — %d uitk widget(s) not "
+                "Qt Designer bindings unavailable (%s): %d uitk widget(s) not "
                 "registered. Designer integration needs PySide6.",
                 error,
                 len(catalog),
