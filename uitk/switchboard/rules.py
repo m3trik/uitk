@@ -100,7 +100,7 @@ class _Rules:
                 self._logger().warning(
                     f"[{rule}] could not resolve its {role} against "
                     f"{ui.objectName() or type(ui).__name__}, which has no "
-                    f"on_child_registered — nothing further can arrive, so this rule "
+                    f"on_child_registered: nothing further can arrive, so this rule "
                     f"can never fire. Are the names on a different container "
                     f"(widget.menu vs widget.option_box.menu)?"
                 )

@@ -2,7 +2,7 @@
 [![PyPI](https://img.shields.io/pypi/v/uitk.svg)](https://pypi.org/project/uitk/)
 [![Python](https://img.shields.io/badge/Python-3.9+-blue.svg)](https://www.python.org/)
 [![Qt](https://img.shields.io/badge/Qt-PySide6%20via%20qtpy-green.svg)](https://doc.qt.io/)
-[![Tests](https://img.shields.io/badge/Tests-6079%20passed-brightgreen.svg)](../tests/)
+[![Tests](https://img.shields.io/badge/Tests-6164%20passed-brightgreen.svg)](../tests/)
 
 # uitk
 
@@ -56,7 +56,7 @@ A widget named `btn_save` calls the method `btn_save`, whether the panel comes f
 <!-- embed:docs/USER_GUIDE.md#quick-start -->
 <!-- Embedded from docs/USER_GUIDE.md#quick-start by m3trik/scripts/sync_doc_blocks.py: edit it there, never here. -->
 ```bash
-pip install uitk PySide6          # standalone; inside Maya or Blender, pip install uitk (the host brings Qt)
+pip install uitk PySide6          # standalone; inside Maya, pip install uitk (Maya brings Qt)
 python -m uitk.examples.example   # a tour of the whole feature set
 ```
 

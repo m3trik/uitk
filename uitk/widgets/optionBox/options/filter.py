@@ -47,7 +47,7 @@ from .toggle import BinaryToggleOption
 
 
 NEGATE_PREFIX = "!"
-"""Leading marker on a term that flips it to an *exclude* — e.g. ``!*temp*``.
+"""Leading marker on a term that flips it to an *exclude*: e.g. ``!*temp*``.
 
 Honored by :func:`to_patterns` (it keeps the marker and the remainder verbatim)
 and by :func:`pythontk.filter_list` when called with ``negate_prefix=NEGATE_PREFIX``

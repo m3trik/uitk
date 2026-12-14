@@ -33,11 +33,11 @@ Docs follow the workspace's docs standard (`m3trik/docs/design/DOCS_STANDARD.md`
 
 What a change reaches: `python m3trik/scripts/affected_tests.py <files> --run` (root Testing).
 
-**`offscreen` is the default** (runner and conftest set it unless `QT_QPA_PLATFORM` is given). The suite is written against it: under the NATIVE style and palette (`windows11`, dark) the pixel-rendering tests fail against a widget stack they were never written for -- `TestShortcutOverlay.test_the_card_stays_translucent_under_the_theme` draws a 344x202 card of pale cyan where offscreen/Fusion gives 380x336 of translucent dark. `--native` opts out to see the real look; it never stamps the badge.
+**`offscreen` is the default** (runner and conftest set it unless `QT_QPA_PLATFORM` is given). The suite is written against it: under the native style and palette (`windows11`, dark) the pixel-rendering tests fail. `--native` opts out to see the real look; it never stamps the badge.
 
-**Never patch a QObject subclass's attribute with a bare `MagicMock`** (`mock.patch.object(BrowseOption, "browse")`): the next bound-method `connect` on an instance makes PySide build that class's dynamic meta-object from its class dict, and it faults natively on the mock -- no Python frame, no traceback (PySide 6.10.1, backtraced). Use `autospec=True` or `new=<function>`.
+**Never patch a QObject subclass's attribute with a bare `MagicMock`** (`mock.patch.object(BrowseOption, "browse")`): the next bound-method `connect` on an instance makes PySide build that class's dynamic meta-object from its class dict, and it faults natively on the mock -- no Python frame, no traceback (PySide 6.10.1). Use `autospec=True` or `new=<function>`.
 
-**`QTest.mouseDClick` ends on a press** (PySide 6.10.1): Qt then believes the button is held and skips every later Enter / hover dispatch in the process, so a LATER test fails (`test_header`'s stale-hover heal after `test_footer`). Follow it with `QTest.mouseRelease`.
+**`QTest.mouseDClick` ends on a press** (PySide 6.10.1): Qt then believes the button is held and skips every later Enter / hover dispatch in the process, so a LATER test fails. Follow it with `QTest.mouseRelease`.
 
 ## Architecture
 

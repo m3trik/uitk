@@ -283,7 +283,7 @@ class _VersionGate:
             _InstallOffer.restart(prompt, requirement.name)
             raise RuntimeError(
                 f"Updated {requirement} on disk; restart this session to launch "
-                f"'{label}' -- the {top} it imports is already loaded."
+                f"'{label}': the {top} it imports is already loaded."
             )
         after = self.installed_version(requirement.name, module, python, in_process)
         if not requirement.contains(after):

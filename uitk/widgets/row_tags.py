@@ -150,7 +150,7 @@ class _SwatchRow(QtWidgets.QWidget):
             tip = (
                 "No color"
                 if slot is None
-                else f"Color {number} -- right-click to change it"
+                else f"Color {number}: right-click to change it"
             )
             swatch = _Swatch(slot, tip, self)
             swatch.picked.connect(self._pick)

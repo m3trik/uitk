@@ -178,6 +178,9 @@ class PresetManager(_PresetWidgetScope, _PresetRootMigration, ptk.LoggingMixin):
         # Repopulate-closure of the wired combo (set by ``wire_combo``);
         # exposed publicly via :meth:`refresh_combo`.
         self._refresh_combo: Optional[Callable] = None
+        # ``setup(on_loaded=)``, kept for the selector a ``Menu`` with
+        # ``add_presets`` builds itself on first show (``wire_combo``'s default).
+        self._setup_on_loaded: Optional[Callable[[], None]] = None
 
         # Active-preset / modified tracking. ``_active_snapshot`` is the stored
         # value dict (minus ``_meta``) of the active preset, captured on load
@@ -303,7 +306,8 @@ class PresetManager(_PresetWidgetScope, _PresetRootMigration, ptk.LoggingMixin):
 
         When the parent is a ``Menu``, a ``ComboBox`` is automatically
         created and wired as the preset selector — no manual ``wire_combo``
-        call is required.
+        call is required. A menu with ``add_presets`` on builds that
+        selector itself (in its Menu Actions), so none is added here.
 
         Parameters:
             preset_dir: Directory for storing preset JSON files
@@ -333,14 +337,20 @@ class PresetManager(_PresetWidgetScope, _PresetRootMigration, ptk.LoggingMixin):
             self.value_provider = value_provider
         if value_applier is not None:
             self.value_applier = value_applier
+        if on_loaded is not None:
+            self._setup_on_loaded = on_loaded
 
         # Auto-create and wire a preset combo when parent is a Menu — but only
         # while none is wired yet: setup() is also the re-configuration path
         # (widgets, dirs), and repeating the add would stack a second
         # ``cmb_presets`` beside the first (likewise when ``add_presets`` /
-        # a manual ``wire_combo`` already produced the selector).
+        # a manual ``wire_combo`` already produced the selector). A menu
+        # asked for its presets row (``add_presets``) builds the selector
+        # itself, in its Menu Actions, on first show: adding one here too
+        # would show two.
         if (
             self._refresh_combo is None
+            and not getattr(self.parent, "add_presets", False)
             and hasattr(self.parent, "add")
             and hasattr(self.parent, "get_items")
         ):
@@ -1133,7 +1143,8 @@ class PresetManager(_PresetWidgetScope, _PresetRootMigration, ptk.LoggingMixin):
                 and wire. (A ``WidgetComboBox`` works too -- it subclasses
                 ``ComboBox`` -- but the plain ``ComboBox`` is canonical.)
             on_loaded: Optional callable invoked (with no arguments) after
-                a preset is successfully loaded.  When omitted, widget
+                a preset is successfully loaded.  When omitted, the one
+                :meth:`setup` was given is used; with neither, widget
                 signals are left unblocked so slot handlers fire naturally.
             placeholder: Text shown when no preset is selected (default
                 ``"Presets…"``). Lets an owner rebrand the selector — e.g.
@@ -1147,9 +1158,17 @@ class PresetManager(_PresetWidgetScope, _PresetRootMigration, ptk.LoggingMixin):
         """
         from uitk.managers._preset_combo import _PresetComboWiring
 
+        if on_loaded is None:
+            on_loaded = self._setup_on_loaded
         return _PresetComboWiring.wire(
             self, combo, on_loaded=on_loaded, placeholder=placeholder
         )
+
+    @property
+    def selector_wired(self) -> bool:
+        """Whether a combo is wired as this manager's preset selector (by
+        :meth:`wire_combo`, or the one :meth:`setup` adds to a menu)."""
+        return self._refresh_combo is not None
 
     # ------------------------------------------------------------------
     # Encapsulated helpers (formerly module-level functions)

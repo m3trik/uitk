@@ -55,6 +55,7 @@ class FieldVisibility:
         self,
         fit: Optional[Callable[[], None]] = None,
         on_change: Optional[Callable[[Optional[str]], None]] = None,
+        own_heights: bool = False,
     ):
         """
         Parameters:
@@ -72,15 +73,29 @@ class FieldVisibility:
                 not been shown to have a size worth correcting.
             on_change: Called with the new mode name (``None`` for a set
                 applied by :meth:`show`) once the fields have settled.
+            own_heights: Give each named mode a window height of its own
+                (:meth:`WindowHeight.restore`), instead of fitting the window
+                each time: for pages that take turns in one window. A mode
+                comes back as tall as it was left; one not seen yet keeps the
+                window's height where a field can use it (a table, a log),
+                and is never shorter than its fields ask for; a page of fixed
+                rows stands at their height whatever the page before it had.
+                A mode applied again with the same fields moves nothing; one
+                whose fields :meth:`define` or :meth:`unregister` changed
+                since is fitted. Not read when *fit* is given.
         """
         self.fit = fit
         self.on_change = on_change
+        self.own_heights = own_heights
+        self._heights: Dict[str, int] = {}
+        self._turned = True
         self._widgets: Dict[Hashable, object] = {}
         self._sections: Dict[Hashable, str] = {}
         self._dividers: Dict[str, object] = {}
         self._groups: List[object] = []
         self._modes: Dict[str, Set[Hashable]] = {}
         self._mode: Optional[str] = None
+        self._mode_fields: frozenset = frozenset()  # what the mode was applied with
         self._visible: Set[Hashable] = set()
         self._settled = False
 
@@ -144,30 +159,35 @@ class FieldVisibility:
         self._modes[mode] = keys
         return self
 
-    def bind(self, combo) -> "FieldVisibility":
-        """Drive the mode from a combo box's current entry.
+    def bind(self, picker) -> "FieldVisibility":
+        """Drive the mode from a picker's current entry: a tab row or a combo box.
 
-        Reads ``currentData`` and falls back to ``currentText``, because both
-        spellings are in use: a combo carrying ``(label, value)`` pairs states
-        its value as data, one carrying plain labels states it as text.
+        A picker that names its own value (``TabBar``: the ``state_value``
+        protocol, announced on its ``state_signal``) states the mode itself.
+        A combo box is read by ``currentData``, falling back to
+        ``currentText``, because both spellings are in use: a combo carrying
+        ``(label, value)`` pairs states its value as data, one carrying plain
+        labels states it as text.
         """
-        combo.currentIndexChanged.connect(lambda *_: self._from(combo))
-        self._from(combo)
+        signal = getattr(picker, "state_signal", None) or "currentIndexChanged"
+        getattr(picker, signal).connect(lambda *_: self._from(picker))
+        self._from(picker)
         return self
 
-    def _from(self, combo) -> None:
-        data = ValueManager.combo_value(combo, "data")
+    def _from(self, picker) -> None:
+        own = callable(getattr(picker, "state_value", None))
+        data = picker.state_value() if own else ValueManager.combo_value(picker, "data")
         try:
             hash(data)
         except TypeError:
             # An entry may carry ANY payload as its data -- a dict of settings
             # is a spelling in use here -- and one that cannot be a key cannot
             # name a mode either. Fall back to the label rather than raise out
-            # of a combo box's signal.
+            # of a picker's signal.
             data = None
-        self.mode = (
-            data if data is not None else ValueManager.combo_value(combo, "text")
-        )
+        if data is None and not own:
+            data = ValueManager.combo_value(picker, "text")
+        self.mode = data
 
     # ------------------------------------------------------------------
     # Application
@@ -188,8 +208,14 @@ class FieldVisibility:
         # An unknown name shows nothing rather than raising: this is driven by
         # a combo box, and which fields are on screen must never be what stops
         # a panel from building.
+        self._note_height()
+        fields = frozenset(self._modes.get(name, ()))
+        # Turned unless the same mode is applied with the same fields: one
+        # that ``define`` or ``unregister`` changed since is a new page.
+        self._turned = name != self._mode or fields != self._mode_fields
         self._mode = name
-        self._apply(self._modes.get(name, ()))
+        self._mode_fields = fields
+        self._apply(fields)
 
     @property
     def visible(self) -> tuple:
@@ -234,8 +260,13 @@ class FieldVisibility:
         # Copied: a stored mode hands in the set it keeps, and re-defining that
         # mode would otherwise rewrite what is reported as on screen.
         self._visible = set(keys)
-        for key, widget in self._widgets.items():
-            self.set_widget_visible(widget, key in self._visible)
+        # What leaves goes before what arrives. Qt lays a window out as each
+        # child shows, so one holding both sets for a moment grows to fit
+        # them, and nothing shrinks it back.
+        for on in (False, True):
+            for key, widget in self._widgets.items():
+                if (key in self._visible) is on:
+                    self.set_widget_visible(widget, on)
 
         # One pass over what is showing, not one per divider.
         showing = self.visible
@@ -293,6 +324,24 @@ class FieldVisibility:
         getter = getattr(widget, "property", None)
         return bool(getter(cls.HIDDEN_PROPERTY)) if callable(getter) else False
 
+    def _anchor(self):
+        """Any registered field: they are all in the window that has to
+        follow them."""
+        return next(iter(self._widgets.values()), None)
+
+    def _note_height(self) -> None:
+        """Keep the height the window has for the mode about to be left
+        (``own_heights``): only one it has settled at, on a window that has
+        been on screen."""
+        anchor = self._anchor()
+        if not self.own_heights or not self._settled or self._mode is None:
+            return
+        host = anchor.window() if hasattr(anchor, "window") else None
+        if host is None or WindowHeight.is_pending(host):
+            return  # Mid-change: that height is the mode's before this one.
+        if host.isVisible() or getattr(host, "is_initialized", False):
+            self._heights[self._mode] = host.height()
+
     def _refit(self) -> None:
         if not self._settled:
             # The build pass. The host sizes itself when it is first shown, so
@@ -301,7 +350,13 @@ class FieldVisibility:
             return
         if self.fit is not None:
             QtCore.QTimer.singleShot(0, self.fit)
-        else:
-            # Any registered field will do: they are all in the window that
-            # has to follow them.
-            WindowHeight.fit_host_later(next(iter(self._widgets.values()), None))
+            return
+        height = None
+        if self.own_heights and self._mode is not None:
+            if not self._turned:
+                # The mode applied again with the same fields (a panel does
+                # on every show): the window is at this mode's height
+                # already, whoever set it.
+                return
+            height = self._heights.get(self._mode, WindowHeight.NATURAL)
+        WindowHeight.fit_host_later(self._anchor(), height=height)

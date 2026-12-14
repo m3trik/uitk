@@ -175,7 +175,7 @@ class PresetEditor(EditorPanel):
                     "Edited",
                     "@edited",
                     "Collection presets whose content changed since the "
-                    "collection was last exported or installed -- what a "
+                    "collection was last exported or installed: what a "
                     "re-export would ship, or what an update would call a "
                     "conflict.",
                 ),
@@ -291,7 +291,7 @@ class PresetEditor(EditorPanel):
         self._search.setToolTip(
             "Filter the presets by name, description, tool, collection or tag.\n"
             "\n"
-            "• Separate terms with commas — any matching term keeps the row.\n"
+            "• Separate terms with commas: any matching term keeps the row.\n"
             "• Matching is exact (ignoring case) unless you add wildcards:\n"
             "    *  any run of characters (*web* = contains)   ?  one character\n"
             "• Prefix a term with ! to exclude it, e.g.  maya, !*test*\n"

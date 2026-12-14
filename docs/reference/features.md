@@ -12,7 +12,7 @@ Panels, slots, widgets and icons found by name, and what the Switchboard does wi
 
 | Feature | What it does |
 |:---|:---|
-| [Wiring by name](../USER_GUIDE.md#3-the-naming-convention) | `editor.ui` finds `EditorSlots`; a widget named `btn_save` calls `def btn_save` on its type's default signal (26 widget types mapped) |
+| [Wiring by name](../USER_GUIDE.md#3-the-naming-convention) | `editor.ui` finds `EditorSlots`; a widget named `btn_save` calls `def btn_save` on its type's default signal |
 | [Init hooks](slots.md#2-method-resolution) | `btn_save_init(widget)` runs once, when the widget registers |
 | [Argument injection](slots.md#4-parameter-injection) | A slot asks for `widget`, the signal's arguments, both or neither, by its signature |
 | [Panels built in code](../USER_GUIDE.md#or-build-the-ui-in-code) | `sb.register_ui(name, builder)` wires a code-built panel the same way; a `.ui` file of that name wins |
@@ -72,7 +72,7 @@ Widgets that show, enable, fill or hide by a declared rule.
 | [Rules between widgets](../USER_GUIDE.md#9-dialogs-and-helpers) | `enable_when`, `show_when`, `text_from`, `value_from`: a value, a set, a function or several triggers; any load order; a target that is its own source cannot loop; a rule that can never fire says so |
 | Host-only widgets | A `requires` property set in Designer (`maya`, `blender`) hides a widget in every other host: one `.ui` for both |
 | Gates | `sb.gate(widget, available, reason)` hides a widget, or disables it with the reason in its tooltip |
-| Field modes | `FieldVisibility.define("create", keys)`: fields per mode, empty dividers and groups hidden, the window refit |
+| Field modes | `FieldVisibility.define("create", keys)`: fields per mode, empty dividers and groups hidden, the window refit (`own_heights=True`: a height per mode); `bind(picker)` drives the mode from a `TabBar` or a combo box |
 
 ### A finished look
 
@@ -80,7 +80,7 @@ Themes, glass, shadows and placement every window gets.
 
 | Feature | What it does |
 |:---|:---|
-| [The look, applied](../USER_GUIDE.md#8-theming) | Frameless translucent window, dark theme, bordered style; 120 icons recolored to the theme |
+| [The look, applied](../USER_GUIDE.md#8-theming) | Frameless translucent window, dark theme, bordered style; icons recolored to the theme |
 | Host style kept out | Each uitk window is pinned to one base style, never the application's: the same panel in Maya, Blender or alone, the host's own UI untouched |
 | [Glass and shadow](../USER_GUIDE.md#8-theming) | Desktop blur behind windows (Windows, macOS, KDE); soft drop shadows under everything that floats (Windows; macOS draws its own) |
 | [Placement](handlers.md#uihandler-standalone-windows) | A window opens at the cursor with its title bar in reach, clamped to the screen |
@@ -141,9 +141,9 @@ Themes, tokens and icons, changed in code or by the user.
 
 | Feature | What it does |
 |:---|:---|
-| [Themes](../USER_GUIDE.md#8-theming) | Add a theme to `StyleSheet.themes` (42 tokens); override a token for every window (saved), one widget or one call; export and import overrides; `theme_changed` signal; style classes |
+| [Themes](../USER_GUIDE.md#8-theming) | Add a theme to `StyleSheet.themes`; override a token for every window (saved), one widget or one call; export and import overrides; `theme_changed` signal; style classes |
 | [Icons](../design/architecture.md#9-stylesheet--theming) | `IconManager.register_icon_dir` adds a folder searched first; `IconMap` per application or per button |
-| [Style Editor](widgets.md#editors-package) | Every token, live: colors as swatches, sizes with clamps, percents, switches; 18 basic or all 42; saved as named looks; a reset per row |
+| [Style Editor](widgets.md#editors-package) | Every token, live: colors as swatches, sizes with clamps, percents, switches; the basic set or every token; saved as named looks; a reset per row |
 | [Icon Editor](widgets.md#icon-editor) | Which drawing an icon name shows, across the application or on one button; presets |
 
 ### Editors for your users
@@ -171,11 +171,11 @@ The widgets and tool shells to build panels from.
 | [New option-box options](option_box.md#writing-an-option) | A `BaseOption` subclass |
 | Color editor sections | `register_section(name, factory)` |
 | [Timeline display](widgets.md#sequencer-package) | Attribute colors per user; each editor's Options band; a shortcut legend shown while a modifier is held |
-| [26 widgets in Designer's box](widgets.md#what-lands-in-the-widget-box) | Real classes, painted as they run; more in code: window and form panels, message box, text viewer, context menu, color editor |
+| [Widgets in Designer's box](widgets.md#what-lands-in-the-widget-box) | Real classes, painted as they run; more in code: window and form panels, message box, text viewer, context menu, color editor |
 | [Radial menu](marking_menu.md#what-it-is) | Chords of a key, three mouse buttons, four modifiers and a second key, with fallbacks; hover submenus; a gesture trail and a clickable path back; untagged panels open as windows; pages warmed while the host idles; any monitor |
 | [Timeline](widgets.md#sequencer-package) | Tracks, clips, keys with tangent handles, a scale box, markers, ranges, snap guides, audio scrub, a transport row; compact dope-sheet density |
 | [Graph editor](widgets.md#sequencer-package) | Curves in value space with Maya's gestures; tangent types, break and unify, weighted tangents, five infinity modes, normalize; edits handed to the host on release |
-| [Parameter panels](bridge.md#why-it-exists) | 12 parameter kinds; templates that show only the rows they use; presets; a log with action links; an output folder with history; values written as Python, Lua, JavaScript or command-line text; rows declared in a script's header |
+| [Parameter panels](bridge.md#why-it-exists) | A widget per parameter kind; templates that show only the rows they use; presets; a log with action links; an output folder with history; values written as Python, Lua, JavaScript or command-line text; rows declared in a script's header |
 | [Tables](widgets.md#tablewidget) | Middle-drag and wheel scrubs; a drag down a column fills it (channel-box style); action columns fired over a drag; truncation at the start, middle, end or path; value bars; key and choice capture in a cell |
 | [Trees](widgets.md#treewidget) | Hierarchy icons, Ctrl+click to deselect, header icon buttons, tooltips only where text is cut, middle-drag reparent reported as one batch |
 | [Menus](widgets.md#menu) | A search field (Return picks the first match); Apply, Restore Defaults and Presets bars; hide on leave, never mid-edit; persistent mode; rows side by side |
@@ -192,7 +192,7 @@ Compiling, Designer, external apps, start-up and tests.
 | Feature | What it does |
 |:---|:---|
 | [Clean quit inside a host](widgets.md#quitting-inside-a-host) | A host that quits without finalizing Python (Maya) files no crash dump |
-| [Lazy package](../design/architecture.md#4-package-bootstrap--lazy-symbol-exposure) | 171 public names, each loaded on first use |
+| [Lazy package](../design/architecture.md#4-package-bootstrap--lazy-symbol-exposure) | Every public name loaded on first use |
 | Optional packages | `OptionalPackageManager.ensure(spec)` installs into the running interpreter after a prompt |
 | [Designer publishing](widgets.md#publishing-a-downstream-packages-widgets) | `DesignerPlugin.register(...)` puts another package's widgets in Designer's box; `designer_spec` per class |
 | [External app entry points](handlers.md#externalapphandler-apps-from-other-packages) | Entry-point groups (subprocess, in-process, providers, renamed); version ranges; a `hide_<host>` extra |
@@ -292,7 +292,7 @@ What each widget adds over stock Qt.
 | [ComboBox](widgets.md#combobox) | `.add()` from a list or dict with a header; rename in place; rows of several editable cells; `before_popup_shown`, `on_item_deleted`; restore by text |
 | [WidgetComboBox](widgets.md#widgetcombobox) | Any widgets as rows, with captions inside the rows |
 | [ExpandableList](widgets.md#expandablelist) | Cascading sublists opened by click or hover, with six placements (right, left, up, down, overlaid) |
-| [LineEdit](widgets.md#lineedit) | Valid, invalid, warning and info colors; validators for file, folder, path, URL and legal name, with slow checks off the UI thread; the field keeps its editing keys |
+| [LineEdit](widgets.md#lineedit) | Valid, invalid, warning and info colors; validators for file, folder, path, URL and legal name, with slow checks off the UI thread; a label inside the field (`prefix`); the field keeps its editing keys |
 | [TextEdit](widgets.md#textedit) | HTML-aware, ready to take a log |
 | [Label](widgets.md#label) | `clicked` and `released`, `.menu`, `.option_box` |
 | [SpinBox, DoubleSpinBox](widgets.md#spinboxes) | Integer and float in one, display values of your own, the wheel gate and the modifier steps |
@@ -312,7 +312,8 @@ What each widget adds over stock Qt.
 | [MessageBox](widgets.md#messagebox) | Themed; buttons named in plain words; a safe default for Enter; with no buttons, a toast timed to its text |
 | [Region](widgets.md#region) | Invisible until the mouse is over it |
 | [Separator](widgets.md#separator) | A divider with an optional title |
-| [ToolBox](widgets.md#toolbox) | `.add(widget, text, icon)`; pages switch on hover |
+| [TabBar](widgets.md#tabbar) | A row of tabs naming a panel's modes, saved by key; `FieldVisibility.bind` takes it |
+| [ToolBox](widgets.md#toolbox) | `.add(widget, text, icon)`; pages switch on hover; stands at the page it shows (up to `MAX_HEIGHT`, past which the page scrolls) and resizes its window on a page change (`fit_window`, on by default) |
 | [WindowPanel](widgets.md#windowpanel) | A header, body and footer window; rows added as a menu adds them; geometry saved on request |
 | [FormRows](widgets.md#formrows) | One column of captions, one of fields, companions beside a field, folds; each field reached by name |
 | FormPanel | A themed form window over a list of field specs, with Run and Apply and a log |
@@ -329,7 +330,7 @@ What each widget adds over stock Qt.
 | [Timeline classes](widgets.md#sequencer-package) | `SequencerWidget`, its records `ClipData` and `TrackData`, editors on the `SequencerEditor` base (`TrackEditor`, `GraphEditor`), `AttributeColorDialog` (attribute colors per user), `TransportControls`, `ClipItem`, `KeyframeItem`, `ScrubPlayer`, `RowMetrics`, and the parts a layer builds with (`HeldGeometryMixin`, `DraggableItemMixin`, `FrameTooltip`, `MenuUtils`, `PatternRegistry`) |
 | [Editor windows](widgets.md#editors-package) | `StyleEditor`, `IconEditor`, `ShortcutEditor` (its collision checks return `CollisionConflict` records that can free the other binding), `SwitchboardBrowser` (the UI Browser), `PresetEditor`, `ColorMappingEditor` (named colors; `ColorMappingDialog` adds a header, footer and presets), `NamingConventionEditor` (affix rows that edit a naming convention in place), on the `EditorPanel` base (a preset row for any editor) |
 | [Item delegates](widgets.md#delegates) | `RowSelectionBorderDelegate` (one border around the selected row), `CenteredIconActionDelegate` (icon cells, dimmed by `ICON_OPACITY_ROLE`), `ChoiceCaptureDelegate` and `ShortcutCaptureDelegate` (a choice or a key typed in the cell; `BorderedChoiceCaptureDelegate` and `BorderedShortcutCaptureDelegate` add the row border), `ValueBarDelegate` (a number as a bar, linear or log, with a ghost marker) |
-| [Option box](option_box.md) | `OptionBox` wraps any widget; `OptionBoxContainer` sizes the pair; `OptionBoxManager` is `.option_box` on any widget. 15 options ship: `ClearOption`, `BrowseOption`, `RecentValuesOption`, `PinValuesOption`, `ValueOption`, `ResetOption`, `DisableOption`, `ToggleOption`, `FilterOption`, `AffixOption`, `ChoiceOption`, `OptionMenuOption`, `ContextMenuOption`, `ActionOption`, `MenuOption`; new ones build on `BaseOption` or `ButtonOption`; `ClearButton` stays for older code |
+| [Option box](option_box.md) | `OptionBox` wraps any widget; `OptionBoxContainer` sizes the pair; `OptionBoxManager` is `.option_box` on any widget. 15 options ship: `ClearOption`, `BrowseOption`, `RecentValuesOption`, `PinValuesOption`, `ValueOption`, `ResetOption`, `DisableOption`, `ToggleOption`, `FilterOption`, `AffixOption`, `ChoiceOption`, `OptionMenuOption`, `ContextMenuOption`, `ActionOption`, `MenuOption`; new ones build on `BaseOption` or `ButtonOption` |
 | [Mixins any widget can take](widgets.md#universal-enhancements) | `.menu` (MenuMixin), `.option_box` (OptionBoxMixin), `set_attributes` and `set_flags` (AttributesMixin), HTML text (RichText, through `RichTextFormatter`), text drawn over a widget (`TextOverlay`), validation colors (TextValidationMixin), editing keys kept (ShortcutGuardMixin), wheel steps (WheelStepMixin), a HUD flash (FeedbackMixin), multi-state icon buttons that cycle (IconStates), a size grip (SizeGripMixin), Qt conversions (ConvertMixin) |
 
 ### Services underneath

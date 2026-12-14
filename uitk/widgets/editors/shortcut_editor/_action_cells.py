@@ -19,8 +19,8 @@ USER_SCOPES = ("window", "application")
 SCOPE_LABELS = {"window": "Win", "application": "App"}
 SCOPE_ICONS = {"window": "window", "application": "screen"}
 SCOPE_TOOLTIPS = {
-    "window": "Window scope — fires only when this UI's window is focused. Click to switch to Application scope.",
-    "application": "Application scope — fires anywhere in the host app. Click to switch to Window scope.",
+    "window": "Window scope: fires only when this UI's window is focused. Click to switch to Application scope.",
+    "application": "Application scope: fires anywhere in the host app. Click to switch to Window scope.",
 }
 
 
@@ -129,7 +129,7 @@ class _ActionCellsMixin:
         elif not editable:
             item = self._action_item(
                 icon_name,
-                tooltip="Fixed key — scope is not user-editable.",
+                tooltip="Fixed key: scope is not user-editable.",
                 scope=current_scope,
                 dim=True,
             )
@@ -260,6 +260,6 @@ class _ActionCellsMixin:
             msg = f"{label} → {SCOPE_LABELS.get(new_scope, new_scope)} scope"
             if conflicts:
                 others = ", ".join(dict.fromkeys(c.description for c in conflicts))
-                msg += f" — now conflicts with {others}"
+                msg += f", now conflicts with {others}"
             self.footer.setStatusText(msg)
             return

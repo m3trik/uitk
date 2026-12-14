@@ -668,7 +668,7 @@ class TestStyleEditorTheming(_PresetRootSandboxCase):
             for i in range(self.editor.table.rowCount())
             if self.editor.table.item(i, 0)
         ]
-        effects = names[names.index("— Effects —") + 1 :]
+        effects = names[names.index("Effects") + 1 :]
         self.assertEqual(effects, list(EFFECT_TOKENS))
         self.assertIsNotNone(
             self._cell_for("WINDOW_SHADOW").findChild(QtWidgets.QCheckBox)

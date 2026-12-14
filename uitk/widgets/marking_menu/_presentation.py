@@ -279,9 +279,12 @@ class _PresentationMixin:
             widget.setParent(invoker, QtCore.Qt.Window)
 
         # Clear activation state so _sync_menu_to_state won't resolve to
-        # an activation-keyed binding (e.g. "Key_F12" → startmenu).
+        # an activation-keyed binding (e.g. "Key_F12" → startmenu). The re-press
+        # is suppressed only for a window opened during this key-hold cycle: one
+        # a panel opens with no key held must leave the next press alone, as no
+        # release comes to clear the flag.
+        self._standalone_suppress = self._activation_key_held
         self._activation_key_held = False
-        self._standalone_suppress = True
         self._transitioning_to_window = True
         # hideEvent restores the dim here, before the target window is shown —
         # so the window being launched is never one of the faded ones.

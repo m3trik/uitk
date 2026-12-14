@@ -55,8 +55,8 @@ class MarkingMenuStub(QtWidgets.QStackedWidget):
     def _show_window(self, widget, pos=None, force=False, **kwargs):
         if widget.parent() is self:
             widget.setParent(self.parent(), QtCore.Qt.Window)
+        self._standalone_suppress = self._activation_key_held
         self._activation_key_held = False
-        self._standalone_suppress = True
         self.hide()
         return widget
 
@@ -107,7 +107,8 @@ class TestStandaloneWindowSuppression(QtBaseTestCase):
         self.assertFalse(self.mm._activation_key_held)
 
     def test_show_window_sets_standalone_suppress(self):
-        """_show_window must set the suppression flag."""
+        """_show_window must set the suppression flag for a window opened while the key is held."""
+        self.mm._activation_key_held = True
         child = QtWidgets.QWidget()
         self.track_widget(child)
         self.mm._show_window(child)
@@ -208,6 +209,37 @@ class TestStandaloneWindowSuppression(QtBaseTestCase):
 
         self.mm._on_activation_press()
         self.assertTrue(self.mm._activation_key_held)
+
+    def _production_show(self, key_held):
+        """The shipped ``_show_window`` on a stand-in menu, the key held or not as the window opens: the suppress flag
+        it leaves."""
+        from types import SimpleNamespace
+
+        from uitk.widgets.marking_menu._presentation import _PresentationMixin
+
+        class Menu(QtWidgets.QWidget):
+            _input_logging_on = False
+            _transitioning_to_window = False
+            _adopt_window = staticmethod(lambda widget: None)
+
+        menu = self.track_widget(Menu(self.parent))
+        menu.sb = SimpleNamespace(active_ui=None)
+        menu.ui_handler = SimpleNamespace(
+            apply_styles=lambda widget: None, show=lambda widget, **kwargs: None
+        )
+        menu._activation_key_held = key_held
+        menu._standalone_suppress = False
+        _PresentationMixin._show_window(menu, self.track_widget(QtWidgets.QWidget()))
+        return menu._standalone_suppress
+
+    def test_a_window_opened_while_the_key_is_held_suppresses_the_re_press(self):
+        self.assertTrue(self._production_show(key_held=True))
+
+    def test_a_window_a_panel_opens_leaves_the_next_press_alone(self):
+        """A panel opening another (the Duplicate panel's Duplicate Grid, Quick Rig's Tube Rig) with no key held set
+        the flag, and only a key release clears it: the next press showed no menu, and its release hid the open panels
+        (the workflow demo's recording, 2026-12-13)."""
+        self.assertFalse(self._production_show(key_held=False))
 
     def test_key_show_release_always_emitted(self):
         """key_show_release is always emitted on activation release, even

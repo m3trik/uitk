@@ -480,10 +480,10 @@ class _BindingsMixin:
                     label=(
                         f"Marking Menu: {target.title()}"
                         if target
-                        else f"Marking Menu ({gesture_label}) — unbound"
+                        else f"Marking Menu ({gesture_label}): unbound"
                     ),
                     doc=(
-                        f"Opens the {target} menu on {chord} — set targets in "
+                        f"Opens the {target} menu on {chord}: set targets in "
                         "Settings ▸ Menu Bindings."
                         if target
                         else f"The {gesture_label} gesture is unbound."

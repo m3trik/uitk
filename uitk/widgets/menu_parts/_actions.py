@@ -441,11 +441,15 @@ class _MenuActions:
         """Create the preset combo inside the menu-actions container.
 
         Called lazily from ``showEvent`` the first time the menu is
-        shown while ``add_presets`` is ``True``.
+        shown while ``add_presets`` is ``True``. A selector already wired
+        (``presets.setup`` run before ``add_presets`` was set adds its own
+        among the menu's items) is the one shown: none is added here.
         """
         from uitk.widgets.comboBox import ComboBox
 
         menu = self._menu
+        if menu.presets.selector_wired:
+            return
         # Ensure layout exists (may not if add_presets is set before add())
         menu._ensure_layout_created()
 

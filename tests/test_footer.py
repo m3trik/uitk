@@ -280,9 +280,9 @@ class TestFooterApply(QtBaseTestCase):
         self.assertIs(apply.pending, commit)
         self.assertTrue(apply.button.isVisible())
         self.assertEqual(apply.button.text(), "Apply")
-        self.assertEqual(footer.statusText(), "Dry run — Apply to commit")
-        apply.arm(commit, note="Preview only — Apply to commit")
-        self.assertEqual(footer.statusText(), "Preview only — Apply to commit")
+        self.assertEqual(footer.statusText(), "Dry run: Apply to commit")
+        apply.arm(commit, note="Preview only: Apply to commit")
+        self.assertEqual(footer.statusText(), "Preview only: Apply to commit")
 
     def test_a_click_hands_the_armed_call_over(self):
         footer = self._footer()
@@ -292,7 +292,7 @@ class TestFooterApply(QtBaseTestCase):
         apply.arm(commit)
         apply.button.click()
         self.assertEqual(applied, [commit])
-        self.assertEqual(footer.statusText(), "Dry run — Commit to commit")
+        self.assertEqual(footer.statusText(), "Dry run: Commit to commit")
 
     def test_disarming_hides_it_and_clears_only_its_own_note(self):
         footer = self._footer()

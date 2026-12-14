@@ -55,6 +55,8 @@ class StateManager(ptk.LoggingMixin):
     # from a directory scan): an index saved against one population silently
     # selects the wrong item -- or, when the list is now shorter, falls out of
     # range and resets the combo to item 0 -- on the next session's restore.
+    # An identity-mode combo that retires an entry names its successor in
+    # ``widget.renamed_items`` (``{old: new}``; :meth:`_identity_index`).
     _RESTORE_MODES = ("index", "text", "data")
 
     def __init__(
@@ -287,11 +289,33 @@ class StateManager(ptk.LoggingMixin):
 
     @staticmethod
     def _identity_index(widget: QtWidgets.QWidget, value: Any, mode: str) -> int:
-        """The item whose text / data IS *value* (by *mode*), or -1."""
-        index = (
-            widget.findText(str(value)) if mode == "text" else widget.findData(value)
-        )
-        return -1 if index is None else index
+        """The item whose text / data IS *value* (by *mode*), or -1.
+
+        A combo that retired an entry names its successor
+        (``widget.renamed_items``, ``{old: new}`` in the mode's own terms): a
+        stored *old* that no item holds is read as *new*, so a selection saved
+        before the rename still restores, a session's and a saved preset's
+        alike. An entry still listed is itself, whatever the mapping says.
+        """
+
+        def find(identity: Any) -> int:
+            index = (
+                widget.findText(str(identity))
+                if mode == "text"
+                else widget.findData(identity)
+            )
+            return -1 if index is None else index
+
+        index = find(value)
+        if index < 0:
+            renamed = getattr(widget, "renamed_items", None) or {}
+            try:
+                successor = renamed.get(value)
+            except TypeError:  # unhashable data names no retired entry
+                successor = None
+            if successor is not None:
+                index = find(successor)
+        return index
 
     def _legacy_restore_index(self, widget: QtWidgets.QWidget, value: Any) -> int:
         """The row restoring *value* selects through the legacy reading, or -1.

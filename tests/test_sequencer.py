@@ -9790,6 +9790,50 @@ class TestGroupEdgeDragScalesTheSelection(BaseTestCase):
         self.assertEqual(self.w.get_clip(self.b).duration, 10)
 
 
+class TestALiveDragIsTheHostsToAsk(BaseTestCase):
+    """A host asks whether a gesture is live before it rebuilds the widget.
+
+    Bug: a host's deferred rebuild landing between a drag's press and its
+    release retired the item under the pointer, which cancels its drag: the
+    clip went back to its size, the release wrote nothing, and nothing said.
+    The widget had no way to be asked.
+    Fixed: 2026-12-12
+    """
+
+    def setUp(self):
+        self.w = SequencerWidget()
+        self.w.resize(900, 400)
+        tid = self.w.add_track("A")
+        self.cid = self.w.add_clip(tid, 0, 10, label="a")
+        self.item = self.w._clip_items[self.cid]
+        self.tl = self.w._timeline
+
+    def tearDown(self):
+        self.w.close()
+        self.w.deleteLater()
+
+    def _press_right_edge(self):
+        local = QtCore.QPointF(self.item.rect().width() - 1, 5.0)
+        self.item.mousePressEvent(_MouseEvent(self.tl.time_to_x(10.0), local=local))
+
+    def test_a_widget_at_rest_has_no_live_drag(self):
+        self.assertFalse(self.w.has_active_drag())
+
+    def test_a_drag_is_live_from_its_press_to_its_release(self):
+        self._press_right_edge()
+        self.assertTrue(self.w.has_active_drag(), "a press holds the grab")
+        self.item.mouseMoveEvent(_MouseEvent(self.tl.time_to_x(5.0)))
+        self.assertTrue(self.w.has_active_drag())
+        self.item.mouseReleaseEvent(_MouseEvent(self.tl.time_to_x(5.0)))
+        self.assertFalse(self.w.has_active_drag())
+
+    def test_a_cancelled_drag_is_live_no_longer(self):
+        self._press_right_edge()
+        self.item.mouseMoveEvent(_MouseEvent(self.tl.time_to_x(5.0)))
+        self.assertTrue(self.w._cancel_active_drag())
+        self.assertFalse(self.w.has_active_drag())
+
+
 class TestShiftRaisesTheKeyScaleBox(BaseTestCase):
     """Shift over a key selection raises a scale box around it.
 

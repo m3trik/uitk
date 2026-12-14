@@ -72,9 +72,9 @@ class Parameters(_ParametersInternal):
             section=section,
             tooltip=(
                 "Which objects to export:\n"
-                "• Selected — the current selection.\n"
-                "• Entire Scene — every mesh in the scene.\n"
-                "• Visible Only — every currently-visible mesh."
+                "• Selected: the current selection.\n"
+                "• Entire Scene: every mesh in the scene.\n"
+                "• Visible Only: every currently-visible mesh."
             ),
         )
 
@@ -121,11 +121,11 @@ class Parameters(_ParametersInternal):
             section=section,
             tooltip=(
                 "Which interchange format the selection leaves as:\n"
-                "• FBX — the shipped default; carries instancing natively.\n"
-                "• USD — opt-in. Materials travel as UsdPreviewSurface (no\n"
+                "• FBX: the shipped default; carries instancing natively.\n"
+                "• USD: opt-in. Materials travel as UsdPreviewSurface (no\n"
                 "  texture-manifest rebuild needed), groups/locators arrive as\n"
                 "  typed Xform prims. Instanced / linked-duplicate selections\n"
-                "  are REFUSED on a scene hand-off rather than flattened —\n"
+                "  are REFUSED on a scene hand-off rather than flattened:\n"
                 "  send those via FBX."
             ),
         )
@@ -168,7 +168,7 @@ class Parameters(_ParametersInternal):
                 "Bake to keys: always bake every driven channel. "
                 "Transfer rig: rebuild each rig (a control chain down to what it deforms) as editable relationships when the target can build and verify ALL of it; a rig it cannot complete is baked exactly as Bake would, and the log names the link that stopped it. "
                 "Raw: touch nothing; driven animation is lost. "
-                "Whenever a rig is baked, its apparatus is left out of the import -- constraint nodes, IK handles, control curves, up-vector locators, the groups holding only those, and joints nothing is skinned to -- because the motion now lives on what renders; the log counts what was dropped, and nothing renderable is ever touched. Raw keeps it, along with everything else."
+                "Whenever a rig is baked, its apparatus is left out of the import (constraint nodes, IK handles, control curves, up-vector locators, the groups holding only those, and joints nothing is skinned to), because the motion now lives on what renders; the log counts what was dropped, and nothing renderable is ever touched. Raw keeps it, along with everything else."
             ),
         )
 

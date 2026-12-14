@@ -840,6 +840,26 @@ class TestPlaceholderExplainsAnEmptyField(BaseTestCase):
         )
         self.assertNotIn("From Quality", plain)
 
+    def test_the_range_row_names_its_bounds_in_words(self):
+        """Both bounds, the lower alone, the upper alone: a missing bound is
+        a word, never a dash."""
+        import re
+
+        from uitk.bridge.tooltip import Tooltip
+
+        cases = (
+            (dict(minimum=0, maximum=10), "Range 0 to 10"),
+            (dict(minimum=0), "Range 0 or more"),
+            (dict(maximum=10), "Range 10 or less"),
+        )
+        for bounds, expected in cases:
+            with self.subTest(**bounds):
+                tip = Tooltip.format_param_tooltip(
+                    AttributeSpec(key="n", kind="int", default=1, **bounds)
+                )
+                text = " ".join(re.sub(r"<[^>]+>", " ", tip).split())
+                self.assertIn(f"{expected} Default", text)
+
 
 class TestKindWidgetPresetRoundTrip(BaseTestCase):
     """Every kind the bridges build must survive a widget-state preset.

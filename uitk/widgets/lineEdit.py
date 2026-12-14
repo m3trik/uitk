@@ -1,6 +1,6 @@
 # !/usr/bin/python
 # coding=utf-8
-from qtpy import QtCore, QtWidgets
+from qtpy import QtCore, QtGui, QtWidgets
 
 # From this package:
 from uitk.widgets.mixins.attributes import AttributesMixin
@@ -49,6 +49,8 @@ class LineEdit(
     - self.set_validator(...): Optional debounced text validation with
       visual feedback (via LineEditFormatMixin). Emits ``validated``;
       ``set_validator("name")`` enforces a legal name as the user types.
+    - ``prefix``: a label drawn inside the field before its text, never part
+      of the text (a spin box's ``prefix``, for a field that takes text).
 
     Usage Examples:
         # Basic LineEdit
@@ -106,6 +108,8 @@ class LineEdit(
         self._value_data = None
         self.textEdited.connect(self._invalidate_value_data)
 
+        self._prefix = ""
+
         # OptionBox is also available via OptionBoxMixin
         # Users can access: self.option_box.menu, self.option_box.clear_option, etc.
 
@@ -162,6 +166,73 @@ class LineEdit(
     def _set_validation_value(self, value):
         """The revert on commit restores a VALUE (no display split)."""
         self.set_value(value)
+
+    # ------------------------------------------------------------------
+    # Prefix: a label inside the field, before its text
+    # ------------------------------------------------------------------
+
+    def getPrefix(self) -> str:  # noqa: N802 -- Qt-property getter
+        """The label drawn before the field's text, or ``""``."""
+        return self._prefix
+
+    def setPrefix(self, prefix: str) -> None:  # noqa: N802 -- Qt's name
+        """Name the field in place: draw *prefix* before its text.
+
+        The label is display only: :meth:`text` and :meth:`value` never hold
+        it, and the text starts after it. ``""`` removes it.
+
+        Parameters:
+            prefix: The label, e.g. ``"Max Deviation %:"``.
+        """
+        self._prefix = str(prefix or "")
+        self._fit_prefix()
+        self.updateGeometry()
+        self.update()
+
+    prefix = QtCore.Property(str, fget=getPrefix, fset=setPrefix)
+
+    def _fit_prefix(self) -> None:
+        """Start the text after the prefix, at this font's width of it."""
+        margins = self.textMargins()
+        left = (
+            self.fontMetrics().horizontalAdvance(self._prefix + " ")
+            if self._prefix
+            else 0
+        )
+        if margins.left() != left:
+            self.setTextMargins(left, margins.top(), margins.right(), margins.bottom())
+
+    def changeEvent(self, event):
+        """Refit the prefix when the font or the style changes its width."""
+        if self._prefix and event.type() in (
+            QtCore.QEvent.FontChange,
+            QtCore.QEvent.StyleChange,
+        ):
+            self._fit_prefix()
+        super().changeEvent(event)
+
+    def paintEvent(self, event):
+        """Draw the field, then its prefix in the room kept before the text."""
+        super().paintEvent(event)
+        if not self._prefix:
+            return
+        option = QtWidgets.QStyleOptionFrame()
+        self.initStyleOption(option)
+        contents = self.style().subElementRect(
+            QtWidgets.QStyle.SE_LineEditContents, option, self
+        )
+        painter = QtGui.QPainter(self)
+        role = (
+            QtGui.QPalette.Text if self.isEnabled() else QtGui.QPalette.PlaceholderText
+        )
+        painter.setPen(self.palette().color(role))
+        # Qt starts a line edit's text two pixels inside its contents.
+        painter.drawText(
+            contents.adjusted(2, 0, 0, 0),
+            int(QtCore.Qt.AlignLeft | QtCore.Qt.AlignVCenter),
+            self._prefix,
+        )
+        painter.end()
 
     def contextMenuEvent(self, event):
         """Override the standard context menu if there is a custom one."""

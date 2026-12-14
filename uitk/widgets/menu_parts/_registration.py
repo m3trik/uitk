@@ -110,7 +110,7 @@ class _MenuRegistration:
                 except RuntimeError:
                     continue  # menu died mid-flush
         _logger.warning(
-            "Menu._flush_pending_registrations: fixpoint cap reached — menu "
+            "Menu._flush_pending_registrations: fixpoint cap reached; menu "
             "registrations still pending after 10 rounds (recursive add loop?)."
         )
         return drained

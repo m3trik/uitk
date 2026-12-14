@@ -119,10 +119,13 @@ class Tooltip(_TooltipInternal):
         rows: List[Tuple[str, str]] = [("Type", spec.kind)]
 
         if spec.kind in ("int", "float"):
-            lo = "—" if spec.minimum is None else str(spec.minimum)
-            hi = "—" if spec.maximum is None else str(spec.maximum)
-            if spec.minimum is not None or spec.maximum is not None:
-                rows.append(("Range", f"{lo} – {hi}"))
+            lo, hi = spec.minimum, spec.maximum
+            if lo is not None and hi is not None:
+                rows.append(("Range", f"{lo} to {hi}"))
+            elif lo is not None:
+                rows.append(("Range", f"{lo} or more"))
+            elif hi is not None:
+                rows.append(("Range", f"{hi} or less"))
             if spec.step is not None:
                 rows.append(("Step", str(spec.step)))
 
@@ -150,7 +153,7 @@ class Tooltip(_TooltipInternal):
                 else:
                     normalised.append((str(entry), entry))
             bullets = [
-                f"<b>{label}</b> — <code>{value!r}</code>"
+                f"<b>{label}</b>: <code>{value!r}</code>"
                 for label, value in normalised
             ]
 

@@ -95,7 +95,7 @@ class _InstallOffer:
         """Say an update of *name* was written but this session still holds the old import."""
         prompt(
             f"<b>Updated {html.escape(name)} on disk.</b><br><br>"
-            f"Restart this session to pick it up — a package already imported "
+            f"Restart this session to pick it up: a package already imported "
             f"cannot be swapped in place.",
             "Ok",
         )
@@ -339,7 +339,7 @@ class ExternalAppHandler(BaseHandler):
                     )
             if registered:
                 self.logger.info(
-                    f"[discover] {name!r} resolves to a source checkout — "
+                    f"[discover] {name!r} resolves to a source checkout: "
                     f"registered {registered} app(s) from {path}."
                 )
             count += registered
@@ -632,7 +632,7 @@ class ExternalAppHandler(BaseHandler):
             if not pip_py:
                 self.logger.warning(
                     f"[provider] {spec!r} not importable but {py!r} is a DCC "
-                    f"host with no sibling python — skipping install "
+                    f"host with no sibling python: skipping install "
                     f"(provision it into the host env)."
                 )
                 continue
@@ -1329,7 +1329,7 @@ class ExternalAppHandler(BaseHandler):
                 if not pip_py:
                     raise RuntimeError(
                         f"Refusing to install {spec!r} into DCC host interpreter "
-                        f"{py!r} — a pip install would hang the host, and no "
+                        f"{py!r}: a pip install would hang the host, and no "
                         f"sibling python was found to install through. Provision "
                         f"the package into the host environment before launching "
                         f"{name or cfg['module']!r}."

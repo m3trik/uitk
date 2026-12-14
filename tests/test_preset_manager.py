@@ -21,6 +21,8 @@ import unittest
 from unittest import mock
 from pathlib import Path
 
+from qtpy import QtWidgets
+
 from conftest import BaseTestCase, QtBaseTestCase, setup_qt_application
 
 # QApplication needed because preset_manager imports from qtpy at module load.
@@ -1076,6 +1078,92 @@ class TestSetupComboIdempotent(QtBaseTestCase):
         self.assertEqual(
             [w for w in self.menu.added if w.objectName() == "cmb_presets"], []
         )
+
+
+class TestOneSelectorOnARealMenu(QtBaseTestCase):
+    """A menu asked for its presets row (``add_presets``) and then configured
+    (``presets.setup``) shows ONE selector, in its Menu Actions.
+
+    ``setup`` used to add a selector of its own among the menu's items while
+    the menu still built its own on first show: two rows, one preset store
+    (the LOD Groups and Mesh Converter header menus, 2026-12-13).
+    """
+
+    def setUp(self):
+        super().setUp()
+        from uitk.widgets.menu import Menu
+
+        self._tmp = Path(tempfile.mkdtemp(prefix="presets_menu_"))
+        self.menu = self.track_widget(Menu())
+        self.field = self.track_widget(QtWidgets.QLineEdit())
+        self.field.setObjectName("txt000")
+
+    def tearDown(self):
+        shutil.rmtree(self._tmp, ignore_errors=True)
+        super().tearDown()
+
+    def _selectors(self):
+        return [w for w in self.menu.findChildren(QtWidgets.QComboBox) if w.objectName() == "cmb_presets"]
+
+    def _show(self):
+        self.menu.show()
+        for _ in range(5):
+            QtWidgets.QApplication.processEvents()
+
+    def test_add_presets_then_setup_shows_one_selector(self):
+        self.menu.add_presets = True
+        self.menu.presets.setup(preset_dir=str(self._tmp), widgets=[self.field])
+        self.menu.add("QCheckBox", setText="An item", setObjectName="chk000")
+        self.assertEqual(self._selectors(), [])  # the menu builds it, on first show
+        self._show()
+        self.assertEqual(len(self._selectors()), 1)
+        self.menu.hide()
+        self._show()
+        self.assertEqual(len(self._selectors()), 1)
+
+    def test_the_one_selector_loads_what_setup_configured(self):
+        self.menu.add_presets = True
+        self.menu.presets.setup(preset_dir=str(self._tmp), widgets=[self.field])
+        self.menu.presets.scope = "explicit"
+        self.field.setText("kept")
+        self.assertTrue(self.menu.presets.save("Mine"))
+        self._show()
+        (selector,) = self._selectors()
+        self.assertIn("Mine", [selector.itemText(index) for index in range(selector.count())])
+
+    def test_setup_alone_still_adds_its_selector(self):
+        self.menu.presets.setup(preset_dir=str(self._tmp), widgets=[self.field])
+        self.assertEqual(len(self._selectors()), 1)
+
+    def test_setup_then_add_presets_shows_one_selector(self):
+        """The other order: the selector ``setup`` added is the one shown; the
+        menu builds no second on show."""
+        self.menu.presets.setup(preset_dir=str(self._tmp), widgets=[self.field])
+        self.menu.add_presets = True
+        self.menu.add("QCheckBox", setText="An item", setObjectName="chk000")
+        self._show()
+        self.assertEqual(len(self._selectors()), 1)
+        self.menu.hide()
+        self._show()
+        self.assertEqual(len(self._selectors()), 1)
+
+    def test_the_menus_own_selector_keeps_setups_on_loaded(self):
+        """``setup(on_loaded=)`` reaches the selector the menu builds itself:
+        a pick there calls it."""
+        loaded = []
+        self.menu.add_presets = True
+        self.menu.presets.setup(
+            preset_dir=str(self._tmp), widgets=[self.field], on_loaded=lambda: loaded.append(True)
+        )
+        self.menu.presets.scope = "explicit"
+        self.field.setText("kept")
+        self.assertTrue(self.menu.presets.save("Mine"))
+        self._show()
+        (selector,) = self._selectors()
+        index = selector.findText("Mine")
+        selector.setCurrentIndex(index)
+        selector.activated[int].emit(index)
+        self.assertEqual(loaded, [True])
 
 
 class TestUncoveredKeyWarning(BaseTestCase):

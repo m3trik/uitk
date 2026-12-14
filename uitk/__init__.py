@@ -49,7 +49,7 @@ from pythontk.core_utils.module_resolver import (
 )
 
 __package__ = "uitk"
-__version__ = "1.14.5"
+__version__ = "1.14.6"
 
 
 DEFAULT_INCLUDE = {
@@ -192,6 +192,7 @@ DEFAULT_INCLUDE = {
     "widgets.delegates.value_bar": "ValueBarDelegate",
     "widgets.separator": "Separator",
     "widgets.slider": "Slider",
+    "widgets.tab_bar": "TabBar",
     "widgets.tableWidget": "TableWidget",
     "widgets.scriptOutput": [
         "ScriptOutput",

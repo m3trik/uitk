@@ -951,7 +951,7 @@ class TestShortcutEditorFilter(ShortcutEditorRequirements, QtBaseTestCase):
         are hidden, and shows the base status alone otherwise."""
         self.editor._base_status = "10 shortcuts"
         self.assertEqual(
-            self.editor._compose_status(3, 10), "10 shortcuts — showing 3 of 10"
+            self.editor._compose_status(3, 10), "10 shortcuts: showing 3 of 10"
         )
         self.assertEqual(self.editor._compose_status(10, 10), "10 shortcuts")
         self.assertEqual(self.editor._compose_status(None, 10), "10 shortcuts")
@@ -972,7 +972,7 @@ class TestShortcutEditorFilter(ShortcutEditorRequirements, QtBaseTestCase):
 
         # Simulate a prior state where an active filter left a partial count.
         self.editor._base_status = "5 shortcuts"
-        self.editor.footer.setStatusText("5 shortcuts — showing 2 of 5")
+        self.editor.footer.setStatusText("5 shortcuts: showing 2 of 5")
 
         with mock.patch.object(self.sb, "get_shortcut_registry", return_value=[]):
             self.editor.populate()

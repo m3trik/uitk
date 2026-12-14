@@ -801,7 +801,7 @@ class FormPanel(WindowPanel):
                 self._commit_armed,
                 text=self._apply_text,
                 tooltip="Apply the changes the last preview reported.",
-                note=f"Preview only — {self._apply_text} to commit",
+                note=f"Preview only: {self._apply_text} to commit",
             )
         return self._apply
 

@@ -113,21 +113,21 @@ class ExampleSlots(ptk.LoggingMixin):
             rows=[
                 ("level", tt.hl(logging.getLevelName(self.logger.level))),
                 ("timestamps", "on" if self.logger.log_timestamp else "off"),
-                ("links", "click a link — it dispatches an <code>action://</code> verb"),
+                ("links", "click a link: it dispatches an <code>action://</code> verb"),
             ],
             notes=[
                 "this tooltip is a lazy <code>widget.tooltip.bind</code> "
-                "provider — hover again after changing the log level."
+                "provider: hover again after changing the log level."
             ],
         )
 
     def _welcome(self):
         """Splash banner printed once at startup."""
         self.logger.log_box(
-            "UITK EXAMPLE  —  a polished feature tour",
+            "UITK EXAMPLE: a polished feature tour",
             items=[
                 "• pick a subpackage from the Navigate row",
-                "• click any tree item — its docs render here",
+                "• click any tree item: its docs render here",
                 "• try the buttons attached to the path field  (option_box plugins)",
                 "• right-click the tree for a context menu",
                 "• open the header's menu button for themes / log level / more",
@@ -257,7 +257,7 @@ class ExampleSlots(ptk.LoggingMixin):
 
     def _log_about(self):
         self.logger.log_box(
-            "ABOUT  —  UITK",
+            "ABOUT: UITK",
             items=[
                 "A convention-driven Qt framework built on qtpy (PySide2 / PySide6).",
                 "Every message in this console is rendered by pythontk's LoggingMixin.",
@@ -441,11 +441,11 @@ class ExampleSlots(ptk.LoggingMixin):
             widget.tooltip.fmt(
                 title="View Options",
                 bullets=[
-                    "<b>Types</b> — show / hide the Type column.",
-                    "<b>Classes</b> — list each module's classes.",
-                    "<b>Members</b> — expand classes into methods / properties.",
-                    "<b>Expand</b> — auto-expand freshly-built trees.",
-                    "<b>Recursive</b> — include nested subpackages.",
+                    "<b>Types</b>: show / hide the Type column.",
+                    "<b>Classes</b>: list each module's classes.",
+                    "<b>Members</b>: expand classes into methods / properties.",
+                    "<b>Expand</b>: auto-expand freshly-built trees.",
+                    "<b>Recursive</b>: include nested subpackages.",
                 ],
             )
         )
@@ -493,8 +493,8 @@ class ExampleSlots(ptk.LoggingMixin):
             tt.fmt(
                 title="Package Browser",
                 bullets=[
-                    "<b>Click</b> an item — its documentation renders in the console.",
-                    f"{tt.kbd('Right-Click')} — expand / collapse, log signature, "
+                    "<b>Click</b> an item: its documentation renders in the console.",
+                    f"{tt.kbd('Right-Click')}: expand / collapse, log signature, "
                     "reveal source.",
                 ],
                 notes=[f"rapid clicks coalesce via {tt.hl('widget.debounce')} (120 ms)"],
@@ -511,7 +511,7 @@ class ExampleSlots(ptk.LoggingMixin):
 
         self._selected_obj = obj
         self._selected_name = name
-        self.ui.footer.setStatusText(f"{item.text(0)}  —  {item.text(2) or item.text(1)}")
+        self.ui.footer.setStatusText(f"{item.text(0)}: {item.text(2) or item.text(1)}")
 
         if obj is None:
             self.logger.warning(f"No live object for <b>{html.escape(name)}</b>")
@@ -626,8 +626,8 @@ class ExampleSlots(ptk.LoggingMixin):
         elif inherited:
             self.logger.log_divider(width=72, char="─")
             self.logger.debug(
-                f"{len(inherited)} inherited members hidden "
-                f"— toggle the eye icon on the path field to show."
+                f"{len(inherited)} inherited members hidden: "
+                f"toggle the eye icon on the path field to show."
             )
 
     def _log_member_row(self, name: str, kind: str, desc: str):
