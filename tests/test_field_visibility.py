@@ -326,6 +326,196 @@ class TestRefit(FieldVisibilityTestCase):
         self.assertLess(self.host.height(), 400, "the window kept the taller mode")
 
 
+class TestOwnHeights(FieldVisibilityTestCase):
+    """Pages that take turns in one window: each has a height of its own."""
+
+    ROWS = 200  # the page of fixed rows
+
+    def _pages(self, first="rows", rows_height=ROWS, **kw):
+        """A page of fixed rows and a page holding a table, in one window that
+        opens on *first*."""
+        from uitk import FieldVisibility
+
+        host = self.track_widget(QtWidgets.QWidget())
+        box = QtWidgets.QVBoxLayout(host)
+        box.setContentsMargins(0, 0, 0, 0)
+        box.setSpacing(0)
+        rows = QtWidgets.QLabel("rows", host)
+        rows.setFixedHeight(rows_height)
+        table = QtWidgets.QTextEdit(host)
+        table.setMinimumHeight(120)
+        for page in (rows, table):
+            box.addWidget(page)
+        fields = FieldVisibility(**kw)
+        # The later page first: the order the pages are written in is not
+        # the order they must change in.
+        fields.define("table", [table]).define("rows", [rows])
+        fields.mode = first  # the build pass
+        host.show()
+        QtWidgets.QApplication.processEvents()
+        if first == "rows":
+            self.assertEqual(host.height(), rows_height)
+        return host, fields
+
+    @staticmethod
+    def _turn():
+        from qtpy import QtCore
+
+        loop = QtCore.QEventLoop()
+        QtCore.QTimer.singleShot(30, loop.quit)
+        loop.exec_() if hasattr(loop, "exec_") else loop.exec()
+
+    def _go(self, fields, mode):
+        fields.mode = mode
+        self._turn()
+
+    def test_fixed_rows_never_take_the_height_of_the_page_they_follow(self):
+        """The table page dragged tall, then left: the rows stand at their own
+        height, not spread over the table's."""
+        host, fields = self._pages(own_heights=True)
+        self._go(fields, "table")
+        host.resize(host.width(), 600)
+        QtWidgets.QApplication.processEvents()
+
+        self._go(fields, "rows")
+
+        self.assertEqual(host.height(), self.ROWS)
+
+    def test_a_page_returns_to_the_height_it_was_left_at(self):
+        host, fields = self._pages(own_heights=True)
+        self._go(fields, "table")
+        host.resize(host.width(), 600)
+        QtWidgets.QApplication.processEvents()
+        self._go(fields, "rows")
+
+        self._go(fields, "table")
+
+        self.assertEqual(host.height(), 600)
+
+    def test_a_page_not_seen_yet_keeps_the_height_it_can_use(self):
+        """A table page shown for the first time fills the window it finds:
+        one that shrank to the table's bare size hint had to be dragged back
+        out by hand, every session."""
+        host, fields = self._pages(own_heights=True)
+        table = fields._widgets[next(iter(fields._modes["table"]))]
+        self.assertLess(table.sizeHint().height(), self.ROWS)
+
+        self._go(fields, "table")
+
+        self.assertEqual(host.height(), self.ROWS)
+
+    def test_a_page_not_seen_yet_is_never_shorter_than_it_asks_for(self):
+        """Its size hint, not the least it can be squeezed to."""
+        host, fields = self._pages(own_heights=True, rows_height=60)
+        table = fields._widgets[next(iter(fields._modes["table"]))]
+
+        self._go(fields, "table")
+
+        self.assertEqual(host.height(), table.sizeHint().height())
+        self.assertGreater(host.height(), table.minimumHeight())
+
+    def test_fixed_rows_not_seen_yet_stand_at_their_own_height(self):
+        """Opened on the table page, dragged tall: the rows page, shown for
+        the first time, has nothing that can use that height."""
+        host, fields = self._pages(own_heights=True, first="table")
+        host.resize(host.width(), 600)
+        QtWidgets.QApplication.processEvents()
+
+        self._go(fields, "rows")
+
+        self.assertEqual(host.height(), self.ROWS)
+
+    def test_two_changes_in_one_turn_keep_each_pages_own_height(self):
+        """The window has not moved yet when the second change lands, so the
+        height it shows is not the page's being left."""
+        host, fields = self._pages(own_heights=True)
+        self._go(fields, "table")
+        host.resize(host.width(), 600)
+        QtWidgets.QApplication.processEvents()
+        self._go(fields, "rows")
+
+        fields.mode = "table"
+        fields.mode = "rows"
+        fields.mode = "table"
+        self._turn()
+
+        self.assertEqual(host.height(), 600)
+
+    def test_a_page_applied_again_leaves_the_window_where_it_was_put(self):
+        """A panel applies its page on every show. The window is already at
+        that page's height, whoever set it, so there is nowhere to return to:
+        a size set in the same turn (a host placing the window) was undone a
+        turn later."""
+        host, fields = self._pages(own_heights=True)
+        self._go(fields, "table")
+
+        fields.mode = "table"
+        host.resize(host.width(), 600)
+        self._turn()
+
+        self.assertEqual(host.height(), 600)
+
+    def _rows_with_extra(self):
+        """The rows page with a second fixed row of 100 px, shown: the window
+        stands at both rows."""
+        host, fields = self._pages(own_heights=True)
+        rows = fields._widgets[next(iter(fields._modes["rows"]))]
+        extra = QtWidgets.QLabel("extra", host)
+        extra.setFixedHeight(100)
+        host.layout().addWidget(extra)
+        fields.define("rows", [rows, extra])
+        self._go(fields, "table")
+        self._go(fields, "rows")
+        self.assertEqual(host.height(), self.ROWS + 100)
+        return host, fields, rows, extra
+
+    def test_a_page_whose_fields_changed_is_fitted_when_applied_again(self):
+        """``define`` gave the page other fields since it was applied: applied
+        again, it is not at its height any more, and the window follows."""
+        host, fields, rows, _extra = self._rows_with_extra()
+
+        fields.define("rows", [rows])
+        self._go(fields, "rows")
+
+        self.assertEqual(host.height(), self.ROWS)
+
+    def test_a_page_that_lost_a_field_is_fitted_when_applied_again(self):
+        """A field unregistered (its widget gone) leaves the page shorter."""
+        host, fields, _rows, extra = self._rows_with_extra()
+
+        fields.unregister(extra)
+        extra.setParent(None)
+        extra.deleteLater()
+        self._go(fields, "rows")
+
+        self.assertEqual(host.height(), self.ROWS)
+
+    def test_without_it_a_page_is_fitted_and_its_height_forgotten(self):
+        host, fields = self._pages()
+        self._go(fields, "table")
+        host.resize(host.width(), 600)
+        QtWidgets.QApplication.processEvents()
+        self._go(fields, "rows")
+        self.assertEqual(host.height(), self.ROWS)
+
+        self._go(fields, "table")
+
+        self.assertLess(host.height(), 600)
+
+    def test_a_page_swapped_for_a_page_never_grows_the_window(self):
+        """Qt lays a window out as each child shows: one holding both pages
+        for a moment grew to fit them, and kept that height."""
+        host, fields = self._pages(own_heights=True)
+        self._go(fields, "table")
+        table_height = host.height()
+
+        for mode in ("rows", "table", "rows", "table"):
+            self._go(fields, mode)
+            self.assertEqual(
+                host.height(), self.ROWS if mode == "rows" else table_height, mode
+            )
+
+
 class TestDrivers(FieldVisibilityTestCase):
     """How the decision reaches it."""
 

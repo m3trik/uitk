@@ -211,7 +211,7 @@ def btn_options_init(self, widget):
     widget.menu.presets.preset_dir = "~/.myapp/presets"   # optional custom dir
 ```
 
-`add_presets` is a bool; the directory is set separately via the menu's `PresetManager` (`widget.menu.presets`). The combo itself is created lazily on the menu's first show.
+`add_presets` is a bool; the directory is set separately via the menu's `PresetManager` (`widget.menu.presets`). The combo itself is created lazily on the menu's first show, once: in either order, a menu shows one selector (one `presets.setup()` added before `add_presets` was set is the one shown), and `setup(on_loaded=)` applies to it.
 
 ### Programmatic
 

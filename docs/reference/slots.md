@@ -76,7 +76,7 @@ UITK auto-connects the slot method to the widget's default signal, chosen by bas
 | QSlider | `valueChanged` | `int` |
 | QSpinBox | `valueChanged` | `int` |
 | QStackedWidget | `currentChanged` | `int` |
-| QTabBar / QTabWidget | `currentChanged` | `int` |
+| QTabBar / QTabWidget | `currentChanged` | `int` (a uitk `TabBar` passes its tab's key instead, through its `state_signal`, `key_changed`) |
 | QTableWidget | `cellChanged` | `row, column` |
 | QTextEdit | `textChanged` | — |
 | QTimeEdit | `timeChanged` | `QTime` |

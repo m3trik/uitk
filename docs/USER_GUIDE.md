@@ -237,6 +237,8 @@ the wrong item — restore by the item's identity instead:
 combo.restore_by = "text"   # match the saved item by display text (or "data")
 ```
 
+Such a combo that retires an entry names its successor, `combo.renamed_items = {old: new}` (in its `restore_by` terms): a saved choice no item holds is read as its successor, at a session's restore and from a saved preset alike, while an entry still listed is itself.
+
 Switching an existing combo to `restore_by` keeps each user's saved choice: an
 index stored under the old mode is read once, against the rows as they are on
 that load, and stored back as the item's text or data. Where an earlier row

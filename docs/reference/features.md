@@ -72,7 +72,7 @@ Widgets that show, enable, fill or hide by a declared rule.
 | [Rules between widgets](../USER_GUIDE.md#9-dialogs-and-helpers) | `enable_when`, `show_when`, `text_from`, `value_from`: a value, a set, a function or several triggers; any load order; a target that is its own source cannot loop; a rule that can never fire says so |
 | Host-only widgets | A `requires` property set in Designer (`maya`, `blender`) hides a widget in every other host: one `.ui` for both |
 | Gates | `sb.gate(widget, available, reason)` hides a widget, or disables it with the reason in its tooltip |
-| Field modes | `FieldVisibility.define("create", keys)`: fields per mode, empty dividers and groups hidden, the window refit |
+| Field modes | `FieldVisibility.define("create", keys)`: fields per mode, empty dividers and groups hidden, the window refit (`own_heights=True`: a height per mode); `bind(picker)` drives the mode from a `TabBar` or a combo box |
 
 ### A finished look
 
@@ -292,7 +292,7 @@ What each widget adds over stock Qt.
 | [ComboBox](widgets.md#combobox) | `.add()` from a list or dict with a header; rename in place; rows of several editable cells; `before_popup_shown`, `on_item_deleted`; restore by text |
 | [WidgetComboBox](widgets.md#widgetcombobox) | Any widgets as rows, with captions inside the rows |
 | [ExpandableList](widgets.md#expandablelist) | Cascading sublists opened by click or hover, with six placements (right, left, up, down, overlaid) |
-| [LineEdit](widgets.md#lineedit) | Valid, invalid, warning and info colors; validators for file, folder, path, URL and legal name, with slow checks off the UI thread; the field keeps its editing keys |
+| [LineEdit](widgets.md#lineedit) | Valid, invalid, warning and info colors; validators for file, folder, path, URL and legal name, with slow checks off the UI thread; a label inside the field (`prefix`); the field keeps its editing keys |
 | [TextEdit](widgets.md#textedit) | HTML-aware, ready to take a log |
 | [Label](widgets.md#label) | `clicked` and `released`, `.menu`, `.option_box` |
 | [SpinBox, DoubleSpinBox](widgets.md#spinboxes) | Integer and float in one, display values of your own, the wheel gate and the modifier steps |
@@ -312,7 +312,8 @@ What each widget adds over stock Qt.
 | [MessageBox](widgets.md#messagebox) | Themed; buttons named in plain words; a safe default for Enter; with no buttons, a toast timed to its text |
 | [Region](widgets.md#region) | Invisible until the mouse is over it |
 | [Separator](widgets.md#separator) | A divider with an optional title |
-| [ToolBox](widgets.md#toolbox) | `.add(widget, text, icon)`; pages switch on hover |
+| [TabBar](widgets.md#tabbar) | A row of tabs naming a panel's modes, saved by key; `FieldVisibility.bind` takes it |
+| [ToolBox](widgets.md#toolbox) | `.add(widget, text, icon)`; pages switch on hover; stands at the page it shows (up to `MAX_HEIGHT`, past which the page scrolls) and resizes its window on a page change (`fit_window`, on by default) |
 | [WindowPanel](widgets.md#windowpanel) | A header, body and footer window; rows added as a menu adds them; geometry saved on request |
 | [FormRows](widgets.md#formrows) | One column of captions, one of fields, companions beside a field, folds; each field reached by name |
 | FormPanel | A themed form window over a list of field specs, with Run and Apply and a log |

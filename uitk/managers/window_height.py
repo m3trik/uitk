@@ -19,22 +19,26 @@ class WindowHeight:
     order report a STALE hint, a cached minimum clamps the shrink away, and a
     layout whose every visible child is height-fixed keeps dead space nobody
     asked for. That bookkeeping lives here, once, so a caller only has to say
-    which of the two shapes it means:
+    which of the three shapes it means:
 
         WindowHeight.adjust_by(window, delta, baseline=before)  # keeps extra
         WindowHeight.fit_to_content(window)                     # snaps to fit
+        WindowHeight.restore(window, height)                    # returns
 
     The difference between them is what happens to height the USER added by
     hand. :meth:`adjust_by` applies a signed delta, so an expanded window
     stays expanded; :meth:`fit_to_content` snaps to what the content needs
     and that extra height is gone. Prefer the delta whenever the caller knows
-    the before/after change in pixels.
+    the before/after change in pixels. :meth:`restore` is for content that
+    takes turns in one window (a page for a page), where no delta is the
+    answer: each turn has a height of its own, and the window returns to it.
 
     :meth:`fit_host` is the form for a caller that holds a widget rather than
     a window -- it resolves the window and picks that window's own way of
     fitting, which is how a panel and a popup menu can share one call site.
     :meth:`fit_host_later` is the same a turn later, for a widget that has
-    just shown or hidden parts of itself.
+    just shown or hidden parts of itself. Both take ``height=`` for the
+    third shape.
 
     Companion to :class:`SizeGripMixin`, which owns what the content's real
     minimum and maximum ARE (and the grip that drags between them); this owns
@@ -186,11 +190,47 @@ class WindowHeight:
         if delta == 0:
             return
         old_height = window.height() if baseline is None else baseline
+        WindowHeight._resize_within_content(window, old_height + delta)
+
+    #: For :meth:`restore`: content with no height of its own yet.
+    NATURAL = 0
+
+    @staticmethod
+    def restore(window: QtWidgets.QWidget, height: int = NATURAL) -> None:
+        """Return *window* to *height*, the height it had for the content it
+        now shows.
+
+        Use when content takes turns in one window -- a page for a page --
+        so each turn has a height of its own: a page with a table comes back
+        as tall as the user left it, and a page of fixed rows stands at the
+        height of its rows, never spread over the height of the page before
+        it. Clamped as :meth:`adjust_by` clamps: the window grows to what the
+        content needs, and height nothing showing can use is dropped. Width
+        is preserved.
+
+        Parameters:
+            window: The window to resize.
+            height: The height to return to. :attr:`NATURAL` (content not
+                seen yet) is the height the window has, and what the content
+                asks for (its size hint) where that is more: a table shown
+                for the first time fills the window it finds, and a page of
+                fixed rows still drops to its rows.
+        """
+        if height == WindowHeight.NATURAL:
+            WindowHeight.activate_layouts(window)  # A fresh hint.
+            height = max(window.height(), window.sizeHint().height())
+        WindowHeight._resize_within_content(window, height)
+
+    @staticmethod
+    def _resize_within_content(window: QtWidgets.QWidget, height: int) -> None:
+        """Resize *window* to *height*, clamped to what its content allows:
+        never below its true minimum, never into dead space."""
         WindowHeight.activate_layouts(window)
         min_h = SizeGripMixin.content_min_height(window)
         # Also BEFORE the max-sync: syncing may itself shrink the window
-        # (snapping off dead space), and the delta applies to the old height.
-        new_height = max(old_height + delta, min_h)
+        # (snapping off dead space), and the height asked for is measured
+        # against the window as it was.
+        new_height = max(height, min_h)
         WindowHeight.sync_min(window, min_h)
         SizeGripMixin.sync_window_max_to_content(window)
         window.resize(window.width(), new_height)  # Qt clamps to the synced max
@@ -233,7 +273,7 @@ class WindowHeight:
         window.resize(window.width(), target)
 
     @staticmethod
-    def fit_host(widget) -> None:
+    def fit_host(widget, height: Optional[int] = None) -> None:
         """Fit the window *widget* lives in, however that window fits.
 
         The form for a caller that holds a widget rather than a window -- a
@@ -245,11 +285,20 @@ class WindowHeight:
         re-measures. Resolved at
         call time rather than bound once, because the window a widget is in
         is not necessarily the one it was built in.
+
+        Parameters:
+            widget: Any widget in the window.
+            height: Return the window to this height (:meth:`restore`;
+                :attr:`NATURAL` for content not seen yet) instead of fitting
+                it.
         """
         if widget is None:
             return
         host = widget.window() if hasattr(widget, "window") else None
         if host is None:
+            return
+        if height is not None:
+            WindowHeight.restore(host, height)
             return
         fit = getattr(host, "fit_height_to_content", None)
         if callable(fit):
@@ -261,20 +310,54 @@ class WindowHeight:
             WindowHeight.activate_layouts(host)
             host.adjustSize()
 
-    #: Dynamic property on a window while a :meth:`fit_host_later` is queued.
+    #: Dynamic property on a window while a :meth:`fit_host_later` is queued:
+    #: what was asked for (:attr:`_FIT`, or the height to return to).
     _PENDING_PROPERTY = "windowHeightFitPending"
-    #: Dynamic property on a hidden window while a fit waits for its next show.
+    #: Dynamic property on a hidden window while a fit waits for its next
+    #: show: what was asked for.
     _ON_SHOW_PROPERTY = "windowHeightFitOnShow"
+    _FIT = -1
 
     @staticmethod
-    def fit_host_later(widget) -> None:
+    def _ask(host, name: str, height: Optional[int]) -> bool:
+        """Record what is asked of *host* under property *name*; ``True`` when
+        nothing was waiting there. A fit outranks a height asked for the same
+        turn or the same show: whoever asked for a fit needs the window at
+        its content's height. Of two heights the later is the one meant."""
+        waiting = host.property(name)
+        if waiting is None or height is None or waiting != WindowHeight._FIT:
+            host.setProperty(name, WindowHeight._FIT if height is None else int(height))
+        return waiting is None
+
+    @staticmethod
+    def _asked(host, name: str) -> Optional[int]:
+        """Clear what waits on *host* under *name*; the height to return to,
+        ``None`` for a fit."""
+        waiting = host.property(name)
+        host.setProperty(name, None)
+        return None if waiting in (None, WindowHeight._FIT) else int(waiting)
+
+    @staticmethod
+    def is_pending(widget) -> bool:
+        """Whether a :meth:`fit_host_later` still waits on the window *widget*
+        lives in, for the next turn or (hidden) for its next show: its height
+        is then the one it is about to leave."""
+        host = widget.window() if hasattr(widget, "window") else None
+        return host is not None and any(
+            host.property(name) is not None
+            for name in (WindowHeight._PENDING_PROPERTY, WindowHeight._ON_SHOW_PROPERTY)
+        )
+
+    @staticmethod
+    def fit_host_later(widget, height: Optional[int] = None) -> None:
         """:meth:`fit_host`, a turn of the event loop later.
 
         The form for a widget that has just shown or hidden parts of itself --
         a page switched, a section disclosed, a comparison put up. Deferred,
         because a container asked to re-measure while it is still hiding
         children measures the layout it is leaving. Calls for one window in
-        the same turn fit it once.
+        the same turn fit it once; a fit among them outranks a *height* to
+        return to (:meth:`fit_host`).
 
         A window not on screen when asked is not fitted then. One that has
         been shown before and announces its shows (a ``MainWindow``:
@@ -291,37 +374,35 @@ class WindowHeight:
         if host is None:
             return
         if not host.isVisible():
-            WindowHeight._fit_on_next_show(host)
+            WindowHeight._fit_on_next_show(host, height)
             return
-        if host.property(WindowHeight._PENDING_PROPERTY):
+        if not WindowHeight._ask(host, WindowHeight._PENDING_PROPERTY, height):
             return
-        host.setProperty(WindowHeight._PENDING_PROPERTY, True)
 
         def fit() -> None:
             try:
-                host.setProperty(WindowHeight._PENDING_PROPERTY, False)
+                asked = WindowHeight._asked(host, WindowHeight._PENDING_PROPERTY)
                 if host.isVisible():
-                    WindowHeight.fit_host(widget)
+                    WindowHeight.fit_host(widget, height=asked)
             except RuntimeError:
                 pass  # Deleted while the fit was queued.
 
         QtCore.QTimer.singleShot(0, fit)
 
     @staticmethod
-    def _fit_on_next_show(host) -> None:
+    def _fit_on_next_show(host, height: Optional[int] = None) -> None:
         """Fit *host* once on its next show (see :meth:`fit_host_later`): only
         a window shown before that announces its shows; once however many
         changes arrive while it is hidden."""
         on_show = getattr(host, "on_show", None)
         if not getattr(host, "is_initialized", False) or on_show is None:
             return
-        if host.property(WindowHeight._ON_SHOW_PROPERTY):
+        if not WindowHeight._ask(host, WindowHeight._ON_SHOW_PROPERTY, height):
             return
-        host.setProperty(WindowHeight._ON_SHOW_PROPERTY, True)
 
         def fit() -> None:
             on_show.disconnect(fit)
-            host.setProperty(WindowHeight._ON_SHOW_PROPERTY, False)
-            WindowHeight.fit_host_later(host)
+            asked = WindowHeight._asked(host, WindowHeight._ON_SHOW_PROPERTY)
+            WindowHeight.fit_host_later(host, height=asked)
 
         on_show.connect(fit)

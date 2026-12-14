@@ -11,6 +11,8 @@ sb.loaded_ui``) is not followed, nor is a block in another language.
 import unittest
 from pathlib import Path
 
+import conftest  # noqa: F401 -- a direct run is sandboxed too (test_conftest_qsettings_sandbox)
+
 DOCS = sorted((Path(__file__).resolve().parents[1] / "docs").rglob("*.md"))
 
 

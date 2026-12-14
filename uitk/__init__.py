@@ -192,6 +192,7 @@ DEFAULT_INCLUDE = {
     "widgets.delegates.value_bar": "ValueBarDelegate",
     "widgets.separator": "Separator",
     "widgets.slider": "Slider",
+    "widgets.tab_bar": "TabBar",
     "widgets.tableWidget": "TableWidget",
     "widgets.scriptOutput": [
         "ScriptOutput",

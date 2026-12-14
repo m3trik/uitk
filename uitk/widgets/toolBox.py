@@ -3,6 +3,7 @@
 from qtpy import QtWidgets, QtCore, QtGui
 from uitk._bootstrap import Bootstrap
 from uitk.widgets.mixins.attributes import AttributesMixin
+from uitk.widgets.mixins.size_grip import SizeGripMixin
 
 
 class HoverSwitcher(QtCore.QObject):
@@ -84,111 +85,159 @@ class HoverSwitcher(QtCore.QObject):
 
 
 class ToolBox(QtWidgets.QToolBox, AttributesMixin):
-    """A customized QToolBox with additional features and styling support.
+    """A QToolBox that stands at the page it shows.
 
-    Inherits from QToolBox and AttributesMixin to provide a consistent interface
-    with other uitk widgets.
+    A stock QToolBox is as tall as its tallest page needs and keeps each page
+    in a scroll area whose minimum is less than the page: a window fitted to
+    it clips a tall page behind a scrollbar and pads a short one. This one's
+    size hint, and its minimum, are its tabs plus the page showing, and its
+    window follows when the page changes (:attr:`fit_window`).
 
     Attributes:
         switch_on_hover (bool): If True, tabs will switch when the mouse hovers over them.
+        fit_window (bool): On a page change, stand the window at the new
+            page's height (its width is kept). Turn it off where the window
+            holds something built to grow (a table, a log) beside the box.
     """
 
     # Qt Designer widget-box entry. A container: pages are dropped into it.
     designer_spec = {"icon": "stack", "object_name": "toolBox", "size": (220, 160)}
 
-    def __init__(self, parent=None, switch_on_hover=False, checkable=False, **kwargs):
+    #: The tallest the box asks to be: a page past it scrolls.
+    MAX_HEIGHT = 800
+
+    def __init__(self, parent=None, switch_on_hover=False, fit_window=True, **kwargs):
         super().__init__(parent)
         self.switch_on_hover = switch_on_hover
+        self.fit_window = fit_window
         self.set_attributes(**kwargs)
 
-        self.currentChanged.connect(self.updateGeometry)
+        self.currentChanged.connect(self._page_changed)
 
         # Initialize hover switcher if enabled
         self._hover_switcher = None
         if self.switch_on_hover:
             self._hover_switcher = HoverSwitcher(self)
 
-    def sizeHint(self):
-        """Calculate size hint based on current page and tabs."""
-        height = 0
-        width = super().sizeHint().width()
+    def _page_changed(self, *_) -> None:
+        """The page showing changed: ask for its height, and have the window
+        follow once the switch has settled."""
+        self.updateGeometry()
+        if self.fit_window:
+            QtCore.QTimer.singleShot(0, self._fit_window)
 
-        # Add height of all tab buttons
-        for child in self.children():
-            if isinstance(child, QtWidgets.QAbstractButton):
-                height += child.sizeHint().height()
+    def _fit_window(self) -> None:
+        """Stand the window at the height its content now asks for, and hold
+        its maximum to what that content can take (a window of fixed rows is
+        capped at them: the cap follows the page). A box deleted before this
+        queued call runs skips it."""
+        try:
+            window = self.window()
+            if (
+                window is self
+                or not window.isVisible()
+                or window.isMaximized()
+                or window.isFullScreen()
+            ):
+                return
+            SizeGripMixin.sync_window_max_to_content(window)
+            window.resize(window.width(), window.sizeHint().height())
+        except RuntimeError:  # its C++ object (or its window's) is gone
+            return
 
-        # Add height of current page
-        current = self.currentWidget()
-        if current:
-            if isinstance(current, QtWidgets.QScrollArea) and current.widget():
-                widget = current.widget()
-
-                # Force layout update
-                if widget.layout():
-                    widget.layout().activate()
-
-                # Get content dimensions
-                # Prefer layout sizeHint as it's most accurate for containers
-                if widget.layout():
-                    size_hint = widget.layout().sizeHint()
-                    content_height = size_hint.height()
-                    content_width = size_hint.width()
-                else:
-                    size_hint = widget.sizeHint()
-                    content_height = size_hint.height()
-                    content_width = size_hint.width()
-
-                height += content_height
-
-                # Add scroll area frame and margins
-                frame_width = current.frameWidth() * 2
-                c_margins = current.contentsMargins()
-
-                height += frame_width
-                height += c_margins.top() + c_margins.bottom()
-
-                content_width += frame_width
-                content_width += c_margins.left() + c_margins.right()
-
-                # Add viewport margins
-                if current.viewport():
-                    v_margins = current.viewport().contentsMargins()
-                    height += v_margins.top() + v_margins.bottom()
-                    content_width += v_margins.left() + v_margins.right()
-
-                # Add horizontal scrollbar height
-                h_bar = current.horizontalScrollBar()
-                if h_bar:
-                    height += h_bar.sizeHint().height()
-
-                # Add vertical scrollbar width if we might hit the height cap
-                if height > 800:
-                    v_bar = current.verticalScrollBar()
-                    if v_bar:
-                        content_width += v_bar.sizeHint().width()
-
-                # Add a safety buffer for borders/focus rects
-                height += 10
-
-                # Update width if content is wider
-                width = max(width, content_width)
-
-            else:
-                height += current.sizeHint().height()
-
-        # Add some padding/borders
+    def _fitted_height(self) -> int:
+        """The tabs plus the page showing, at the page's own height."""
+        tabs = [
+            child
+            for child in self.children()
+            if isinstance(child, QtWidgets.QAbstractButton)
+        ]
+        height = sum(tab.sizeHint().height() for tab in tabs)
+        shown = len(tabs)
+        page = self.currentWidget()
+        if page is not None:
+            shown += 1
+            content, area = self._content_and_area(page)
+            layout = content.layout()
+            if layout is not None:
+                layout.activate()
+            height += max(
+                content.sizeHint().height(), content.minimumSizeHint().height()
+            )
+            if area is not None:  # Its frame and margins stand around the content.
+                height += self._chrome(area)
+        layout = self.layout()
+        if layout is not None:
+            margins = layout.contentsMargins()
+            height += (
+                max(shown - 1, 0) * max(layout.spacing(), 0)
+                + margins.top()
+                + margins.bottom()
+            )
         height += self.frameWidth() * 2
-        margins = self.contentsMargins()
-        height += margins.top() + margins.bottom()
+        return min(height, self.MAX_HEIGHT)
 
-        # Cap at 800
-        height = min(height, 800)
+    @classmethod
+    def _content_and_area(cls, page) -> tuple:
+        """A page's content and the scroll area around it: a page that is a
+        scroll area holding a widget, that widget and the page; any other
+        page, itself and the scroll area QToolBox keeps it in (None before
+        it is added)."""
+        inner = page.widget() if isinstance(page, QtWidgets.QScrollArea) else None
+        if inner is not None:
+            return inner, page
+        return page, cls._area_of(page)
 
-        # Ensure minimum
-        height = max(height, 100)
+    @staticmethod
+    def _area_of(page) -> "QtWidgets.QScrollArea | None":
+        """The scroll area a page sits in, or None before it is added."""
+        viewport = page.parentWidget()
+        area = viewport.parentWidget() if viewport is not None else None
+        return area if isinstance(area, QtWidgets.QScrollArea) else None
 
-        return QtCore.QSize(width, height)
+    @staticmethod
+    def _chrome(area) -> int:
+        """What a scroll area adds above and below its content: its margins
+        (a frame's width is in them) and its viewport's."""
+        margins = area.contentsMargins()
+        inside = area.viewportMargins()
+        return margins.top() + margins.bottom() + inside.top() + inside.bottom()
+
+    def _fitted_width(self) -> int:
+        """The least width every page shows whole at: a page wider than the
+        box gets a horizontal scrollbar, which takes the height its rows
+        need. The widest page's, whichever shows, so the width never jumps."""
+        widest = 0
+        for index in range(self.count()):
+            content, area = self._content_and_area(self.widget(index))
+            width = content.minimumSizeHint().width()
+            if area is not None:
+                margins = area.contentsMargins()
+                inside = area.viewportMargins()
+                width += (
+                    margins.left() + margins.right() + inside.left() + inside.right()
+                )
+            widest = max(widest, width)
+        layout = self.layout()
+        if layout is not None:
+            margins = layout.contentsMargins()
+            widest += margins.left() + margins.right()
+        return widest + self.frameWidth() * 2
+
+    def sizeHint(self):
+        """The tabs plus the page showing (see the class docstring)."""
+        hint = super().sizeHint()
+        return QtCore.QSize(
+            max(hint.width(), self._fitted_width()), self._fitted_height()
+        )
+
+    def minimumSizeHint(self):
+        """As tall as :meth:`sizeHint`, as wide as the widest page needs: a
+        window cannot clip a page."""
+        hint = super().minimumSizeHint()
+        return QtCore.QSize(
+            max(hint.width(), self._fitted_width()), self._fitted_height()
+        )
 
     def add(self, widget, text, icon=None, **kwargs):
         """Add a widget as a new tab item.

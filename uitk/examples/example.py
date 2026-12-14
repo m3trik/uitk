@@ -124,7 +124,7 @@ class ExampleSlots(ptk.LoggingMixin):
     def _welcome(self):
         """Splash banner printed once at startup."""
         self.logger.log_box(
-            "UITK EXAMPLE :  a polished feature tour",
+            "UITK EXAMPLE: a polished feature tour",
             items=[
                 "• pick a subpackage from the Navigate row",
                 "• click any tree item: its docs render here",
@@ -257,7 +257,7 @@ class ExampleSlots(ptk.LoggingMixin):
 
     def _log_about(self):
         self.logger.log_box(
-            "ABOUT :  UITK",
+            "ABOUT: UITK",
             items=[
                 "A convention-driven Qt framework built on qtpy (PySide2 / PySide6).",
                 "Every message in this console is rendered by pythontk's LoggingMixin.",
@@ -511,7 +511,7 @@ class ExampleSlots(ptk.LoggingMixin):
 
         self._selected_obj = obj
         self._selected_name = name
-        self.ui.footer.setStatusText(f"{item.text(0)} :  {item.text(2) or item.text(1)}")
+        self.ui.footer.setStatusText(f"{item.text(0)}: {item.text(2) or item.text(1)}")
 
         if obj is None:
             self.logger.warning(f"No live object for <b>{html.escape(name)}</b>")

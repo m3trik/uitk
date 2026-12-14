@@ -154,6 +154,8 @@ It sits above the viewport, lets the mouse through, and takes its size from the 
 
 A window not on screen is not fitted when asked. A `MainWindow` shown before is fitted once on its next show, since only its first show sizes it; one never shown yet is left to that first show, which fits or restores its size. Any other hidden window is left alone.
 
+Pages that take turns in one window keep a height each: `FieldVisibility(own_heights=True)` returns a page to the height it was left at, and stands a page of fixed rows at their height whatever the page before it had. A page not seen yet keeps the window's height where a field can use it (a table, a log) and is never shorter than its fields ask for. Under it is `WindowHeight.restore(window, height)` (`fit_host_later(widget, height=...)` from a widget), which sets a height within what the content allows; `WindowHeight.NATURAL` is that height for content not seen yet.
+
 ```python
 self.advanced.setVisible(on)
 WindowHeight.fit_host_later(self.advanced)
@@ -241,6 +243,8 @@ Available keys: `valid`, `invalid`, `warning`, `info`, `inactive`. Colors come f
 `set_validator("file" | "dir" | "path" | "url" | "file_or_url" | "name" | callable)` wires a debounced `textChanged` → predicate → action-color pipeline and emits `validated(bool, str)`. The URL presets accept an `http(s)` address on shape and install the reachability probe below automatically (`ptk.RemoteFile.probe`, which also rewrites a Google Sheets share link and refuses a sign-in page); `invalid_tooltip` may be a callable `(message) -> str` to wrap the probe's reason in a rich tooltip. A check that needs a round trip (a URL probe) goes in `deferred=`: it runs on a worker thread after the predicate passes, the field shows `info` + `pending_tooltip` meanwhile, and the answer (`bool` or `(bool, message)`) sets the final color and emits `validated` again; a late answer for text since replaced is dropped. A commit handler that fetches or opens the value itself calls `validate_now(run_deferred=False)` so its own result stands.
 
 Combine with `option_box.enable_clear()` for a clear-on-right button.
+
+**A field can name itself.** The `prefix` property (settable in Designer, or `setPrefix("Max Deviation %:")`) draws a label inside the field before its text, as a spin box's prefix does. It is display only: `text()` never holds it, typing starts after it, and it stays when the field holds a value, where a placeholder would not.
 
 **Editing shortcuts are the field's own.** `Ctrl+A`, the copy/paste family and word-delete stay with the focused field even when the host binds the same sequence — `LineEdit` inherits `ShortcutGuardMixin`, and `MainWindow` registration installs the filter form on plain `.ui`-declared `QLineEdit`s (and on a combo/spin box's editor), so nothing needs promoting. A read-only field keeps Copy and Select All and releases the writes. Never claim a chord back with a `QApplication`-level event filter: that sits upstream of the protocol this relies on and outranks every focused field in the process — use an `ApplicationShortcut`-scoped `QShortcut` instead.
 
@@ -659,6 +663,19 @@ A `QWidget` that becomes visible on mouse-over. Used by `MarkingMenu` to define 
 
 `QFrame` HLine divider with an optional inline `title` label. Mouse-transparent — purely visual.
 
+## TabBar
+
+`TabBar` ([tab_bar.py](../../uitk/widgets/tab_bar.py)) is a row of tabs that names a panel's modes: every mode on screen, one click to switch, the tabs sharing the row's width. It is the picker for a panel's two to four fixed modes; a long or computed list stays a `ComboBox`. It holds no pages: what a tab shows is the caller's, usually through `FieldVisibility`.
+
+`add_tab(label, key=None, tooltip="")` adds a tab called *key* (its label where none is given). The key is the bar's value: `current_key()` / `set_current_key(key)` read and set it, `key_changed` announces it, and it is what the window saves, so a reordered or relabeled row reopens on the mode a user left. A slot named for the bar receives the key.
+
+```python
+tabs.add_tab("Bake", "bake", tooltip="What a new bake covers.")
+tabs.add_tab("Manage", "manage", tooltip="The maps the scene reads.")
+fields = FieldVisibility(on_change=on_mode)
+fields.define("bake", [page_bake]).define("manage", [page_manage]).bind(tabs)
+```
+
 ## AttributeWindow
 
 `uitk/widgets/attribute_window.py` — a `Menu`-based popup editor for inspecting and modifying an object's attributes. Pass the target `obj` plus optional `get_attribute_func` / `set_attribute_func` callables to adapt any backend; populate with `add_attributes(attributes)`. Editor widgets are chosen per value kind by the registry in [`bridge/spec.py`](../../uitk/bridge/spec.py) (bool / int / float / str / choice / path / file_list). Labels can be checkable (`checkable=True`, `single_check=True`).
@@ -712,6 +729,8 @@ The property does nothing in any other container, and a caption never wraps its 
 ## ToolBox
 
 Enhanced `QToolBox`. `.add(widget, text, icon=None)`.
+
+It stands at the page it shows: its size hint and minimum are the tabs plus that page, as wide as the widest page, up to `MAX_HEIGHT` (800 px), past which the page scrolls. On a page change its window is resized to the new page's height, its width kept (`fit_window`, on by default; pass `fit_window=False` where the window holds something built to grow, a table or a log).
 
 ## ImageView and CompareView
 
