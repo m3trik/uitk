@@ -117,6 +117,19 @@ class TestTextEditLogHandlerLinkNavigation(QtBaseTestCase):
         self.assertIn("action://select", html)
         self.assertIn("pCube1", browser.toPlainText())
 
+    def test_a_link_is_drawn_in_the_themes_link_color(self):
+        """It was set on the widget's palette, which Qt does not read for a
+        link: every one was the application's pure blue on a dark pane."""
+        from uitk.themes.style_sheet import StyleSheet
+
+        _, browser = self._make_handler_and_browser()
+        browser.append('<a href="action://select">pCube1</a>')
+        fragment = browser.document().lastBlock().begin().fragment()
+        self.assertEqual(
+            fragment.charFormat().foreground().color().getRgb()[:3],
+            StyleSheet._parse_color(StyleSheet.themes["dark"]["LINK_COLOR"])[:3],
+        )
+
 
 class TestSafeAppendHiddenWidgetNoForcePaint(QtBaseTestCase):
     """Regression: _safe_append must not force repaint/processEvents on a HIDDEN widget.

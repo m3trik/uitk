@@ -1042,7 +1042,9 @@ class TableWidget(QtWidgets.QTableWidget, MenuMixin, AttributesMixin, ItemFormat
             else:
                 cols, rows = 1, [[data]]
 
-            if headers and len(headers) == cols:
+            # No rows: the headers alone say how many columns there are.
+            if headers and (len(headers) == cols or not rows):
+                cols = len(headers)
                 col_headers = [str(h) for h in headers]
 
             self.setColumnCount(cols)

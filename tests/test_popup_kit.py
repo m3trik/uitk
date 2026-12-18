@@ -468,6 +468,10 @@ class TestPopupWindowPromotion(_PopupCase):
         # Close and reopen: the promotion must not run again (it would recreate
         # the native window). Recorded, not raised: an exception inside the
         # list's eventFilter override would be a native fault, not a failure.
+        # The pointer goes where the press lands: the dismiss watcher reads the
+        # live one, wherever an earlier test left it.
+        self.addCleanup(QtGui.QCursor.setPos, QtGui.QCursor.pos())
+        QtGui.QCursor.setPos(root_item.mapToGlobal(root_item.rect().center()))
         QTest.mouseClick(root_item, QtCore.Qt.LeftButton)
         self.assertTrue(sub.isHidden())
         reparented = []

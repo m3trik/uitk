@@ -328,6 +328,21 @@ class PrefixColumnMixin:
         )
         return x
 
+    def _number_text(self, value: float) -> str:
+        """*value* with no digit lost and no trailing zero.
+
+        ``:g`` alone stops at six digits, and the field saves what it shows:
+        12345.67 came back 12345.7 on Enter. Its short form stands wherever it
+        is exact, a range's ends included (they size the field), and past what
+        a float holds to the unit.
+        """
+        text = f"{value:g}"
+        exact = round(value, self.decimals())
+        if float(text) == exact or abs(value) >= 1e15:
+            return text
+        text = f"{exact:.{self.decimals()}f}"
+        return text.rstrip("0").rstrip(".") if "." in text else text
+
     def _widest_value_text(self) -> str:
         """The widest string this box can show for its value, suffix included.
 

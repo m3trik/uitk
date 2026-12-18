@@ -34,9 +34,9 @@ cursor or NONE, and ``target.cursor()`` cannot tell the two apart (it reports
 the inherited arrow either way), so restoring it pins an explicit arrow on a
 widget that used to inherit. :meth:`CursorManager.push` /
 :meth:`CursorManager.pop` keep the distinction, for widgets and graphics
-items alike. :meth:`CursorManager.heal_hover` covers the case where a
+items alike. :meth:`CursorManager.keep_hover_live` covers the case where a
 widget's cursor never applies at all because Qt's own hover bookkeeping has
-gone stale.
+gone stale (:meth:`CursorManager.heal_hover` is its repair).
 
 Nothing here imports widgets or the switchboard: the manager sits below both.
 """
@@ -557,49 +557,90 @@ class CursorManager:
     # Hover-state repair
     # ------------------------------------------------------------------
     @staticmethod
-    def heal_hover(widget, global_pos) -> bool:
-        """Re-run Qt's enter dispatch for ``widget`` when its hover state is
-        provably stale.
+    def keep_hover_live(widget) -> None:
+        """Keep ``widget``'s hover working when Qt's input bookkeeping goes
+        stale: its cursor, QSS ``:hover`` and Enter/Leave.
 
-        A widget's cursor is applied by the Enter that Qt dispatches when the
-        pointer moves onto it, and that dispatch is skipped while Qt believes
-        a mouse button is still down or a widget still holds the grab. Both
-        beliefs are global bookkeeping that a release delivered to another
-        window (or swallowed by a popup) can leave stale — and then no widget
-        in the process receives Enter: per-widget cursors stop applying and
-        QSS ``:hover`` dies with them, until the next real press+release
-        resets the state. That is the "header never shows the hand, a click
-        elsewhere fixes it" report.
+        Qt applies a widget's cursor on the Enter it dispatches as the
+        pointer moves onto the widget, and routes every move through one
+        piece of global bookkeeping: the widget that took the last press.
+        When a press's release never reaches a widget window (the host took
+        it in a native window of its own, or it was never seen), that
+        bookkeeping is left pointing at the old widget. Every later move in
+        the process is then routed to it: no widget anywhere receives Enter
+        or a hover event, cursors stop applying and ``:hover`` dies, until a
+        real click somewhere resets Qt. That is the "header loses its hand
+        after some use, and gets it back when the app loses and regains
+        focus" report.
 
-        A ``HoverMove`` is proof the pointer is over the widget (hover events
-        are synthesized from the move itself, independent of that
-        bookkeeping, and need no mouse tracking). So: call this from a
-        widget's ``HoverMove`` (``WA_Hover`` set). If ``underMouse()`` is
-        nevertheless False, the state is inconsistent and an Enter is
-        re-dispatched through the widget's top-level ``QWindow`` — Qt's own
-        path, which sets ``WA_UnderMouse`` up the chain, sends the real
-        ``QEnterEvent`` and applies the cursor. Deliberately skipped while a
-        button is genuinely held or a grab is live: there the missing Enter
-        is Qt's intent, not a fault.
+        No event on the widget itself can see this, so the watch sits on its
+        top-level ``QWindow``, which receives each move before Qt routes it.
+        It follows the window across re-creations and reparenting (it
+        re-attaches on every show of ``widget``) and lives as long as
+        ``widget``. Calling it again is a no-op.
+
+        A move that the OS reports with no button held, over ``widget``,
+        leaves ``widget`` entered once Qt has dispatched it. When two such
+        moves in a row find it not entered, the state is stale and
+        :meth:`heal_hover` repairs it, at most once per visit.
 
         Parameters:
-            widget (QWidget): The hovered widget.
-            global_pos (QPoint): The hover event's global position — the
-                event's, never a live ``QCursor.pos()`` read.
+            widget (QWidget): The widget whose hover must stay live.
+        """
+        existing = widget.findChild(
+            QtCore.QObject, _HoverWatch.NAME, QtCore.Qt.FindDirectChildrenOnly
+        )
+        if existing is None:
+            _HoverWatch(widget)
+
+    @staticmethod
+    def heal_hover(widget, global_pos, buttons=None) -> bool:
+        """Repair Qt's hover state for ``widget`` when it is provably stale.
+
+        ``widget`` is under the pointer at ``global_pos``, yet Qt says it is
+        not (``underMouse()`` False). Qt skips the Enter on purpose while a
+        button is held, a widget holds the mouse grab or a popup is open, so
+        those cases are left alone. Otherwise two things are repaired, both
+        through Qt's own paths:
+
+        * a stale button-down widget (see :meth:`keep_hover_live`) is
+          dropped. Qt's widget window drops it when a modal blocks the
+          window, so the window is told it was blocked and unblocked again.
+          Every widget in it hears the pair; nothing changes state.
+        * an Enter is re-dispatched through the widget's top-level
+          ``QWindow``. This sets ``WA_UnderMouse`` up the chain, sends the
+          real ``QEnterEvent`` and applies the cursor.
+
+        Qt's normal dispatch then resumes for every widget in the process.
+
+        Parameters:
+            widget (QWidget): The widget under the pointer.
+            global_pos (QPoint): The input event's global position (the
+                event's, never a live ``QCursor.pos()`` read).
+            buttons (Qt.MouseButtons, optional): The buttons the input event
+                reported. Default: Qt's own belief. A release Qt never saw
+                leaves that belief stuck at "held", so a caller that has the
+                event should pass the event's own buttons.
 
         Returns:
-            bool: True when an Enter was re-dispatched.
+            bool: True when the repair ran.
         """
         try:
             if widget.underMouse():
                 return False
-            if QtWidgets.QApplication.mouseButtons() != QtCore.Qt.NoButton:
+            if buttons is None:
+                buttons = QtWidgets.QApplication.mouseButtons()
+            if buttons != QtCore.Qt.NoButton:
                 return False
             if QtWidgets.QWidget.mouseGrabber() is not None:
+                return False
+            if QtWidgets.QApplication.activePopupWidget() is not None:
                 return False
             handle = widget.window().windowHandle()
             if handle is None:
                 return False
+            for etype in (QtCore.QEvent.WindowBlocked, QtCore.QEvent.WindowUnblocked):
+                QtCore.QCoreApplication.sendEvent(handle, QtCore.QEvent(etype))
             local = QtCore.QPointF(handle.mapFromGlobal(global_pos))
             QtCore.QCoreApplication.sendEvent(
                 handle, QtGui.QEnterEvent(local, local, QtCore.QPointF(global_pos))
@@ -607,3 +648,73 @@ class CursorManager:
             return True
         except RuntimeError:  # widget or window deleted underneath us
             return False
+
+
+class _HoverWatch(QtCore.QObject):
+    """The watch :meth:`CursorManager.keep_hover_live` puts on one widget.
+
+    A child of the widget, so it dies with it. It filters the widget (for
+    its show, to follow the current window) and the widget's top-level
+    ``QWindow`` (for the moves).
+    """
+
+    NAME = "uitk_hover_watch"
+
+    def __init__(self, widget):
+        super().__init__(widget)
+        self.setObjectName(self.NAME)
+        self._handle = None  # the QWindow being watched
+        self._strike = False  # the last move was over the widget, not yet entered
+        self._healed = False  # repaired this visit already
+        widget.installEventFilter(self)
+        self._attach()
+
+    def _attach(self) -> None:
+        """Watch the widget's current top-level ``QWindow``. A window can
+        be re-created (a flag change) or swapped (reparenting); both are
+        followed by a show of the widget."""
+        handle = self.parent().window().windowHandle()
+        if handle is self._handle:
+            return
+        if self._handle is not None:
+            try:
+                self._handle.removeEventFilter(self)
+            except RuntimeError:  # that window is already gone
+                pass
+        self._handle = handle
+        self._strike = self._healed = False
+        if handle is not None:
+            handle.installEventFilter(self)
+
+    def eventFilter(self, obj, event):
+        etype = event.type()
+        if etype == QtCore.QEvent.MouseMove:
+            if isinstance(obj, QtGui.QWindow):
+                self._on_window_move(event)
+        elif etype == QtCore.QEvent.Show and obj is self.parent():
+            self._attach()
+        return False  # never consumes: Qt dispatches every event as usual
+
+    def _on_window_move(self, event) -> None:
+        widget = self.parent()
+        if event.buttons() != QtCore.Qt.NoButton:
+            # A press at work: Qt's own routing decides, never the watch.
+            self._strike = False
+            return
+        under = widget.window().childAt(event.position().toPoint())
+        if under is None or not (under is widget or widget.isAncestorOf(under)):
+            self._strike = self._healed = False
+            return
+        if widget.underMouse():
+            self._strike = self._healed = False
+            return
+        if not self._strike:
+            # This move may be the very one that enters the widget: judge
+            # the state Qt leaves once it has dispatched it.
+            self._strike = True
+            return
+        self._strike = False
+        if not self._healed:
+            self._healed = CursorManager.heal_hover(
+                widget, event.globalPosition().toPoint(), buttons=event.buttons()
+            )

@@ -29,6 +29,7 @@ from conftest import QtBaseTestCase, setup_qt_application
 app = setup_qt_application()
 
 from qtpy import QtCore, QtGui, QtWidgets
+from qtpy.QtTest import QTest
 
 from uitk.switchboard import Switchboard
 from uitk.managers.cursor_manager import CursorManager
@@ -93,6 +94,24 @@ class TestFormPanelFields(FormPanelTestCase):
         panel = self._panel()
         panel.set_values({"dest": "C:/written", "nosuchrow": "ignored"})
         self.assertEqual(panel.values()["dest"], "C:/written")
+
+    def test_a_number_is_reported_as_one(self):
+        fields = [
+            {"name": "start", "kind": "number", "value": 12.5, "decimals": 1},
+            {"name": "count", "kind": "number", "decimals": 0, "min": 1, "max": 8},
+        ]
+        checked = []
+        panel = self._panel(fields, validate=lambda v: checked.append(v) or "")
+        self.assertEqual(panel.values(), {"start": 12.5, "count": 1})
+        panel.editor("start").setValue(20)
+        self.assertEqual(checked[-1]["start"], 20.0, "an edit re-validates")
+        panel.set_values({"start": 33.3, "count": 99})
+        self.assertEqual(panel.values(), {"start": 33.3, "count": 8})
+
+    def test_a_number_reports_what_is_typed_before_it_is_committed(self):
+        panel = self._panel([{"name": "n", "kind": "number", "value": 1}])
+        panel.n.lineEdit().setText("42")
+        self.assertEqual(panel.values()["n"], 42)
 
     def test_a_field_needs_a_name(self):
         with self.assertRaises(ValueError):
@@ -1051,6 +1070,67 @@ class TestFormDialog(FormPanelTestCase):
 
         self._run_modal(check)
         self.assertIsNone(seen["output"])
+
+    def test_a_form_of_short_answers_can_be_narrower(self):
+        seen = {}
+
+        def check(panel):
+            seen["width"] = panel.minimumWidth()
+            panel._on_reject()
+
+        self._run_modal(check, min_width=340)
+        self.assertEqual(seen["width"], 340)
+
+    def test_enter_accepts_and_esc_cancels_from_a_field(self):
+        """The keys every dialog answers to, typed where the focus is: a text
+        field, and a number field, which takes both keys first."""
+        fields = [
+            {"name": "who", "value": "A"},
+            {"name": "n", "kind": "number", "value": 3},
+        ]
+
+        def press(name, key):
+            def drive(panel):
+                panel.editor(name).setFocus()
+                QTest.keyClick(panel.editor(name), key)
+                if panel.isVisible():
+                    missed.append((name, key))
+                    panel._on_reject()
+
+            return drive
+
+        missed = []
+        for name in ("who", "n"):
+            with self.subTest(field=name):
+                enter = self._run_modal(press(name, QtCore.Qt.Key_Return), fields)
+                self.assertEqual(enter, {"who": "A", "n": 3})
+                self.assertIsNone(
+                    self._run_modal(press(name, QtCore.Qt.Key_Escape), fields)
+                )
+        self.assertEqual(missed, [])
+
+    def test_it_opens_ready_to_type_into_the_first_field(self):
+        """The first field to answer has the keys and its value marked, whatever
+        the platform's style focuses (a button, in one host); a fixed field or a
+        checkbox above it is passed over."""
+        fields = [
+            {"name": "fixed", "value": "A", "enabled": False},
+            {"name": "also", "kind": "check"},
+            {"name": "who", "value": "Shot_010"},
+            {"name": "n", "kind": "number", "value": 3},
+        ]
+        seen = {}
+
+        def drive(panel):
+            focused = panel.focusWidget()
+            seen.update(
+                name=focused and focused.objectName(),
+                text=panel.editor("who").selectedText(),
+            )
+            panel._on_reject()
+
+        self._run_modal(drive, fields)
+        self.assertEqual(seen, {"name": "who", "text": "Shot_010"})
 
     def test_the_busy_cursor_is_suspended_for_the_modal(self):
         """A modal under a slot's busy cursor must show an I-beam in its fields

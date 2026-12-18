@@ -528,7 +528,7 @@ class SwitchboardBrowser(_LaunchMixin, EditorPanel):
             states=[
                 {
                     "icon": "refresh",
-                    "color": "#555555",
+                    "checked": False,
                     "tooltip": (
                         "Force-recompile: off. Click to enable: next "
                         "'Compile all' will recompile every .ui regardless "
@@ -538,6 +538,7 @@ class SwitchboardBrowser(_LaunchMixin, EditorPanel):
                 },
                 {
                     "icon": "refresh",
+                    "checked": True,
                     "tooltip": (
                         "Force-recompile: on. Click to disable: next "
                         "'Compile all' will skip files whose hash already "
@@ -1306,8 +1307,7 @@ class SwitchboardBrowser(_LaunchMixin, EditorPanel):
             ):
                 return
 
-        QtWidgets.QMessageBox.warning(
-            self,
+        self._show_failure(
             "Designer not found",
             "Qt Designer could not be located or failed to launch. Install "
             "PySide6 (which bundles pyside6-designer) or add Designer to PATH.",

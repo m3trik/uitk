@@ -37,6 +37,9 @@ class CornerSizeGrip(QtWidgets.QSizeGrip):
         self.setAttribute(QtCore.Qt.WA_Hover, True)
         self.setMouseTracking(True)
         self.setCursor(QtCore.Qt.SizeFDiagCursor)
+        # Same as the header's hand: the resize cursor survives a release Qt
+        # lost elsewhere (CursorManager.keep_hover_live).
+        CursorManager.keep_hover_live(self)
         self.setMinimumSize(12, 12)
         self.setSizePolicy(QtWidgets.QSizePolicy.Minimum, QtWidgets.QSizePolicy.Minimum)
 
@@ -45,13 +48,6 @@ class CornerSizeGrip(QtWidgets.QSizeGrip):
         self._update_lock_cursor()
         self.update()
         super().enterEvent(event)
-
-    def event(self, event: QtCore.QEvent) -> bool:
-        # Same repair as Header.event: a hover move over a grip Qt thinks is
-        # not under the mouse means the resize cursor never applied.
-        if event.type() == QtCore.QEvent.HoverMove:
-            CursorManager.heal_hover(self, event.globalPosition().toPoint())
-        return super().event(event)
 
     def mousePressEvent(self, event: QtGui.QMouseEvent) -> None:
         """Sync the window's max size to its content before the drag starts.

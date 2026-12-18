@@ -235,7 +235,7 @@ ui.presets.load("default")
 ui.presets.list()
 ```
 
-Files are flat JSON — human-editable.
+Files are flat JSON — human-editable. A load sets only the keys a preset holds, and warns when the panel has a setting the preset predates; a shipped preset that leaves some settings on purpose (a detail level that leaves the up axis alone) says `"partial": true` in its `_meta`.
 
 ---
 
@@ -422,7 +422,7 @@ mm = MarkingMenu(
 )
 ```
 
-The host brings Maya's main window as the parent (which installs the activation shortcut at construction — the first `Key_*` in `bindings` becomes the activation key), `MayaUiHandler` for the standalone windows, `"MayaWindow"` as the shortcut window and the native-loop preload guard ([Hosting it in an application](reference/marking_menu.md#hosting-it-in-an-application-markingmenuhost)). `mm.show()` would open the default menu immediately; normally you just wait for the key.
+The host brings Maya's main window as the parent (which installs the activation shortcut at construction — the first `Key_*` in `bindings` becomes the activation key, unless the user chose another in the shortcut editor, which the menu applies over it), `MayaUiHandler` for the standalone windows, `"MayaWindow"` as the shortcut window and the native-loop preload guard ([Hosting it in an application](reference/marking_menu.md#hosting-it-in-an-application-markingmenuhost)). `mm.show()` would open the default menu immediately; normally you just wait for the key.
 
 ### Adding a standalone launcher button
 

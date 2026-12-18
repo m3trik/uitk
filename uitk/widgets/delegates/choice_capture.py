@@ -8,8 +8,9 @@ The dropdown sibling of
 events, and reads as a permanently-armed control — the cell stays a plain
 item and a combo editor opens only on demand. Double-click (or
 :meth:`QAbstractItemView.editItem`) opens a ``QComboBox`` seeded with a
-fixed set of choices and commits the moment the user picks (or types, when
-``editable``) — no persistent widget, no select-on-hover.
+fixed set of choices, its list shown as soon as the mouse button is up, and
+commits the moment the user picks (or types, when ``editable``) — no
+persistent widget, no select-on-hover.
 
 Reusable by any ``QTableWidget`` / ``QTableView`` column via
 :func:`install_choice_capture`. Consumers receive the committed value
@@ -52,6 +53,12 @@ class ChoiceCaptureDelegate(QtWidgets.QStyledItemDelegate):
 
     captured = QtCore.Signal(int, int, str)
 
+    #: How often, and how long, the list waits for the opening click's button
+    #: to come up (a host may never report a release: the list then stays shut
+    #: for a click to open).
+    _RELEASE_POLL_MS = 15
+    _RELEASE_WAIT_MS = 2000
+
     def __init__(
         self, parent=None, *, choices: Iterable[str] = (), editable: bool = True
     ):
@@ -71,7 +78,32 @@ class ChoiceCaptureDelegate(QtWidgets.QStyledItemDelegate):
         # focus-out path that Qt wires for typed text is left to the default
         # delegate machinery, so setModelData stays the single commit point).
         editor.activated.connect(lambda _i, e=editor: self._commit(e))
+        # Show the list without a second click, once the opening click is over.
+        QtCore.QTimer.singleShot(0, lambda e=editor: self._show_list_when_released(e))
         return editor
+
+    def _show_list_when_released(self, editor, waited: int = 0) -> None:
+        """Open *editor*'s list once no mouse button is held.
+
+        Opened under the held button of the double-click that made the editor,
+        the click's release lands in the list and re-picks the current item: a
+        no-op commit that closes it again. So it waits for the release.
+        """
+        try:
+            if not editor.isVisible():
+                return  # closed before the button came up
+        except RuntimeError:
+            return  # deleted
+        if QtWidgets.QApplication.mouseButtons() != QtCore.Qt.NoButton:
+            if waited < self._RELEASE_WAIT_MS:
+                QtCore.QTimer.singleShot(
+                    self._RELEASE_POLL_MS,
+                    lambda: self._show_list_when_released(
+                        editor, waited + self._RELEASE_POLL_MS
+                    ),
+                )
+            return
+        editor.showPopup()
 
     def _commit(self, editor):
         self.commitData.emit(editor)
@@ -84,13 +116,8 @@ class ChoiceCaptureDelegate(QtWidgets.QStyledItemDelegate):
         if value and editor.findText(value) < 0:
             editor.addItem(value)
         editor.setCurrentText(value)
-        # NB: deliberately no auto-``showPopup`` here. Opening the list on the
-        # same double-click that created the editor lets the click's trailing
-        # mouse-release land in the freshly-opened popup — on a cell whose
-        # value is already a list item that release re-selects the current row
-        # and commits a no-op (the cell reads as "not editable"), while an
-        # empty cell has nothing highlighted under the cursor and so opens
-        # fine. Let the user open the dropdown with a deliberate click instead.
+        # The list opens from createEditor, once the opening click's button
+        # is up (_show_list_when_released), never here under the held button.
 
     def setModelData(self, editor, model, index):
         value = editor.currentText().strip()

@@ -3,9 +3,10 @@
 """MarkingMenu ↔ unified shortcut-editor register.
 
 Covers the "hotkey register" integration: the marking menu surfaces its
-activation key (visible, editable) and its chord→menu routes (hidden,
-read-only) in the Switchboard command registry, and centralizes the
-cross-cutting activation-key rewrite in :meth:`MarkingMenu.set_activation_key`.
+activation key (visible, editable, protected) and its five chord rows (visible;
+each picks the menu its chord opens) in the Switchboard command registry, and
+centralizes the cross-cutting activation-key rewrite in
+:meth:`MarkingMenu.set_activation_key`.
 
 Uses a lightweight ``MarkingMenu`` subclass that keeps the real binding /
 register method bodies (and the real host-namespaced persistence via a real
@@ -44,7 +45,9 @@ class _LiteMarkingMenu(MarkingMenu):
     activation-shortcut install + re-install (see TestActivationShortcut).
     """
 
-    def __init__(self, sb, bindings, parent=None):
+    def __init__(
+        self, sb, bindings, parent=None, protect="refuse", keep_reachable=()
+    ):
         self.logger = logging.getLogger("lite_marking_menu")
         self.sb = sb
         self._bindings = {}
@@ -52,12 +55,15 @@ class _LiteMarkingMenu(MarkingMenu):
         self._activation_key_str = None
         self._initial_bindings = bindings
         self._default_bindings = bindings
+        self._protect = protect
+        self._keep_reachable = self._reachable_menus(keep_reachable)
         self._activation_parent = parent  # real GlobalShortcut host when provided
         self._shortcut_instance = None
         self.key_show = None
-        # Seed the (host-namespaced) store, then build: parses the activation key
-        # and registers the editor bindings (mirrors MarkingMenu.__init__).
-        self._bindings_store.set(dict(bindings))
+        # Seed the (host-namespaced) store the way MarkingMenu.__init__ does --
+        # the user's chosen key applied to the shipped table -- then build:
+        # parses the activation key and registers the editor bindings.
+        self._seed_bindings()
         self._bindings_store.changed.connect(self._build_bindings)
         self._build_bindings()
         if parent is not None:
@@ -71,6 +77,12 @@ class _MarkingMenuRegisterFixture(QtBaseTestCase):
 
         self.sb = Switchboard(ui_source=examples, slot_source=ExampleSlots)
         self.sb._command_settings().clear()
+        # Every test starts from "the user never chose a key" and the shipped
+        # chord table: the stores persist in the sandboxed QSettings.
+        self.sb.configurable.clear(
+            MarkingMenu._user_key_store_key(self.sb.context_tags)
+        )
+        self.sb.configurable.clear(MarkingMenu._binding_store_key(self.sb.context_tags))
         self.mm = _LiteMarkingMenu(self.sb, BINDINGS)
 
     def _reg(self):
@@ -84,27 +96,43 @@ class TestRegisterEntries(_MarkingMenuRegisterFixture):
         self.assertTrue(entry["editable"])
         self.assertEqual(entry["current"], "F12")  # from value_getter
 
-    def test_route_entries_hidden_readonly_with_target_doc(self):
+    def test_activation_entry_is_protected(self):
+        # The key that opens every menu is never cleared, never shared.
+        self.assertEqual(self._reg()["marking_menu_show"]["protect"], "refuse")
+
+    def test_chord_rows_are_visible_choices_of_the_start_menus(self):
         reg = self._reg()
-        for gesture in ("left", "middle", "right", "left_right"):
+        for gesture in ("default", "left", "middle", "right", "left_right"):
             entry = reg[f"marking_menu_route_{gesture}"]
-            self.assertTrue(entry["hidden"], gesture)
-            self.assertFalse(entry["editable"], gesture)
-        # The target menu is surfaced (tag-stripped) in the description.
-        self.assertIn("cameras", reg["marking_menu_route_left"]["doc"])
-        self.assertIn("maya", reg["marking_menu_route_left_right"]["doc"])
+            self.assertFalse(entry["hidden"], gesture)
+            self.assertTrue(entry["editable"], gesture)
+            self.assertIn(
+                ("cameras#startmenu", "Cameras Menu"), entry["choices"], gesture
+            )
 
-    def test_route_value_is_the_chord_trigger(self):
-        # A route's Shortcut column shows the (read-only) gesture, not the menu.
-        self.assertEqual(self._reg()["marking_menu_route_left"]["current"], "F12 + Left")
-        self.assertEqual(
-            self._reg()["marking_menu_route_left_right"]["current"], "F12 + Left + Right"
-        )
+    def test_chord_row_value_is_its_menu_and_trigger_its_chord(self):
+        # The row's value (what the editor picks and resets) is the menu; the
+        # chord is the fixed trigger shown in the Shortcut column.
+        left = self._reg()["marking_menu_route_left"]
+        self.assertEqual(left["current"], "cameras#startmenu")
+        self.assertEqual(left["default"], "cameras#startmenu")
+        self.assertEqual(left["trigger"], "F12 + Left")
+        self.assertEqual(left["name"], "Cameras Menu")
+        both = self._reg()["marking_menu_route_left_right"]
+        self.assertEqual(both["trigger"], "F12 + Left + Right")
 
-    def test_no_default_route_entry(self):
-        # The key-only default menu is not a mouse chord — the activation entry
-        # already represents the F12 trigger; no redundant route row.
-        self.assertNotIn("marking_menu_route_default", self._reg())
+    def test_key_alone_has_a_chord_row(self):
+        # The key alone opens a menu too: its row is the fifth chord.
+        entry = self._reg()["marking_menu_route_default"]
+        self.assertEqual(entry["current"], "hud#startmenu")
+        self.assertEqual(entry["trigger"], "F12")
+
+    def test_picking_a_menu_rebinds_the_chord(self):
+        self.sb.set_command_shortcut("marking_menu_route_left", "main#startmenu")
+        self.assertEqual(self.mm.get_route_target(("LeftButton",)), "main#startmenu")
+        entry = self._reg()["marking_menu_route_left"]
+        self.assertEqual(entry["current"], "main#startmenu")
+        self.assertEqual(entry["default"], "cameras#startmenu")  # still the shipped one
 
 
 class TestActivationKey(_MarkingMenuRegisterFixture):
@@ -198,6 +226,87 @@ class TestActivationShortcut(_MarkingMenuRegisterFixture):
         mm.set_activation_key("F11")
         self.assertEqual(int(mm.key_show), int(QtCore.Qt.Key_F11))
         self.assertIsNot(mm._shortcut_instance, first)  # a fresh shortcut on F11
+
+
+class TestShippedDefaultKey(_MarkingMenuRegisterFixture):
+    """The activation key's default is the SHIPPED key, never the user's own.
+
+    Regression: a host built the menu's bindings on the key it resolved (the
+    user's choice first), so ``default_bindings`` carried the user's key: the
+    editor showed it as the default and its reset was inert. The menu now
+    applies the user's recorded key itself, over the shipped table it is
+    given."""
+
+    def test_a_rebind_survives_a_menu_built_on_the_shipped_table(self):
+        self.mm.set_activation_key("F11")  # the user's choice, recorded
+        mm = _LiteMarkingMenu(self.sb, BINDINGS)  # next launch: shipped F12 table
+        self.assertEqual(mm._activation_key_str, "Key_F11")
+        self.assertEqual(mm.get_route_target(("LeftButton",)), "cameras#startmenu")
+        entry = self._reg()["marking_menu_show"]
+        self.assertEqual(entry["current"], "F11")
+        self.assertEqual(entry["default"], "F12")
+
+    def test_resetting_to_the_shipped_key_forgets_the_choice(self):
+        # A reset is no choice: a later shipped default must reach this install.
+        self.mm.set_activation_key("F11")
+        self.sb.set_command_shortcut("marking_menu_show", "F12", "application")
+        self.assertEqual(self.mm._activation_key_str, "Key_F12")
+        self.assertIsNone(MarkingMenu.stored_activation_key(self.sb.context_tags))
+
+
+class TestKeepReachable(_MarkingMenuRegisterFixture):
+    """``keep_reachable`` menus always keep a chord: the host's way back to the
+    panel where shortcuts are edited, when only that menu opens it."""
+
+    def setUp(self):
+        super().setUp()
+        self.mm = _LiteMarkingMenu(
+            self.sb, BINDINGS, keep_reachable={"main#startmenu": "Settings opens from it."}
+        )
+
+    def test_moving_the_last_chord_off_a_kept_menu_is_refused(self):
+        verdict = self.sb.command_change_blocker(
+            "marking_menu_route_right", "cameras#startmenu"
+        )
+        self.assertIsNotNone(verdict)
+        mode, reason = verdict
+        self.assertEqual(mode, "refuse")
+        self.assertIn("Main", reason)
+        self.assertIn("Settings opens from it.", reason)
+        applied = self.sb.set_command_shortcut(
+            "marking_menu_route_right", "cameras#startmenu"
+        )
+        self.assertFalse(applied)
+        self.assertEqual(self.mm.get_route_target(("RightButton",)), "main#startmenu")
+
+    def test_a_second_chord_frees_the_first(self):
+        self.sb.set_command_shortcut("marking_menu_route_left_right", "main#startmenu")
+        self.assertIsNone(
+            self.sb.command_change_blocker(
+                "marking_menu_route_right", "cameras#startmenu"
+            )
+        )
+        self.assertTrue(
+            self.sb.set_command_shortcut("marking_menu_route_right", "cameras#startmenu")
+        )
+
+    def test_other_chords_are_free(self):
+        self.assertIsNone(
+            self.sb.command_change_blocker("marking_menu_route_left", "main#startmenu")
+        )
+
+    def test_without_keep_reachable_nothing_is_guarded(self):
+        mm = _LiteMarkingMenu(self.sb, BINDINGS)
+        self.assertIsNone(
+            self.sb.command_change_blocker(
+                "marking_menu_route_right", "cameras#startmenu"
+            )
+        )
+        self.assertIs(mm, mm)
+
+    def test_the_activation_key_cannot_be_cleared(self):
+        mode, _reason = self.sb.command_change_blocker("marking_menu_show", "")
+        self.assertEqual(mode, "refuse")
 
 
 class TestRouteApi(_MarkingMenuRegisterFixture):

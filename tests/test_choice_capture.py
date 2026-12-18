@@ -171,5 +171,44 @@ class TestChoiceCaptureOnTableWidget(QtBaseTestCase):
         self.assertEqual(table.item(0, 1).text(), "Edit")
 
 
+class TestTheListOpensOnTheDoubleClick(QtBaseTestCase):
+    """A double-click shows the list at once, once the button is up: opened
+    under the held button, the click's release would land in the list and
+    re-pick the current item, a no-op commit."""
+
+    def test_the_list_opens_once_the_button_is_released(self):
+        from qtpy.QtTest import QTest
+
+        table = QtWidgets.QTableWidget(1, 2)
+        table.resize(300, 100)
+        table.setEditTriggers(QtWidgets.QAbstractItemView.NoEditTriggers)
+        table.setItem(0, 0, QtWidgets.QTableWidgetItem("Macro"))
+        table.setItem(0, 1, QtWidgets.QTableWidgetItem("Edit"))
+        captured = []
+        ChoiceCaptureDelegate.install_choice_capture(
+            table, 1, CHOICES, lambda r, c, v: captured.append(v), editable=False
+        )
+        table.show()
+        QtWidgets.QApplication.processEvents()
+        center = table.visualItemRect(table.item(0, 1)).center()
+        # The double-click's second press, still held (offscreen QTest's own
+        # double-click never reaches cellDoubleClicked), then the signal.
+        QTest.mousePress(table.viewport(), QtCore.Qt.LeftButton, pos=center)
+        table.cellDoubleClicked.emit(0, 1)
+        QtWidgets.QApplication.processEvents()
+        editor = table.findChild(QtWidgets.QComboBox)
+        self.assertIsNotNone(editor, "the double-click opened no editor")
+        self.assertFalse(editor.view().isVisible(), "opened under the held button")
+        QTest.mouseRelease(table.viewport(), QtCore.Qt.LeftButton, pos=center)
+        for _ in range(10):
+            QTest.qWait(20)
+            if editor.view().isVisible():
+                break
+        self.assertTrue(editor.view().isVisible(), "the list waits for a second click")
+        self.assertEqual(captured, [], "the release picked nothing")
+        editor.hidePopup()
+        table.close()
+
+
 if __name__ == "__main__":
     unittest.main()

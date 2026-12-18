@@ -353,7 +353,9 @@ Which drawing a name shows is the user's to change, across the application or on
 
 `WINDOW_BLUR_OPACITY` (a percent; `"60%"` by default) is how much of `WINDOW_BACKGROUND`'s alpha a window keeps while it is blurred: lower shows more of the frosted desktop. The blur's own strength is the desktop's and cannot be set. Where nothing blurs (`WINDOW_BLUR` off, or a desktop without blur) the background keeps its full alpha, so an unblurred window never turns more see-through; context menus (`QMenu`, `ContextMenu`) are opaque, on `MENU_BACKGROUND`. It follows the theme, not each window: a window a caller keeps opaque, or a panel docked into a host, paints the thinner fill over its own ground. The Style Editor shows it as a `%` spin box under *Effects*, grayed out while `WINDOW_BLUR` is off or the desktop can't blur; `StyleSheet.set_variable("WINDOW_BLUR_OPACITY", "65%", theme="dark")` sets it in code.
 
-`WINDOW_SHADOW` (`"on"`/`"off"`), `WINDOW_SHADOW_SIZE` (px: how far it reaches) and `WINDOW_SHADOW_OPACITY` (a percent: how dark) are the soft black drop shadow under everything that floats over another window: every window `style.set` styles, `Menu`s and `ExpandableList` flyouts, combo box dropdowns, context menus, the header help card. Size and opacity are independent: a fainter shadow keeps its reach. It is CSS-like -- half its opacity at the window edge, fading to nothing `WINDOW_SHADOW_SIZE` px out, dropped a quarter of that so the light reads as coming from above -- and never paints under the window, so a translucent or blurred window is not darkened. On by default (`18px`; 67% light, 82% dark), off in `high-contrast` (its white outlines do the separating). It is a companion window stacked directly beneath its window (`Bootstrap.set_shadow`), so it moves, hides, fades and restacks with it and changes no window's geometry. Framed windows (the OS shadows those) and windows that are maximized or cover their screen cast none; so do the surfaceless `translucentBgNoBorder` / `transparentBgNoBorder` classes, and a window styled with `WINDOW_SHADOW="off"` (as `MessageBox`'s transparent host is). It draws on Windows; macOS's window server already shadows every frameless window, and Wayland/X11 have none from uitk (`Bootstrap.shadows()`). Anything else that floats joins with `StyleSheet.cast_shadow(window)`. The Style Editor lists the switch above its two settings under *Effects*, and grays the settings out while the shadow is off (the whole group where the desktop draws none).
+`WINDOW_SHADOW` (`"on"`/`"off"`), `WINDOW_SHADOW_SIZE` (px: how far it reaches) and `WINDOW_SHADOW_OPACITY` (a percent: how dark) are the soft black drop shadow under everything that floats over another window: every window `style.set` styles, `Menu`s and `ExpandableList` flyouts, combo box dropdowns, context menus, the header help card. Size and opacity are independent: a fainter shadow keeps its reach. It is CSS-like -- half its opacity at the window edge, fading to nothing `WINDOW_SHADOW_SIZE` px out, dropped a quarter of that so the light reads as coming from above -- and never paints under the window, so a translucent or blurred window is not darkened. On by default (`18px`; 67% light, 82% dark), off in `high-contrast` (its white outlines do the separating). It is a companion window stacked directly beneath its window (`Bootstrap.set_shadow`), so it moves, hides, fades and restacks with it and changes no window's geometry. Framed windows (the OS shadows those) and windows that are maximized or cover their screen cast none; so do the surfaceless `translucentBgNoBorder` / `transparentBgNoBorder` classes, and a window styled with `WINDOW_SHADOW="off"` (as a message shown with `background=False` is). It draws on Windows; macOS's window server already shadows every frameless window, and Wayland/X11 have none from uitk (`Bootstrap.shadows()`). Anything else that floats joins with `StyleSheet.cast_shadow(window)`. The Style Editor lists the switch above its two settings under *Effects*, and grays the settings out while the shadow is off (the whole group where the desktop draws none).
+
+`DIALOG_BORDER` (a color) and `DIALOG_RADIUS` (px) draw the [dialog cards](reference/widgets.md#messagebox): messages, prompts and input dialogs. Their ground is the menus' (`MENU_BACKGROUND`), their shadow follows the rounded corners, and they are never blurred (a blur is the window's rectangle). `LINK_COLOR` colors the links in messages, the text viewer and the log panes.
 
 The style sheet, not the host, defines how a uitk window looks. Qt draws whatever a sheet leaves undefined -- an unstyled sub-control, a metric, a palette role -- with the widget's base style and the application palette, which belong to the host: Maya's own style in Maya, the OS's (`windows11`) in Blender and standalone apps. So `style.set` pins one base style (`StyleSheet.BASE_STYLE`, Fusion) on the widget it styles -- never the application's, so the host's own UI is untouched -- and its children and popups inherit it; the root `QWidget` rule sets every palette role a sheet can (text, selection, alternate rows). A widget that calls `setStyleSheet` on itself drops back to the host's style for what its sheets leave undefined, so call `StyleSheet.pin_base_style(self)` first (as `TreeWidget` does).
 
@@ -369,8 +371,15 @@ editor.show()
 ## 9. Dialogs and helpers
 
 ```python
-sb.message_box("Operation complete!")
-sb.message_box("Proceed?", "Yes", "No", "Cancel")
+sb.message_box("Operation complete!")                       # a toast: closes itself
+sb.message_box("Proceed?", "Yes", "No", "Cancel")            # a prompt: "Yes", "No" or "Cancel"
+
+name = sb.input_dialog("Rename", "New name:", "cube_01")     # None on cancel
+names = sb.list_input_dialog(["red", "blue"], "Pick", "Materials:")  # [] on cancel
+if sb.confirm("Delete 3 items?", yes="Delete", no="Cancel"):  # True or False
+    ...
+
+ffmpeg = sb.tool_offer("FFmpeg").settle(ptk.VidUtils.resolve_ffmpeg)  # offers the download; None if not
 
 files = sb.file_dialog(file_types=["*.png", "*.jpg"], filter_description="Images")
 folder = sb.dir_dialog()
@@ -415,6 +424,16 @@ sb.value_from(ui, "cmb_quality", ["cmb_resolution", "spn_samples"],
 ```
 
 A `value_from` resolver returning `None` declines (the target is left alone), and the write is re-entrancy-fenced, so a target may be its own source.
+
+A fourth, `check_fields`, marks the fields a set of rules refuses, each with its reason in the error color and tooltip, as the person edits. Fields that hold each other in check (a list with one value per level another field states) are checked together, so editing one marks the OTHER it put out of step. A callable stands for a value no widget holds; `refresh_dependencies` re-checks after it changes:
+
+```python
+rules = ptk.LodChain.typed_rules()  # a ptk.FieldRules
+sb.check_fields(ui, {"targets": "txt000", "deviation": "txt003",
+                     "part_deviation": "txt004"}, rules.problems)
+```
+
+A mark waits for the typing to pause (`debounce_ms`); a fix clears at once. The action reads the values through the same rules (`rules.read`), so the panel and the action never disagree.
 
 ---
 

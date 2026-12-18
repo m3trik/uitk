@@ -12,7 +12,9 @@ lists
   beside it) and still restores the rule itself;
 - **Recent** -- the history, most recent first, minus the pins and the value
   already in the field;
-- **Pin current value** -- while the field holds a value not pinned yet.
+- **Pin current value** -- while the field holds a value not pinned yet;
+- **Restore default** -- the field's default, from its window's
+  ``StateManager`` (``default_row``: on the pin face while the field has one).
 
 Captions name the sections only when both have rows. A row restores on click;
 its pin toggles pinning, ✕ forgets a recent value and ✎ names a pin.
@@ -20,6 +22,7 @@ its pin toggles pinning, ✕ forgets a recent value and ✎ names a pin.
 
 from qtpy import QtWidgets, QtCore, QtGui
 import pythontk as ptk
+from uitk.managers.state_manager import StateManager
 from uitk.managers.value_manager import ValueManager
 from uitk.themes.style_sheet import StyleSheet
 from uitk.widgets.popup.dismissal import AncestorDismissal
@@ -34,15 +37,17 @@ from uitk.managers.recent_values_store import RecentValuesStore, RecentValueEntr
 
 
 class _ValueButton(QtWidgets.QPushButton):
-    """A popup row's flat face: its text and an optional dim *detail*.
+    """A popup row: its text, an optional dim *detail* and its tools, one block.
 
-    The detail -- the raw value behind a pin's name -- is painted flush right
-    in the text color at reduced alpha, so it reads as secondary in any theme
-    while the whole face stays one click target with one hover highlight. The
-    style draws the face and the text (QSS hover colors and ``text-align``
-    apply). When the face is narrower than both texts, the detail gives way
-    first (down to a third of the face), then the text; both elide in the
-    middle. ``text()`` is the row's text alone.
+    The detail -- the raw value behind a pin's name -- is painted right of the
+    text in the text color at reduced alpha, so it reads as secondary in any
+    theme. The tools (:meth:`add_tool`: pin, rename, remove) sit inside the
+    face at its right edge as flat glyphs, so a row is one block with one
+    hover highlight, and the texts paint left of them. The style draws the
+    face and the text (QSS hover colors and ``text-align`` apply). When the
+    face is narrower than both texts, the detail gives way first (down to a
+    third of the room), then the text; both elide in the middle. ``text()``
+    is the row's text alone.
     """
 
     _GAP = 12
@@ -50,13 +55,16 @@ class _ValueButton(QtWidgets.QPushButton):
     _DETAIL_ALPHA = 120
     #: The share of the face a squeezed detail keeps before the text elides.
     _DETAIL_MIN_SHARE = 3
-    #: The narrowest a face will go: the popup may be capped below the width
-    #: its longest value asks for, and the texts elide to fit.
+    #: The narrowest the texts will go: the popup may be capped below the
+    #: width its longest value asks for, and the texts elide to fit.
     _MIN_WIDTH = 120
+    #: Space right of the last tool, so it clears the face's rounded edge.
+    _TOOL_MARGIN = 2
 
     def __init__(self, text, detail=None, parent=None):
         super().__init__(text, parent)
         self._detail = detail or ""
+        self._tools = []
         self.setFlat(True)
         # No focus on press, as the icon buttons: taking it would commit an
         # open name editor, whose refresh rebuilds the rows before the release.
@@ -64,25 +72,53 @@ class _ValueButton(QtWidgets.QPushButton):
         self.setCursor(QtCore.Qt.PointingHandCursor)
 
     def detail(self) -> str:
-        """The dim text at the face's right edge (``""`` when none)."""
+        """The dim text right of the row's text (``""`` when none)."""
         return self._detail
 
+    def add_tool(self, button: QtWidgets.QAbstractButton) -> None:
+        """Seat *button* inside the face, right of the ones before it."""
+        layout = self.layout()
+        if layout is None:
+            layout = QtWidgets.QHBoxLayout(self)
+            layout.setContentsMargins(0, 0, self._TOOL_MARGIN, 0)
+            layout.setSpacing(0)
+            layout.addStretch(1)
+        layout.addWidget(button)
+        self._tools.append(button)
+
+    def tools(self) -> list:
+        """The buttons :meth:`add_tool` seated, left to right."""
+        return list(self._tools)
+
+    def _tools_width(self) -> int:
+        """The width the tools take at the face's right edge."""
+        if not self._tools:
+            return 0
+        return sum(t.minimumWidth() for t in self._tools) + self._TOOL_MARGIN
+
+    def _icon_need(self) -> int:
+        """The width a leading icon takes before the text (``0`` with none)."""
+        if self.icon().isNull():
+            return 0
+        return self.iconSize().width() + self._PAD
+
     def _text_need(self, fm) -> int:
-        """The width the text takes with its padding (what paint reserves)."""
-        return fm.horizontalAdvance(self.text()) + 2 * self._PAD
+        """The width the text takes with its inset and icon (what paint
+        reserves)."""
+        return fm.horizontalAdvance(self.text()) + 2 * self._PAD + self._icon_need()
 
     def sizeHint(self):
         hint = super().sizeHint()
+        fm = self.fontMetrics()
+        text = max(hint.width(), self._text_need(fm))
         if self._detail:
-            fm = self.fontMetrics()
-            detail = fm.horizontalAdvance(self._detail)
-            text = max(hint.width(), self._text_need(fm))
-            hint.setWidth(text + self._GAP + detail + self._PAD)
+            text += self._GAP + fm.horizontalAdvance(self._detail) + self._PAD
+        hint.setWidth(text + self._tools_width())
         return hint
 
     def minimumSizeHint(self):
         hint = self.sizeHint()
-        hint.setWidth(min(hint.width(), self._MIN_WIDTH))
+        hint.setWidth(min(hint.width(), self._MIN_WIDTH + self._tools_width()))
         return hint
 
     def paintEvent(self, event):
@@ -92,17 +128,21 @@ class _ValueButton(QtWidgets.QPushButton):
         painter.drawControl(QtWidgets.QStyle.CE_PushButtonBevel, opt)
 
         fm = self.fontMetrics()
-        label_rect = QtCore.QRect(self.rect())
+        # The texts' room: the face, less the tools at its right edge. The
+        # face insets its label itself (_PAD each side): drawn straight to
+        # CE_PushButtonLabel, it gets no QSS padding.
+        room = self.width() - self._tools_width()
+        label_rect = QtCore.QRect(self._PAD, 0, room - 2 * self._PAD, self.height())
         if self._detail:
             # The name is what the user reads, so the detail yields first.
             detail_full = fm.horizontalAdvance(self._detail)
-            spare = self.width() - self._text_need(fm) - self._GAP - self._PAD
+            spare = room - self._text_need(fm) - self._GAP - self._PAD
             detail_w = max(
                 min(detail_full, spare),
-                min(detail_full, self.width() // self._DETAIL_MIN_SHARE),
+                min(detail_full, room // self._DETAIL_MIN_SHARE),
             )
             detail_rect = QtCore.QRect(
-                self.width() - self._PAD - detail_w, 0, detail_w, self.height()
+                room - self._PAD - detail_w, 0, detail_w, self.height()
             )
             label_rect.setRight(detail_rect.left() - self._GAP)
             color = QtGui.QColor(opt.palette.color(QtGui.QPalette.ButtonText))
@@ -118,7 +158,7 @@ class _ValueButton(QtWidgets.QPushButton):
         opt.text = fm.elidedText(
             self.text(),
             QtCore.Qt.ElideMiddle,
-            max(0, label_rect.width() - 2 * self._PAD),
+            max(0, label_rect.width() - self._icon_need()),
         ).replace("&", "&&")
         painter.drawControl(QtWidgets.QStyle.CE_PushButtonLabel, opt)
 
@@ -170,12 +210,13 @@ class RecentValuesPopup(QtCore.QObject):
     """The value-list popup both faces share, built on :class:`Menu`.
 
     The option decides which rows exist -- :meth:`add_pinned_value`,
-    :meth:`add_recent_value`, the :meth:`add_pin_current` footer -- and the
-    popup draws them and reports gestures through :meth:`connect_signals`.
+    :meth:`add_recent_value`, the :meth:`add_pin_current` and
+    :meth:`add_restore_default` footer -- and the popup draws them and reports
+    gestures through :meth:`connect_signals`.
 
     Parameters:
         parent: The wrapped widget (theme inheritance and dismissal anchor).
-        text_align: ``"center"`` (default), ``"left"`` or ``"right"``.
+        text_align: ``"left"`` (default), ``"center"`` or ``"right"``.
         pinning: Give recent rows a pin toggle. Pinned rows always have one:
             it is how a pin is removed.
     """
@@ -188,10 +229,12 @@ class RecentValuesPopup(QtCore.QObject):
     _MAX_DISPLAY_LENGTH = 120
     #: Longest raw value shown beside a pin's name (the tooltip has it whole).
     _DETAIL_LENGTH = 60
-    #: Side of every trailing icon slot, so the columns line up across rows.
-    _ICON_BOX = 20
+    #: Side of every row tool, so the tool columns line up across rows.
+    _ICON_BOX = 18
+    #: The QSS class of the row tools: flat glyphs on the row's own block.
+    TOOL_CLASS = "ValueRowTool"
 
-    def __init__(self, parent=None, text_align="center", pinning=False):
+    def __init__(self, parent=None, text_align="left", pinning=False):
         super().__init__(parent)
         from uitk.widgets.menu import Menu
 
@@ -228,6 +271,7 @@ class RecentValuesPopup(QtCore.QObject):
         self._on_value_pinned = None
         self._on_value_unpinned = None
         self._on_alias_changed = None
+        self._on_default_restored = None
 
     @property
     def menu(self):
@@ -246,14 +290,17 @@ class RecentValuesPopup(QtCore.QObject):
         on_value_pinned=None,
         on_value_unpinned=None,
         on_alias_changed=None,
+        on_default_restored=None,
     ):
         """Connect gesture handlers: each takes the row's value
-        (``on_alias_changed`` also the typed name)."""
+        (``on_alias_changed`` also the typed name; ``on_default_restored``
+        nothing)."""
         self._on_value_selected = on_value_selected
         self._on_value_removed = on_value_removed
         self._on_value_pinned = on_value_pinned
         self._on_value_unpinned = on_value_unpinned
         self._on_alias_changed = on_alias_changed
+        self._on_default_restored = on_default_restored
 
     def clear(self):
         self._menu.clear()
@@ -320,21 +367,55 @@ class RecentValuesPopup(QtCore.QObject):
 
     def add_pin_current(self, value, display_text=None):
         """The footer action pinning the field's current value."""
-        container, layout = self._row_container("pinCurrentValueRow")
-        face = _ValueButton(
+        self._add_action_row(
+            "pinCurrentValue",
             "Pin current value",
-            ptk.truncate(
-                self._display(value, display_text), self._DETAIL_LENGTH, mode="middle"
-            ),
+            "pin",
+            self._display(value, display_text),
+            f"Pin {RecentValuesStore._entry_data(value)}",
+            lambda: self._on_pin_clicked(value),
         )
-        face.setObjectName("pinCurrentValueButton")
-        face.setToolTip(f"Pin {RecentValuesStore._entry_data(value)}")
+
+    def add_restore_default(
+        self, value, display_text=None, *, enabled=True, tooltip=""
+    ):
+        """The footer action putting the field back at its default.
+
+        Args:
+            value: The field's default, shown dimmed beside the action
+                (``None``: it has none, and nothing shows).
+            display_text: The default as shown (``None``: truncated raw text).
+            enabled: ``False`` grays the row: the field holds its default, or
+                has none.
+            tooltip: The row's tooltip.
+        """
+        container = self._add_action_row(
+            "restoreDefault",
+            "Restore default",
+            "undo",  # the field's reset button's glyph
+            None if value is None else self._display(value, display_text),
+            tooltip,
+            self._on_default_clicked,
+        )
+        container.setEnabled(enabled)
+
+    def _add_action_row(self, name, text, icon, detail, tooltip, callback):
+        """A footer row: an action led by its glyph, the value it acts on
+        dimmed beside it. Returns the row; its face is ``<name>Button``."""
+        from uitk.managers.icon_manager import IconManager
+
+        container, layout = self._row_container(f"{name}Row")
+        if detail is not None:
+            detail = ptk.truncate(detail, self._DETAIL_LENGTH, mode="middle")
+        face = _ValueButton(text, detail)
+        face.setObjectName(f"{name}Button")
+        face.setToolTip(tooltip)
         face.setStyleSheet(self._face_css())
-        face.clicked.connect(lambda: self._on_pin_clicked(value))
+        IconManager.set_icon(face, icon, size=(14, 14))
+        face.clicked.connect(callback)
         layout.addWidget(face, 1)
-        layout.addWidget(self._pin_toggle(value, pinned=False))
-        layout.addWidget(self._slot_placeholder())
         self._menu.add(container)
+        return container
 
     def add_empty_message(self, text="No recent values"):
         label = QtWidgets.QLabel(text)
@@ -352,24 +433,27 @@ class RecentValuesPopup(QtCore.QObject):
         )
 
     def _face_css(self, bold=False) -> str:
+        # Alignment only: the face insets its own label (_ValueButton._PAD).
         css = {
-            "left": "text-align: left; padding-left: 4px;",
-            "right": "text-align: right; padding-right: 4px;",
+            "left": "text-align: left;",
+            "right": "text-align: right;",
         }.get(self._text_align, "")
         return css + (" font-weight: bold;" if bold else "")
 
     @staticmethod
     def _row_container(object_name):
+        """A row's holder: the face (or a pin's face-and-editor stack) fills
+        it edge to edge, as a menu button fills its row."""
         container = QtWidgets.QWidget()
         container.setAttribute(QtCore.Qt.WA_TransparentForMouseEvents, False)
         container.setObjectName(object_name)
         layout = QtWidgets.QHBoxLayout(container)
-        layout.setContentsMargins(1, 0, 8, 0)
-        layout.setSpacing(4)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
         return container, layout
 
     def _create_row(self, value, text, kind, detail=None, alias=None, current=False):
-        """One row: ``[face][pin][✎ | ✕]``.
+        """One row: ``[text  detail  pin ✎ | ✕]``, the tools inside the face.
 
         *kind* is ``"pinned"`` or ``"recent"``. A pinned row's face sits in a
         stack with its name editor; its pin unpins and ✎ names it. A recent
@@ -384,6 +468,28 @@ class RecentValuesPopup(QtCore.QObject):
         face.setToolTip(full_text)
         face.setStyleSheet(self._face_css(bold=current))
         face.clicked.connect(lambda: self._on_value_clicked(value))
+        if pinned or self._pinning:
+            face.add_tool(self._pin_toggle(value, pinned))
+        if pinned:
+            face.add_tool(
+                self._icon_button(
+                    "pinnedValueRenameButton",
+                    "edit",
+                    "Rename (the value is kept)",
+                    lambda: self._start_rename(stack, value, alias),
+                    size=12,
+                )
+            )
+        else:
+            face.add_tool(
+                self._icon_button(
+                    "recentValueRemoveButton",
+                    "close",
+                    "Remove from recent values",
+                    lambda: self._on_remove_clicked(value),
+                    size=10,
+                )
+            )
 
         stack = None
         if pinned:
@@ -404,29 +510,6 @@ class RecentValuesPopup(QtCore.QObject):
         face.customContextMenuRequested.connect(
             lambda pos: self._show_context_menu(face, pos, value, stack, alias)
         )
-
-        if pinned or self._pinning:
-            layout.addWidget(self._pin_toggle(value, pinned))
-        if pinned:
-            layout.addWidget(
-                self._icon_button(
-                    "pinnedValueRenameButton",
-                    "edit",
-                    "Rename (the value is kept)",
-                    lambda: self._start_rename(stack, value, alias),
-                    size=12,
-                )
-            )
-        else:
-            layout.addWidget(
-                self._icon_button(
-                    "recentValueRemoveButton",
-                    "close",
-                    "Remove from recent values",
-                    lambda: self._on_remove_clicked(value),
-                    size=10,
-                )
-            )
         return container
 
     def _pin_toggle(self, value, pinned):
@@ -443,17 +526,12 @@ class RecentValuesPopup(QtCore.QObject):
             "valuePinButton", "pin", "Pin", lambda: self._on_pin_clicked(value)
         )
 
-    def _slot_placeholder(self):
-        """An empty icon slot: a widget, not ``addSpacing``, so the layout
-        spaces it like the buttons and the icon columns stay aligned."""
-        placeholder = QtWidgets.QWidget()
-        placeholder.setFixedSize(self._ICON_BOX, self._ICON_BOX)
-        return placeholder
-
     def _icon_button(self, object_name, icon, tooltip, callback, size=14):
+        """A row tool: a flat glyph the face seats at its right edge."""
         from uitk.managers.icon_manager import IconManager
 
         button = QtWidgets.QPushButton()
+        button.setProperty("class", self.TOOL_CLASS)
         button.setObjectName(object_name)
         button.setFixedSize(self._ICON_BOX, self._ICON_BOX)
         button.setFlat(True)
@@ -542,6 +620,11 @@ class RecentValuesPopup(QtCore.QObject):
             self._on_value_selected(value)
         self.close()
 
+    def _on_default_clicked(self):
+        if self._on_default_restored:
+            self._on_default_restored()
+        self.close()
+
     def _on_remove_clicked(self, value):
         if self._on_value_removed:
             self._on_value_removed(value)
@@ -578,6 +661,11 @@ class _ValueListOption(ButtonOption):
     BUTTON_CLASS: str
     EMPTY_TEXT: str
 
+    #: When the popup offers **Restore default** (``default_row``): ``"auto"``
+    #: while the field has a default that is not blank, ``"always"`` (grayed
+    #: when it has none), ``"never"``.
+    DEFAULT_ROW_MODES = ("auto", "always", "never")
+
     # The clock glyph is constant; its *presence* is the affordance and its
     # brightness is the state. While nothing is stored the popup would only
     # show "No recent values", so the button is dimmed to the muted gray (the
@@ -593,11 +681,12 @@ class _ValueListOption(ButtonOption):
         max_recent=10,
         display_format="auto",
         popup_align="right",
-        text_align="center",
+        text_align="left",
         auto_record=False,
         store=None,
         pinning=True,
         max_pinned=None,
+        default_row="never",
     ):
         """Initialize the recent values option.
 
@@ -620,7 +709,7 @@ class _ValueListOption(ButtonOption):
                 window's right edge (default).
                 ``"left"`` — align popup's left edge to the wrapped widget.
             text_align: Text alignment for value labels in the popup.
-                ``"center"`` (default), ``"left"``, or ``"right"``.
+                ``"left"`` (default), ``"center"``, or ``"right"``.
             auto_record: When True, automatically call ``record()`` when
                 the wrapped widget commits a value:
                   - ``QLineEdit``: on ``editingFinished``
@@ -638,7 +727,22 @@ class _ValueListOption(ButtonOption):
             pinning: Offer to pin recent values and the current value
                 (default). ``False`` shows a plain history, as before pins.
             max_pinned: Maximum number of pins (``None``: unlimited).
+            default_row: When the popup offers **Restore default**, which puts
+                the field back at the default its window's ``StateManager``
+                holds (the field's reset button reads the same one):
+                ``"auto"`` while the field has a default that is not blank,
+                ``"always"`` (grayed when it has none), ``"never"`` (default
+                here; the pin face's is ``"auto"``). The row is grayed while
+                the field holds its default.
+
+        Raises:
+            ValueError: *default_row* is not one of :data:`DEFAULT_ROW_MODES`.
         """
+        if default_row not in self.DEFAULT_ROW_MODES:
+            raise ValueError(
+                f"default_row must be one of {self.DEFAULT_ROW_MODES}, "
+                f"not {default_row!r}"
+            )
         super().__init__(
             wrapped_widget=wrapped_widget,
             icon=self.ICON,
@@ -649,6 +753,7 @@ class _ValueListOption(ButtonOption):
         self._popup_align = popup_align
         self._text_align = text_align
         self._pinning = bool(pinning)
+        self._default_row = default_row
         self._popup = None
         self._auto_record = bool(auto_record)
         self._auto_record_connected = False
@@ -678,6 +783,11 @@ class _ValueListOption(ButtonOption):
     def store(self):
         """The backing :class:`RecentValuesStore` (shareable across presenters)."""
         return self._store
+
+    @property
+    def default_row(self) -> str:
+        """When the popup offers **Restore default** (see ``__init__``)."""
+        return self._default_row
 
     # ------------------------------------------------------------------
     # Widget creation
@@ -735,6 +845,7 @@ class _ValueListOption(ButtonOption):
             on_value_pinned=self._pin_value,
             on_value_unpinned=self._unpin_value,
             on_alias_changed=self._rename_value,
+            on_default_restored=self._restore_default,
         )
 
         self._populate_popup()
@@ -856,17 +967,65 @@ class _ValueListOption(ButtonOption):
         if not pins and not recent:
             popup.add_empty_message(self.EMPTY_TEXT)
 
-        if (
+        pin_current = (
             self._pinning
             and not RecentValuesStore._is_blank(current)
             and not store.is_pinned(current)
-        ):
+        )
+        default = self._default_offer()
+        if pin_current or default:
             popup.add_separator()
+        if pin_current:
             popup.add_pin_current(current, store.display_map([current])[current])
+        if default:
+            popup.add_restore_default(**default)
+
+    def _default_offer(self):
+        """The **Restore default** row's arguments, or ``None`` to leave it out
+        (see ``default_row``)."""
+        if self._default_row == "never":
+            return None
+        widget = self.wrapped_widget
+        state = StateManager.for_widget(widget) if widget is not None else None
+        # ``for_widget`` asks a state for ``reset`` alone; one without the
+        # default reads has no default to offer.
+        has_default = getattr(state, "has_default", None)
+        if not callable(has_default) or not has_default(widget):
+            if self._default_row == "always":
+                return dict(value=None, enabled=False, tooltip="No default to restore")
+            return None
+        default = state.default_for(widget)
+        if self._default_row == "auto" and RecentValuesStore._is_blank(default):
+            return None
+        display = None
+        if isinstance(default, str):
+            display = self._store.display_map([default])[default]
+        is_at_default = getattr(state, "is_at_default", None)
+        if callable(is_at_default) and is_at_default(widget):
+            return dict(
+                value=default,
+                display_text=display,
+                enabled=False,
+                tooltip="The field holds its default",
+            )
+        return dict(
+            value=default,
+            display_text=display,
+            tooltip=f"Restore the default: {default}",
+        )
 
     # ------------------------------------------------------------------
     # Actions
     # ------------------------------------------------------------------
+
+    def _restore_default(self):
+        """Put the field back at its default, as its reset button does."""
+        widget = self.wrapped_widget
+        state = StateManager.for_widget(widget) if widget is not None else None
+        if state is None:
+            return
+        state.reset(widget)
+        self.value_selected.emit(self._current_widget_record())
 
     def _restore_value(self, value):
         widget = self.wrapped_widget

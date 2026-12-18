@@ -2,15 +2,27 @@
 # coding=utf-8
 from qtpy import QtCore, QtGui, QtWidgets
 from uitk._bootstrap import Bootstrap
+from uitk.themes.style_sheet import StyleSheet
+from uitk.widgets._layout_items import _LayoutItems
 from uitk.widgets.mixins.attributes import AttributesMixin
+from uitk.widgets.mixins.dialog_card import DialogCardMixin
 from uitk.widgets.mixins.text import RichTextFormatter
 
 
-class MessageBox(QtWidgets.QMessageBox, AttributesMixin):
-    """Displays a message box with HTML formatting for a set time before closing.
+class MessageBox(DialogCardMixin, QtWidgets.QMessageBox, AttributesMixin):
+    """A short HTML message on a card: a toast that closes itself, or, given
+    buttons, a prompt that waits for its answer.
+
+    A toast takes no focus. It waits while the pointer rests on it, and a click
+    sends it away. A prompt is dragged by its ground; Enter answers the filled
+    button and Esc the one that means no, or nothing at all.
 
     Parameters:
-        location (str)(point) = move the messagebox to the specified location. Can be given as a qpoint or string value. default is: 'topMiddle'
+        location (str/QPoint): Where it opens: ``"topMiddle"`` (default),
+            ``"topLeft"``, ``"bottomLeft"``, ``"bottomRight"`` or a global
+            point; any other word is the middle of the screen.
+        theme (str/None): The theme worn, :attr:`_default_theme` when not
+            given; ``None`` leaves the styling to the caller.
         timeout (float/str/None): seconds before a box without buttons
             closes itself; ``"auto"`` times it to its text
             (:meth:`reading_time`); ``None`` or ``0`` never closes it. A box
@@ -60,6 +72,20 @@ class MessageBox(QtWidgets.QMessageBox, AttributesMixin):
     READING_CHARS_PER_SECOND = 20
     AUTO_TIMEOUT_RANGE = (1.5, 4.0)
 
+    #: How long a toast takes to fade once its time is up, in ms.
+    FADE_MS = 140
+
+    #: Room around the message (left, top, right, bottom), and half of what
+    #: parts a prompt's message from its buttons (Qt keeps an empty row between).
+    TOAST_MARGINS = (12, 7, 12, 8)
+    PROMPT_MARGINS = (16, 14, 16, 14)
+    BUTTON_GAP = 7
+
+    #: px a corner :attr:`location` keeps from the screen's edges, and the
+    #: ``"topMiddle"`` one from its top.
+    EDGE_MARGIN = 24
+    TOP_OFFSET = 150
+
     # A MessageBox is two widgets wearing one class: a PASSIVE TOAST that must
     # never take focus, and an INTERACTIVE PROMPT that cannot work unless it
     # does. Only the toast flags were ever applied, to both.
@@ -78,16 +104,10 @@ class MessageBox(QtWidgets.QMessageBox, AttributesMixin):
     # host, so the thing blocking the session could not be found. Frameless and
     # always-on-top are KEPT -- they are the styled look, and neither prevents
     # answering the prompt.
-    # Qt.Dialog is REQUIRED, not decorative: a flag set carrying only hints has
-    # no window-type bit, and on a PARENTED widget (the production path always
-    # passes one) Qt resolves that to Qt.Widget -- an embedded child, not a
-    # top-level window. Measured: hints-only gives type 0x0 with a parent and
-    # 0x1 without, so testing this unparented hides it.
-    _PROMPT_FLAGS = (
-        QtCore.Qt.Dialog
-        | QtCore.Qt.WindowStaysOnTopHint
-        | QtCore.Qt.FramelessWindowHint
-    )
+    # (A modal card's flags, an input dialog's too: DialogCardMixin.CARD_FLAGS.)
+    _PROMPT_FLAGS = DialogCardMixin.CARD_FLAGS
+
+    card_movable = False  # a toast; as_prompt turns it on
 
     def __init__(
         self,
@@ -102,10 +122,15 @@ class MessageBox(QtWidgets.QMessageBox, AttributesMixin):
 
         self.setWindowModality(QtCore.Qt.NonModal)
         self.setStandardButtons(QtWidgets.QMessageBox.NoButton)
-        Bootstrap.set_translucent(self)
+        self._init_card()
         self.setWindowFlags(self._TOAST_FLAGS)
 
         self.setTextFormat(QtCore.Qt.RichText)
+        self._label = self.findChild(QtWidgets.QLabel, "qt_msgbox_label")
+        self._background = None
+        self._fade = None
+        # The box came up under a pointer already there: not one reading it.
+        self._under_pointer = False
 
         self.location = location
         self.align = align
@@ -113,19 +138,14 @@ class MessageBox(QtWidgets.QMessageBox, AttributesMixin):
         # Always initialize the timer
         self.menu_timer = QtCore.QTimer(self)
         self.menu_timer.setSingleShot(True)
-        self.menu_timer.timeout.connect(self.autoClose)
+        self.menu_timer.timeout.connect(self._fade_away)
 
         self.timeout = timeout
 
-        self.setProperty("class", self.__class__.__name__)
         # Resolve default sentinel against the *class* attribute at call time
         # so subclasses or runtime overrides of ``_default_theme`` win without
         # rebinding the default expression on this method.
         self._theme = self._default_theme if theme is self._USE_DEFAULT_THEME else theme
-        # Apply uitk theme so the popup picks up PANEL_BACKGROUND / TEXT_COLOR
-        # / BORDER tokens; per-call ``background=`` overrides in setText are
-        # applied on the inner label (not via ``self.setStyleSheet``) so the
-        # themed QSS isn't clobbered.
         self._apply_theme()
         self.set_attributes(**kwargs)
 
@@ -161,8 +181,15 @@ class MessageBox(QtWidgets.QMessageBox, AttributesMixin):
 
     def _present(self) -> None:
         """Time and place the box for its current text: (re)start the
-        auto-close countdown and move it to :attr:`location`. A box with
-        buttons is waiting for an answer and gets no countdown."""
+        auto-close countdown and move it to :attr:`location`."""
+        self._end_fade()
+        self._start_countdown()
+        self.move_(self.location)
+        self._under_pointer = self.geometry().contains(QtGui.QCursor.pos())
+
+    def _start_countdown(self) -> None:
+        """(Re)start the time to the auto-close. A box with buttons is waiting
+        for an answer and gets none."""
         seconds = (
             self.reading_time(self.text()) if self._timeout == "auto" else self._timeout
         )
@@ -170,21 +197,29 @@ class MessageBox(QtWidgets.QMessageBox, AttributesMixin):
             self.menu_timer.stop()
         else:
             self.menu_timer.start(round(seconds * 1000))
-        self.move_(self.location)
+
+    @property
+    def theme(self):
+        """The theme the box wears, or ``None`` when its caller styles it."""
+        return self._theme
+
+    @theme.setter
+    def theme(self, value) -> None:
+        if value != self._theme:
+            self._theme = value
+            self._apply_theme()
 
     def _apply_theme(self) -> None:
-        """Register with the StyleSheet engine for theme tokens."""
+        """Wear the theme, the current message's own background over it."""
         if self._theme is None:
             return
-        try:
-            from uitk.themes.style_sheet import StyleSheet
-        except Exception:  # noqa: BLE001 — style engine optional at this layer.
-            return
-        # Never blurred or shadowed: the host is fully transparent and the
-        # visible chrome is the inset, rounded label (see style.qss), so a
-        # window blur would frost, and a shadow outline, a rectangle around
-        # the toast.
-        StyleSheet(self).set(theme=self._theme, WINDOW_BLUR="off", WINDOW_SHADOW="off")
+        tokens = {}
+        if self._background is not None:
+            fill = RichTextFormatter.resolve_background(self._background)
+            tokens["MENU_BACKGROUND"] = fill or "transparent"
+            if not fill:  # nothing but the words
+                tokens.update(DIALOG_BORDER="transparent", WINDOW_SHADOW="off")
+        self._style_card(self._theme, **tokens)
 
     def setStandardButtons(self, *buttons):
         """Set the box's buttons; none given means no buttons.
@@ -222,9 +257,16 @@ class MessageBox(QtWidgets.QMessageBox, AttributesMixin):
                 standardButtons |= button
 
         super().setStandardButtons(standardButtons)
+        # Qt names a key in the text (``&Yes``), which the base style always
+        # draws underlined. The key stays; the underline goes.
+        for button in self.buttons():
+            key = button.shortcut()
+            button.setText(button.text().replace("&", ""))
+            button.setShortcut(key)
         for label in labels:
+            # Shown as given: an ``&`` is a word here, not a shortcut key.
             self._labelled_buttons[label] = self.addButton(
-                label, QtWidgets.QMessageBox.ActionRole
+                label.replace("&", "&&"), QtWidgets.QMessageBox.ActionRole
             )
 
     def set_default_button(self, name: str) -> None:
@@ -237,13 +279,23 @@ class MessageBox(QtWidgets.QMessageBox, AttributesMixin):
         Raises:
             ValueError: No button of the box is called *name*.
         """
+        self.setDefaultButton(self.button_named(name))
+
+    def button_named(self, name: str) -> QtWidgets.QAbstractButton:
+        """The button called *name*, a standard one's name or a labeled one's
+        label, as given to :meth:`setStandardButtons` -- to disable it, say,
+        with a tooltip that tells why.
+
+        Raises:
+            ValueError: No button of the box is called *name*.
+        """
         button = self._labelled_buttons.get(name)
         if button is None:
             standard = self._standard_button(name)
             button = self.button(standard) if standard is not None else None
         if button is None:
             raise ValueError(f"MessageBox has no button called {name!r}.")
-        self.setDefaultButton(button)
+        return button
 
     @classmethod
     def _standard_button(cls, name: str):
@@ -268,88 +320,115 @@ class MessageBox(QtWidgets.QMessageBox, AttributesMixin):
             self.move(location)
             return
 
-        # Position relative to the screen under the cursor rather than a
-        # hardcoded primary monitor, so the popup lands on the active display.
-        # ``rect`` carries the screen's global offset (non-zero left/top on a
-        # secondary monitor), so every point below is anchored to it.
+        # The screen under the cursor, not the primary one, so the popup lands
+        # on the active display. Its rect carries the screen's global offset
+        # (non-zero left/top on a secondary monitor) and leaves out a task bar.
         screen = (
             QtWidgets.QApplication.screenAt(QtGui.QCursor.pos())
             or QtWidgets.QApplication.primaryScreen()
         )
-        rect = screen.geometry()
+        area, box = screen.availableGeometry(), QtCore.QRect(self.rect())
+        inset = area.adjusted(*(n * self.EDGE_MARGIN for n in (1, 1, -1, -1)))
 
-        offset_x = self.sizeHint().width() / 2
-        offset_y = self.sizeHint().height() / 2
-
-        if location == "topMiddle":
-            point = QtCore.QPoint(
-                rect.left() + rect.width() / 2 - offset_x, rect.top() + 150
-            )
-        elif location == "bottomRight":
-            point = QtCore.QPoint(
-                rect.left() + rect.width() - offset_x,
-                rect.top() + rect.height() - offset_y,
-            )
+        if location == "bottomRight":
+            box.moveBottomRight(inset.bottomRight())
         elif location == "topLeft":
-            point = QtCore.QPoint(rect.left() + offset_x, rect.top() + offset_y)
+            box.moveTopLeft(inset.topLeft())
         elif location == "bottomLeft":
-            point = QtCore.QPoint(
-                rect.left() + offset_x, rect.top() + rect.height() - offset_y
-            )
-        else:  # default to the middle of the screen if location is not recognized
-            point = QtCore.QPoint(
-                rect.left() + rect.width() / 2 - offset_x,
-                rect.top() + rect.height() / 2 - offset_y,
-            )
+            box.moveBottomLeft(inset.bottomLeft())
+        else:  # the middle of the screen if location is not recognized
+            box.moveCenter(area.center())
+            if location == "topMiddle":
+                box.moveTop(area.top() + self.TOP_OFFSET)
 
-        self.move(point)
+        self.move(box.topLeft())
 
     def setText(
         self,
         string,
-        fontColor="white",
+        fontColor=None,
         background=None,
-        fontSize=5,
+        fontSize=4,
     ) -> None:
         """Set the text to be displayed with the specified alignment unless overridden by HTML.
 
         Parameters:
             string (str): The text or HTML content to display.
-            fontColor (str): The text color.
-            background (bool/float/str/None): Optional inline override for
-                the label background. ``None`` (default) leaves the uitk
-                theme styling in place. ``True`` uses default dark gray at
-                100% opacity; ``False`` / ``0`` forces transparent; a
-                ``float`` 0–1 sets opacity on the default dark gray;
-                a CSS color ``str`` is used verbatim. Override is applied
-                to the inner ``qt_msgbox_label`` directly so the host
-                MessageBox's themed QSS is preserved.
-            fontSize (int): The font size of the text.
+            fontColor (str): The text color; ``None`` is the theme's.
+            background (bool/float/str/None): The card's ground for this
+                message. ``None`` (default) is the theme's. ``True`` is an
+                opaque dark gray; ``False`` / ``0`` shows the words alone;
+                a ``float`` 0-1 sets the gray's opacity; a CSS color ``str``
+                is used verbatim.
+            fontSize (int): The HTML font size (3 is the widget's own).
         """
         s = RichTextFormatter.format(
-            string, align=self.align, font_color=fontColor, font_size=fontSize
+            string,
+            align=self.align,
+            font_color=fontColor,
+            font_size=fontSize,
+            link_color=self._theme and StyleSheet.link_color(self),
         )
         super().setText(s)
+        if background != self._background:
+            self._background = background
+            self._apply_theme()
         # A reused, still-showing box gets no showEvent from show(): time and
         # place the new text here, or it inherits what was left of the old
         # one's time and grows off-center from the old one's position.
         if self.isVisible():
+            self._tighten()
             self._present()
 
-        if background is None:
-            return  # Theme handles styling.
+    def _lay_out(self) -> None:
+        """Set the card's margins on Qt's own layout, which starts with an
+        indent meant for an icon."""
+        prompt = bool(self.buttons())
+        layout = self.layout()
+        layout.setContentsMargins(*(self.PROMPT_MARGINS if prompt else self.TOAST_MARGINS))
+        layout.setVerticalSpacing(self.BUTTON_GAP if prompt else 0)
+        if (
+            self.icon() == QtWidgets.QMessageBox.NoIcon
+            and _LayoutItems.widget_at_position(layout, 0, 0) is None
+        ):
+            indent = layout.itemAtPosition(0, 0)  # itemAt on purpose: a spacer
+            if indent is not None and indent.spacerItem():
+                indent.spacerItem().changeSize(0, 0)
+                layout.setHorizontalSpacing(0)
+        # The row would shrink to its buttons' least width and crop their labels.
+        for button in self.buttons():
+            button.ensurePolished()
+            button.setMinimumWidth(button.sizeHint().width())
+        # The message takes the width, or the empty indent shares it.
+        column = layout.getItemPosition(layout.indexOf(self._label))[1]
+        layout.setColumnStretch(column, 1)
+        layout.invalidate()
 
-        # Inline override -- apply to the inner label, not to ``self``.
-        # ``self.setStyleSheet`` would replace the themed QSS entirely;
-        # the label-scoped override layers on top without disturbing it.
-        label = self.findChild(QtWidgets.QLabel, "qt_msgbox_label")
-        if label is None:
+    def _tighten(self) -> None:
+        """Narrow a wrapped message to the width its lines need: Qt gives each
+        one the full width it may have, which leaves a word alone on the last
+        line and nothing beside it."""
+        label = self._label
+        if not label.wordWrap():
             return
-        bg_css = RichTextFormatter.resolve_background(background)
-        if bg_css:
-            label.setStyleSheet(f"background-color: {bg_css}; padding: 8px;")
-        else:
-            label.setStyleSheet("background-color: transparent; padding: 8px;")
+        self.layout().activate()
+        widest = label.width()
+        height = label.heightForWidth(widest)
+        spare = self.width() - self.layout().totalMinimumSize().width()
+        low, high = max(widest - spare, label.minimumSizeHint().width()), widest
+        while low < high:
+            middle = (low + high) // 2
+            if label.heightForWidth(middle) <= height:
+                high = middle
+            else:
+                low = middle + 1
+        self.setFixedSize(self.width() - (widest - high), self.height())
+
+    def event(self, event):
+        handled = super().event(event)
+        if event.type() == QtCore.QEvent.LayoutRequest and self.isVisible():
+            self._tighten()  # Qt has just sized the box again
+        return handled
 
     def autoClose(self):
         # Only a buttonless box closes itself. Asked of buttons(), not
@@ -358,14 +437,63 @@ class MessageBox(QtWidgets.QMessageBox, AttributesMixin):
         if not self.buttons():
             self.accept()
 
+    def _fade_away(self) -> None:
+        """Close the box as its time runs out, fading where a window can."""
+        if not Bootstrap.fades_windows():
+            self.autoClose()
+            return
+        if self._fade is None:
+            self._fade = QtCore.QPropertyAnimation(self, b"windowOpacity", self)
+            self._fade.setDuration(self.FADE_MS)
+            self._fade.setStartValue(1.0)
+            self._fade.setEndValue(0.0)
+            self._fade.finished.connect(self.autoClose)
+        self._fade.start()
+
+    def _end_fade(self) -> None:
+        """Stop a fade under way: the box is wanted again, or gone."""
+        if self._fade is not None:
+            self._fade.stop()
+            self.setWindowOpacity(1.0)
+
     def showEvent(self, event):
+        self._lay_out()
+        super().showEvent(event)  # Qt sizes the box to its message here
+        self._tighten()
         self._present()
-        super().showEvent(event)
 
     def hideEvent(self, event):
         # Stop the timer when the MessageBox is hidden
         self.menu_timer.stop()
+        self._end_fade()
         super().hideEvent(event)
+
+    def enterEvent(self, event):
+        """Hold a toast the pointer comes to: it is being read."""
+        if not self._under_pointer:
+            self.menu_timer.stop()
+            self._end_fade()
+        super().enterEvent(event)
+
+    def leaveEvent(self, event):
+        self._under_pointer = False
+        if self.isVisible():
+            self._start_countdown()
+        super().leaveEvent(event)
+
+    def mouseReleaseEvent(self, event):
+        """A click sends a toast away; a prompt waits for its buttons."""
+        super().mouseReleaseEvent(event)
+        if event.button() == QtCore.Qt.LeftButton:
+            self.autoClose()
+
+    def keyPressEvent(self, event):
+        """Esc leaves a prompt Qt would not let go of, having found no button
+        in it that means no: unanswered, so :meth:`exec_` returns ``None``."""
+        super().keyPressEvent(event)
+        if event.matches(QtGui.QKeySequence.Cancel) and self.isVisible():
+            self._answered = False
+            self.reject()
 
     def as_prompt(self):
         """Re-flag this box as an interactive prompt rather than a toast.
@@ -383,15 +511,21 @@ class MessageBox(QtWidgets.QMessageBox, AttributesMixin):
         # is applied FIRST here and in __init__.
         self.setWindowModality(QtCore.Qt.ApplicationModal)
         self.setWindowFlags(self._PROMPT_FLAGS)
+        self.card_movable = True
         return self
 
     def exec_(self):
+        """Ask, and answer with the clicked button's name or label; ``None``
+        when the prompt was left unanswered."""
         # A modal prompt needs focus and needs to be findable; the toast flags
         # set in __init__ deny both. See _PROMPT_FLAGS.
         self.as_prompt()
 
         # Call the original exec_ method and store the result
+        self._answered = True
         resultEnum = super().exec_()
+        if not self._answered:
+            return None
 
         # A labeled button answers with its label. Asked FIRST: Qt returns an
         # opaque index for a non-standard button, which could collide with a

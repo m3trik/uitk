@@ -33,7 +33,7 @@ class _PresetWidgetScope:
         - ``"auto"`` (default): legacy implicit resolution — explicit list, else
           the *parent* menu's items, else the parent window's registered set.
           Preserves prior behavior for every existing caller.
-        - ``"menu"``: force the parent menu's ``get_items()`` (today's
+        - ``"menu"``: force the parent menu's ``get_fields()`` (today's
           ``add_presets`` behavior, made explicit).
         - ``"window"``: capture the owning ``MainWindow``'s registered widgets
           (``restore_state=True``), regardless of where the manager's *parent*
@@ -127,7 +127,7 @@ class _PresetWidgetScope:
         The source set is chosen by :attr:`scope`:
 
         - ``"explicit"`` — the constructor / ``setup()`` widget list.
-        - ``"menu"`` — the parent menu's ``get_items()`` (only value-bearing).
+        - ``"menu"`` — the parent menu's ``get_fields()`` (only value-bearing).
         - ``"window"`` — the owning ``MainWindow``'s registered, ``restore_state``
           widgets (resolved even when the manager's *parent* is a menu).
         - ``"auto"`` (default) — legacy order: explicit list, else menu items,
@@ -136,22 +136,45 @@ class _PresetWidgetScope:
         The source is then filtered by the always-excluded instance set
         (``_excluded_widgets`` — e.g. the preset combo), the name-based exclude
         denylist, and the include allowlist (see :meth:`exclude` / :meth:`include`).
+        Each field left brings the named toggles of its option box
+        (:meth:`_named_options`), which the same name filters reach.
 
         Parameters:
             scope: An optional container widget to further limit a window-scoped
                 search to that subtree.
 
         Returns:
-            A set of widgets.
+            A set of widgets, and of the options that stand with them.
         """
-        candidates = self._scope_candidates(scope)
-        return {
+        fields = {
             w
-            for w in candidates
+            for w in self._scope_candidates(scope)
             if w.objectName()
             and w not in self._excluded_widgets
             and self._passes_filters(w.objectName())
         }
+        return fields | {
+            option
+            for field in fields
+            for option in self._named_options(field)
+            if self._passes_filters(option.objectName())
+        }
+
+    @staticmethod
+    def _named_options(field: QtWidgets.QWidget) -> list:
+        """*field*'s option-box options that hold a value under a name of their own.
+
+        Such an option answers the value protocol (``state_value``) and was given
+        an ``objectName`` (``set_toggle(name=)``): it reads, writes and reports a
+        change as a widget does. An unnamed one is its own store's alone. Reached
+        through the cached manager, since ``option_box`` makes one on first access.
+        """
+        manager = getattr(field, "_option_box_manager", None)
+        return [
+            option
+            for option in (manager.get_options() if manager is not None else ())
+            if option.objectName() and callable(getattr(option, "state_value", None))
+        ]
 
     def _scope_candidates(
         self, scope: Optional[QtWidgets.QWidget]
@@ -185,11 +208,16 @@ class _PresetWidgetScope:
         return self._window_candidates(scope, value_only=False)
 
     def _menu_candidates(self) -> Set[QtWidgets.QWidget]:
-        """Value-bearing items of the parent menu (empty if parent isn't a menu)."""
+        """Value-bearing fields of the parent menu (empty if parent isn't a menu).
+
+        Its ``get_fields()``, where it has one: ``get_items()`` answers the grid,
+        where a container stands in for a field with an option box, and for a row.
+        """
         parent = self.parent
         if not hasattr(parent, "get_items"):
             return set()
-        return {w for w in parent.get_items() if self._get_widget_value(w) is not None}
+        fields = getattr(parent, "get_fields", parent.get_items)()
+        return {w for w in fields if self._get_widget_value(w) is not None}
 
     def _window_candidates(
         self, scope: Optional[QtWidgets.QWidget], value_only: bool
@@ -307,7 +335,10 @@ class _PresetWidgetScope:
 
     @staticmethod
     def _get_plain_widget_value(widget: QtWidgets.QWidget) -> Any:
-        """Read the current value from a standard Qt widget."""
+        """Read the current value from a standard Qt widget, or from whatever
+        names its own (the ``state_value`` protocol)."""
+        if callable(getattr(widget, "state_value", None)):
+            return widget.state_value()
         if isinstance(widget, (QtWidgets.QCheckBox, QtWidgets.QRadioButton)):
             return widget.isChecked()
         elif isinstance(widget, (QtWidgets.QSpinBox, QtWidgets.QDoubleSpinBox)):
@@ -324,8 +355,11 @@ class _PresetWidgetScope:
         return None
 
     @staticmethod
-    def _set_plain_widget_value(widget: QtWidgets.QWidget, value: Any) -> None:
-        """Set a value on a standard Qt widget."""
+    def _set_plain_widget_value(widget: QtWidgets.QWidget, value: Any) -> Any:
+        """Set a value on a standard Qt widget, or on whatever names its own
+        (``set_state_value``, whose ``False`` refuses *value*)."""
+        if callable(getattr(widget, "set_state_value", None)):
+            return widget.set_state_value(value)
         if isinstance(widget, (QtWidgets.QCheckBox, QtWidgets.QRadioButton)):
             widget.setChecked(value)
         elif isinstance(widget, (QtWidgets.QSpinBox, QtWidgets.QDoubleSpinBox)):
@@ -357,6 +391,9 @@ class _PresetWidgetScope:
                         return sig
             except Exception:
                 pass
+        own = getattr(widget, "state_signal", None)
+        if own:
+            return getattr(widget, own, None)
         # Fall back to a type-based mapping for plain Qt widgets.
         for cls, attr in (
             (QtWidgets.QCheckBox, "stateChanged"),

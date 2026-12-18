@@ -12,6 +12,7 @@ Run standalone: python -m tests.test_cursor_manager
 
 import gc
 import unittest
+from unittest import mock
 import weakref
 
 from conftest import QtBaseTestCase, setup_qt_application
@@ -21,6 +22,7 @@ app = setup_qt_application()
 
 from qtpy import QtWidgets, QtCore, QtGui
 
+from uitk.widgets._layout_items import _LayoutItems
 from uitk.managers.cursor_manager import (
     CursorManager,
     OverrideCursorGuard,
@@ -571,6 +573,190 @@ class TestHealHover(QtBaseTestCase):
     def test_unshown_widget_is_a_noop(self):
         w = self.track_widget(QtWidgets.QWidget())
         self.assertFalse(CursorManager.heal_hover(w, QtCore.QPoint(0, 0)))
+
+    def test_the_events_buttons_overrule_a_belief_qt_never_corrected(self):
+        """A release Qt never saw leaves it believing the button is held;
+        the input event's own buttons say whether it really is."""
+        window, child = self._shown()
+        pos = child.mapToGlobal(child.rect().center())
+        held = QtCore.Qt.LeftButton
+        with mock.patch.object(
+            QtWidgets.QApplication, "mouseButtons", return_value=held
+        ):
+            self.assertFalse(CursorManager.heal_hover(child, pos))
+            self.assertTrue(
+                CursorManager.heal_hover(child, pos, buttons=QtCore.Qt.NoButton)
+            )
+        self.assertTrue(child.underMouse())
+
+    def test_a_held_button_in_the_event_is_left_alone(self):
+        window, child = self._shown()
+        pos = child.mapToGlobal(child.rect().center())
+        self.assertFalse(
+            CursorManager.heal_hover(child, pos, buttons=QtCore.Qt.LeftButton)
+        )
+        self.assertFalse(child.underMouse())
+
+
+# =============================================================================
+# keep_hover_live
+# =============================================================================
+class TestKeepHoverLive(QtBaseTestCase):
+    """The watch on a widget's ``QWindow`` repairs a stale button-down that
+    starves every widget of Enter, and stays out of Qt's way otherwise.
+    Moves are sent to the ``QWindow`` the way the OS reports them."""
+
+    def _shown(self):
+        window = self.track_widget(QtWidgets.QWidget())
+        window.setWindowFlags(QtCore.Qt.Window | QtCore.Qt.FramelessWindowHint)
+        layout = QtWidgets.QVBoxLayout(window)
+        layout.setContentsMargins(0, 0, 0, 0)
+        target = QtWidgets.QLabel("hover me", parent=window)
+        target.setCursor(QtCore.Qt.OpenHandCursor)
+        target.setFixedHeight(30)
+        CursorManager.keep_hover_live(target)
+        body = QtWidgets.QLabel("body", parent=window)
+        body.setFixedHeight(60)
+        layout.addWidget(target)
+        layout.addWidget(body)
+        window.setGeometry(100, 100, 200, 100)
+        window.show()
+        self.qtest().qWaitForWindowExposed(window)
+        return window, target, body
+
+    def _strand_a_press(self):
+        """A press seen by a widget window whose release a non-widget window
+        took: Qt's button-down widget is left pointing at the pressed one."""
+        QTest = self.qtest()
+        other = self.track_widget(QtWidgets.QPushButton("pressed elsewhere"))
+        other.setWindowFlags(QtCore.Qt.Window | QtCore.Qt.FramelessWindowHint)
+        other.setGeometry(400, 100, 120, 40)
+        other.show()
+        QTest.qWaitForWindowExposed(other)
+        foreign = QtGui.QWindow()
+        foreign.setGeometry(700, 100, 50, 50)
+        foreign.show()
+        QTest.qWaitForWindowExposed(foreign)
+        self.addCleanup(foreign.destroy)
+        QTest.mousePress(
+            other.windowHandle(),
+            QtCore.Qt.LeftButton,
+            QtCore.Qt.NoModifier,
+            QtCore.QPoint(10, 10),
+        )
+        QTest.mouseRelease(foreign, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier)
+        QtWidgets.QApplication.processEvents()
+
+    @staticmethod
+    def _move(window, widget, dx=0):
+        local = QtCore.QPointF(
+            widget.mapTo(window, widget.rect().center() + QtCore.QPoint(dx, 0))
+        )
+        glob = QtCore.QPointF(window.mapToGlobal(local.toPoint()))
+        QtCore.QCoreApplication.sendEvent(
+            window.windowHandle(),
+            QtGui.QMouseEvent(
+                QtCore.QEvent.MouseMove,
+                local,
+                local,
+                glob,
+                QtCore.Qt.NoButton,
+                QtCore.Qt.NoButton,
+                QtCore.Qt.NoModifier,
+            ),
+        )
+        QtWidgets.QApplication.processEvents()
+
+    def _hover(self, window, target, moves=3):
+        self._move(window, _LayoutItems.widget_at(target.parentWidget().layout(), 1))
+        for dx in range(moves):
+            self._move(window, target, dx * 3)
+
+    @staticmethod
+    def _watches(target):
+        return target.findChildren(QtCore.QObject, "uitk_hover_watch")
+
+    def test_a_stranded_press_no_longer_starves_the_widget(self):
+        window, target, body = self._shown()
+        self._strand_a_press()
+        self._hover(window, target)
+        self.assertTrue(target.underMouse())
+        self.assertEqual(
+            window.windowHandle().cursor().shape(), QtCore.Qt.OpenHandCursor
+        )
+
+    def test_one_watch_however_often_it_is_asked(self):
+        window, target, body = self._shown()
+        CursorManager.keep_hover_live(target)
+        CursorManager.keep_hover_live(target)
+        self.assertEqual(len(self._watches(target)), 1)
+
+    def test_it_follows_a_recreated_window(self):
+        window, target, body = self._shown()
+        window.setWindowFlags(
+            QtCore.Qt.Tool | QtCore.Qt.FramelessWindowHint
+        )  # re-creates the native window
+        window.show()
+        self.qtest().qWaitForWindowExposed(window)
+        self._strand_a_press()
+        self._hover(window, target)
+        self.assertTrue(target.underMouse())
+
+    def test_a_healthy_hover_is_never_repaired(self):
+        window, target, body = self._shown()
+        with mock.patch.object(
+            CursorManager, "heal_hover", autospec=True, return_value=True
+        ) as heal:
+            self._hover(window, target, moves=5)
+        heal.assert_not_called()
+        self.assertTrue(target.underMouse())
+
+    def test_one_repair_per_visit(self):
+        """A repair that cannot take is not retried on every move."""
+        window, target, body = self._shown()
+        self._strand_a_press()
+        with mock.patch.object(
+            CursorManager, "heal_hover", autospec=True, return_value=True
+        ) as heal:
+            self._hover(window, target, moves=8)
+        self.assertEqual(heal.call_count, 1)
+
+    def test_an_open_popup_is_left_to_qt(self):
+        """While a popup is open Qt withholds Enter from other windows on
+        purpose."""
+        window, target, body = self._shown()
+        self._strand_a_press()
+        combo = self.track_widget(QtWidgets.QComboBox())
+        combo.addItems(["a", "b"])
+        combo.setGeometry(400, 300, 100, 25)
+        combo.show()
+        self.qtest().qWaitForWindowExposed(combo)
+        combo.showPopup()
+        QtWidgets.QApplication.processEvents()
+        try:
+            self.assertIsNotNone(QtWidgets.QApplication.activePopupWidget())
+            self._hover(window, target)
+            self.assertFalse(target.underMouse())
+        finally:
+            combo.hidePopup()
+            QtWidgets.QApplication.processEvents()
+
+    def test_a_live_grab_is_left_to_qt(self):
+        window, target, body = self._shown()
+        self._strand_a_press()
+        grabber = self.track_widget(QtWidgets.QWidget())
+        grabber.grabMouse()
+        try:
+            self._hover(window, target)
+            self.assertFalse(target.underMouse())
+        finally:
+            grabber.releaseMouse()
+
+    def test_the_size_grip_keeps_its_hover_live(self):
+        from uitk.widgets.mixins.size_grip import CornerSizeGrip
+
+        grip = self.track_widget(CornerSizeGrip())
+        self.assertEqual(len(self._watches(grip)), 1)
 
 
 if __name__ == "__main__":

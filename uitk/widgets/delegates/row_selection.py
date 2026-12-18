@@ -22,7 +22,7 @@ after the view is fully configured.  Works on ``QTableView``,
 """
 from __future__ import annotations
 
-from qtpy import QtGui, QtWidgets
+from qtpy import QtCore, QtGui, QtWidgets
 
 
 class RowSelectionBorderDelegate(QtWidgets.QStyledItemDelegate):
@@ -54,9 +54,32 @@ class RowSelectionBorderDelegate(QtWidgets.QStyledItemDelegate):
         is_selected, opt = self._make_unselected_option(option, index)
         widget = opt.widget
         style = widget.style() if widget else QtWidgets.QApplication.style()
+        # The cell's own background first: the stylesheet style would drop it.
+        if self.fill_cell_background(painter, option.rect, index):
+            opt.backgroundBrush = QtGui.QBrush()
         style.drawControl(QtWidgets.QStyle.CE_ItemViewItem, opt, painter, widget)
         if is_selected:
             self.paint_row_selection_border(painter, option, index)
+
+    @staticmethod
+    def fill_cell_background(painter, rect, index):
+        """Paint an item's ``BackgroundRole`` tint into *rect*; ``True`` if it did.
+
+        The stylesheet style's ``CE_ItemViewItem`` drops the item's
+        ``BackgroundRole`` in favor of the QSS ``::item`` rules, so a cell's own
+        background (a state tint, a read-only shade) silently vanishes unless the
+        delegate fills it. Call this *before* ``drawControl`` (and clear
+        ``opt.backgroundBrush`` so the style doesn't double-fill); the style
+        still layers hover / selection over the tint.
+        """
+        brush = index.data(QtCore.Qt.BackgroundRole)
+        if isinstance(brush, QtGui.QBrush) and brush.style() != QtCore.Qt.NoBrush:
+            painter.fillRect(rect, brush)
+            return True
+        if isinstance(brush, QtGui.QColor) and brush.alpha() > 0:
+            painter.fillRect(rect, brush)
+            return True
+        return False
 
     def _make_unselected_option(self, option, index):
         """Return ``(is_selected, opt)`` with ``State_Selected`` cleared.

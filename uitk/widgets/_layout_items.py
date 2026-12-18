@@ -57,6 +57,18 @@ class _LayoutItems:
                     indexed[index] = child
         return indexed
 
+    @staticmethod
+    def unwrap(widget: QtWidgets.QWidget) -> QtWidgets.QWidget:
+        """The widget a layout slot stands for, seen through an option-box wrap.
+
+        ``OptionBox.wrap`` stands its container in for the widget in the layout
+        (the widget becomes the container's child), so a walk that means the
+        widget looks through the container. Any other widget is returned as it is.
+        """
+        box = getattr(widget, "_option_box", None)
+        wrapped = getattr(box, "wrapped_widget", None)
+        return wrapped if wrapped is not None else widget
+
     @classmethod
     def widgets(cls, layout: QtWidgets.QLayout) -> List[QtWidgets.QWidget]:
         """The widgets *layout* itself holds, in layout order.

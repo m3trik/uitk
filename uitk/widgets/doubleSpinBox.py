@@ -47,7 +47,7 @@ class DoubleSpinBox(
 
     def textFromValue(self, value: float) -> str:
         """Format the text displayed in the spin box, removing trailing zeros and unnecessary decimal points."""
-        return "{:g}".format(value)
+        return self._number_text(value)
 
 
 # ----------------------------------------------------------------------------

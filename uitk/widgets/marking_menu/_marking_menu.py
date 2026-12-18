@@ -63,6 +63,14 @@ class MarkingMenu(
                 plain Qt app: its main window, its activation-key half, its mouse, how
                 its windows stack, its UI handler (see ``marking_menu_host.py``). Omitted,
                 :class:`PureMarkingMenuHost` -- the plain-Qt answers.
+        protect (str): How the shortcut editor guards what keeps this menu reachable:
+                ``"refuse"`` (the default) or ``"warn"``; ``None`` guards nothing.
+                Covers the activation key (never cleared, never taken by another
+                shortcut) and the *keep_reachable* menus.
+        keep_reachable (dict or iterable): Start menus some chord must always open:
+                ``{"main#startmenu": "Settings opens from it."}`` (the reason is
+                shown when a change is blocked) or just the names. The way back to
+                where a person edits these bindings, so no edit locks them out.
         log_level (int): Determines the level of logging messages. Defaults to logging.WARNING. Accepts standard Python logging module levels: DEBUG, INFO, WARNING, ERROR, CRITICAL.
 
     The class is assembled from one part per concept, each a mixin module in
@@ -119,6 +127,8 @@ class MarkingMenu(
         preload: bool = False,
         context_tags=None,
         host=None,
+        protect: Optional[str] = "refuse",
+        keep_reachable=(),
         **kwargs,
     ):
         """ """
@@ -139,6 +149,8 @@ class MarkingMenu(
         self._activation_key_held = False
         self._initial_bindings = bindings  # Store for after sb is set up
         self._default_bindings = bindings  # Public-facing copy of the original defaults
+        self._protect = protect
+        self._keep_reachable = self._reachable_menus(keep_reachable)
         self._standalone_suppress = (
             False  # Prevents reshow after standalone window opened
         )
@@ -207,16 +219,9 @@ class MarkingMenu(
             if ui_paths:
                 UiCompiler.precompile_async(*ui_paths)
 
-        # Initialize bindings: explicit arg > stored > empty. The store is
-        # namespaced per host context (see _bindings_store) so Maya/Blender don't
-        # clobber each other's chords in the shared QSettings backend.
-        if self._initial_bindings:
-            to_persist = self._reconcile_bindings(
-                self._initial_bindings,
-                self._bindings_store.get(None),
-            )
-            if to_persist is not None:
-                self._bindings_store.set(to_persist)
+        # Initialize bindings: the shipped table on the user's chosen key, merged
+        # with what is stored (see _seed_bindings).
+        self._seed_bindings()
 
         # Register callback to rebuild bindings when they change
         self._bindings_store.changed.connect(self._build_bindings)

@@ -358,11 +358,10 @@ class Header(
 
         self.setLayout(self.container_layout)
         self.setCursor(QtGui.QCursor(QtCore.Qt.OpenHandCursor))
-        # HoverMove is the hook for the stale-hover heal (see event()). Hover
-        # events need no mouse tracking and never propagate to the parent —
-        # a tracked MouseMove would, and would flood the marking menu's hover
-        # tracker with button-less moves.
-        self.setAttribute(QtCore.Qt.WA_Hover, True)
+        # The hand must survive a release Qt lost elsewhere (the "header loses
+        # its hand after some use" report): see CursorManager.keep_hover_live.
+        CursorManager.keep_hover_live(self)
+        self.setAttribute(QtCore.Qt.WA_Hover, True)  # the QSS Header:hover rule
         self._dragging = False  # a press that has moved far enough to drag
         self._drag_guard = None  # a _DragRescaleGuard while a drag moves the window
 
@@ -1578,15 +1577,6 @@ class Header(
         if event.button() == QtCore.Qt.LeftButton:
             self.__mousePressPos = event.globalPos()
         super().mousePressEvent(event)
-
-    def event(self, event):
-        # A hover move is proof the pointer is over the header. If Qt still
-        # says it is not, its enter/leave bookkeeping is stale and the open
-        # hand set in __init__ never applies (the "cursor never changes until
-        # I click somewhere" report) — re-dispatch the Enter so it does.
-        if event.type() == QtCore.QEvent.HoverMove and self.__mousePressPos is None:
-            CursorManager.heal_hover(self, event.globalPosition().toPoint())
-        return super().event(event)
 
     def mouseMoveEvent(self, event):
         """Handle the mouse move event."""

@@ -644,6 +644,7 @@ class OptionBox:
                     margin=self._ICON_MARGIN,
                     color=pinned,
                     auto_theme=pinned is None,
+                    token=info.get("token") if info else None,
                 )
             elif not w.icon().isNull():
                 extent = IconManager.fit_size(h, margin=self._ICON_MARGIN)
@@ -693,6 +694,13 @@ class OptionBox:
 
         # Allow downstream code to find the originating widget if needed
         option_widget.option_host = host
+
+        # Beside a button that lights under the pointer (a footer's), so does
+        # its option's.
+        from uitk.managers.icon_manager import IconManager
+
+        if IconManager.lights_on_hover(host):
+            IconManager.light_on_hover(option_widget)
 
     def _wire_option_widget(self, option_widget, option, container):
         """Wire up an option widget with naming, context, and callbacks."""

@@ -137,6 +137,10 @@ class StyleSheet(QtCore.QObject, ptk.LoggingMixin):
             "INDICATOR_BORDER": "rgb(40,40,40)",
             "BORDER_W": "1px",
             "RADIUS": "4px",
+            # A dialog card's (message boxes, quick input): a top-level popup
+            # on MENU_BACKGROUND, so its edge is its own, whatever BORDER_W says.
+            "DIALOG_BORDER": "rgb(40,40,40)",
+            "DIALOG_RADIUS": "6px",
             # Metrics (layout, themeable)
             "COMBOBOX_ITEM_HEIGHT": "19px",  # min row height of popup items
             "TEXT_INSET": "2px",  # horizontal text inset shared by labels/inputs
@@ -146,9 +150,8 @@ class StyleSheet(QtCore.QObject, ptk.LoggingMixin):
             # Status (input feedback)
             **_ActionTokens.for_theme("light"),
             # Misc (Python-consumed)
-            "ICON_COLOR": "rgb(220,220,220)",
+            "ICON_COLOR": "rgb(255,255,255)",
             "LINK_COLOR": "rgb(130,170,210)",
-            "LINK_VISITED_COLOR": "rgb(160,150,190)",
             # Blur the desktop seen through a translucent WINDOW_BACKGROUND
             # ("on"/"off"): frosted glass rather than see-through. Top-level
             # windows (and the popup menus they open) only, where the desktop
@@ -197,6 +200,8 @@ class StyleSheet(QtCore.QObject, ptk.LoggingMixin):
             "INDICATOR_BORDER": "rgb(130,130,130)",
             "BORDER_W": "0px",  # Dark theme defaults borderless for a softer look.
             "RADIUS": "1px",
+            "DIALOG_BORDER": "rgb(78,78,78)",
+            "DIALOG_RADIUS": "6px",
             # Metrics (layout, themeable)
             "COMBOBOX_ITEM_HEIGHT": "19px",  # min row height of popup items
             "TEXT_INSET": "2px",  # horizontal text inset shared by labels/inputs
@@ -208,7 +213,6 @@ class StyleSheet(QtCore.QObject, ptk.LoggingMixin):
             # Misc (Python-consumed)
             "ICON_COLOR": "rgb(220,220,220)",
             "LINK_COLOR": "rgb(130,170,210)",
-            "LINK_VISITED_COLOR": "rgb(160,150,190)",
             "WINDOW_BLUR": "on",
             "WINDOW_BLUR_OPACITY": "60%",
             "WINDOW_SHADOW": "on",
@@ -250,6 +254,8 @@ class StyleSheet(QtCore.QObject, ptk.LoggingMixin):
             "INDICATOR_BORDER": "rgb(255,255,255)",
             "BORDER_W": "1px",
             "RADIUS": "2px",
+            "DIALOG_BORDER": "rgb(255,255,255)",
+            "DIALOG_RADIUS": "4px",
             # Metrics (layout, themeable)
             "COMBOBOX_ITEM_HEIGHT": "22px",  # larger hit target
             "TEXT_INSET": "3px",
@@ -261,7 +267,6 @@ class StyleSheet(QtCore.QObject, ptk.LoggingMixin):
             # Misc (Python-consumed)
             "ICON_COLOR": "rgb(255,255,255)",
             "LINK_COLOR": "rgb(77,166,255)",
-            "LINK_VISITED_COLOR": "rgb(204,153,255)",
             "WINDOW_BLUR": "off",  # opaque surfaces: nothing shows through to blur
             "WINDOW_BLUR_OPACITY": "100%",
             # Separation here is the white outline every surface wears; a
@@ -283,13 +288,30 @@ class StyleSheet(QtCore.QObject, ptk.LoggingMixin):
     # Internal: not exposed via ``themes`` / ``get_variables`` / ``set_variable``.
     # ``PANEL_BACKGROUND`` is also tinted: its ``_TINT`` is the slider handle's
     # resting color, a hair brighter than the panel so the knob reads as grabbable.
-    _tint_sources = ("BUTTON_HOVER", "BUTTON_CHECKED", "PANEL_BACKGROUND")
+    # ``WIDGET_BACKGROUND_HOVER``'s is a dialog card's hovered button, which rests
+    # on the plain one.
+    _tint_sources = (
+        "BUTTON_HOVER",
+        "BUTTON_CHECKED",
+        "PANEL_BACKGROUND",
+        "WIDGET_BACKGROUND_HOVER",
+    )
     _derived_token_suffixes = ("_TINT",)
     # Derived tokens with explicit (non-suffix) names — kept separate because
     # their names share suffixes (``_BACKGROUND``) with real exposed tokens.
     # ``WINDOW_FILL`` is WINDOW_BACKGROUND as a window paints it: thinned to
     # WINDOW_BLUR_OPACITY while the desktop behind it blurs.
-    _derived_token_names = ("DISABLED_CHECKED_BACKGROUND", "WINDOW_FILL")
+    # The glyph of a switch: ``ICON_CHECKED`` while on, the check color made
+    # readable on the button's ground (:meth:`readable`); ``ICON_OFF`` while off,
+    # the ground lifted toward the icon color (:attr:`_icon_off_mix`), so it
+    # stays dim whatever the theme, the icon color or an override of either.
+    _derived_token_names = (
+        "DISABLED_CHECKED_BACKGROUND",
+        "WINDOW_FILL",
+        "ICON_CHECKED",
+        "ICON_OFF",
+    )
+    _icon_off_mix = 0.45
     # Disabled-but-checked background: the disabled background nudged a little
     # toward the checked accent, so a checked toggle that's been disabled reads
     # as *disabled with a hint of checked* rather than fully active.
@@ -403,7 +425,8 @@ class StyleSheet(QtCore.QObject, ptk.LoggingMixin):
         track the resolved sources (base + global overrides + widget overrides
         + kwargs): the ``<NAME>_TINT`` hover companions,
         ``DISABLED_CHECKED_BACKGROUND`` (disabled bg nudged toward the checked
-        accent — see :attr:`_disabled_checked_mix`), and ``WINDOW_FILL``
+        accent — see :attr:`_disabled_checked_mix`), ``ICON_CHECKED`` and
+        ``ICON_OFF`` (see :attr:`_derived_token_names`), and ``WINDOW_FILL``
         (WINDOW_BACKGROUND at WINDOW_BLUR_OPACITY of its alpha while the
         theme blurs on a desktop that can; as authored otherwise).
         """
@@ -417,6 +440,11 @@ class StyleSheet(QtCore.QObject, ptk.LoggingMixin):
             theme_vars["DISABLED_CHECKED_BACKGROUND"] = cls._blend(
                 disabled, checked, cls._disabled_checked_mix
             )
+        icon, ground = theme_vars.get("ICON_COLOR"), theme_vars.get("WIDGET_BACKGROUND")
+        if checked and ground:
+            theme_vars["ICON_CHECKED"] = cls.readable(checked, ground)
+        if icon and ground:
+            theme_vars["ICON_OFF"] = cls._blend(ground, icon, cls._icon_off_mix)
         fill = theme_vars.get("WINDOW_BACKGROUND")
         if fill is not None:
             if cls.is_on(theme_vars.get("WINDOW_BLUR")) and Bootstrap.blurs():
@@ -501,9 +529,112 @@ class StyleSheet(QtCore.QObject, ptk.LoggingMixin):
                 kwargs = cls._widget_configs.get(w, {}).get("kwargs", {})
                 if name in kwargs:
                     return str(kwargs[name]) or default
+                if cls._is_derived_token(name):
+                    value = cls._derived_value(name, cls._widget_themes[w], w, kwargs)
+                    return value or default
                 return cls.get_variable(name, cls._widget_themes[w], w) or default
             w = w.parent() if hasattr(w, "parent") else None
         return default
+
+    @classmethod
+    def _derived_value(cls, name: str, theme: str, widget=None, kwargs=None) -> str:
+        """Derived token *name* as :meth:`set` assembles it for *theme*: from
+        the theme, its overrides, *widget*'s and the per-call *kwargs*."""
+        cls._ensure_settings_loaded()
+        theme_vars = cls.themes.get(theme, {}).copy()
+        theme_vars.update(cls._global_overrides.get(theme, {}))
+        if widget is not None and widget in cls._widget_overrides:
+            theme_vars.update(cls._widget_overrides[widget])
+        for k, v in (kwargs or {}).items():
+            if k in theme_vars:
+                theme_vars[k] = str(v)
+        cls._derive_internal_vars(theme_vars)
+        return theme_vars.get(name, "")
+
+    #: The least contrast a glyph keeps against the ground it is drawn on:
+    #: WCAG 2.1's for graphics (1.4.11).
+    GLYPH_CONTRAST = 3.0
+
+    @classmethod
+    def readable(cls, color: str, ground: str, contrast: float = None) -> str:
+        """*color* as a glyph drawn on *ground* wears it.
+
+        The color itself where it stands *contrast* off the ground (default
+        :attr:`GLYPH_CONTRAST`); else blended toward white or black, whichever
+        gets there sooner, just far enough. An accent made to be a fill under
+        white text (``BUTTON_CHECKED``) can sit so near the ground's lightness
+        that as a glyph it vanishes. The shorter way keeps most of its hue, and on
+        a mid-gray ground it is the dark way, away from the light glyphs beside
+        it, which the light way would turn it into.
+
+        Parameters:
+            color: Any form :meth:`_parse_color` reads.
+            ground: The color the glyph is drawn on.
+            contrast: The ratio to reach (WCAG 2.1).
+
+        Returns:
+            ``#rrggbb``, or *color* as given where either is no color.
+        """
+        rgb, back = cls._parse_color(color or ""), cls._parse_color(ground or "")
+        if not rgb or not back:
+            return color
+        floor = cls.GLYPH_CONTRAST if contrast is None else contrast
+        rgb = rgb[:3]
+        if cls._contrast(rgb, back) < floor:
+            steps = [
+                tuple(round(c + (e - c) * step / 40) for c in rgb)
+                for step in range(1, 41)
+                for e in (0, 255)
+            ]
+            rgb = next(
+                (s for s in steps if cls._contrast(s, back) >= floor),
+                max(steps, key=lambda s: cls._contrast(s, back)),
+            )
+        return "#{:02x}{:02x}{:02x}".format(*rgb)
+
+    @staticmethod
+    def _luminance(rgb) -> float:
+        """WCAG 2.1's relative luminance of an ``(r, g, b)`` in 0-255."""
+
+        def linear(c):
+            c /= 255
+            return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+
+        r, g, b = (linear(c) for c in rgb[:3])
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+    @classmethod
+    def _contrast(cls, a, b) -> float:
+        """WCAG 2.1's contrast ratio of two colors: ``(r, g, b)`` tuples or any
+        form :meth:`_parse_color` reads; 1.0 where either is none."""
+        a, b = (cls._parse_color(c) if isinstance(c, str) else c for c in (a, b))
+        if not a or not b:
+            return 1.0
+        la, lb = sorted((cls._luminance(a), cls._luminance(b)), reverse=True)
+        return (la + 0.05) / (lb + 0.05)
+
+    @classmethod
+    def theme_of(cls, widget: QtWidgets.QWidget = None, default: str = "dark") -> str:
+        """The theme *widget* or its nearest themed ancestor wears, else
+        *default* -- what a dialog opened from it should wear too."""
+        while widget is not None:
+            if widget in cls._widget_themes:
+                return cls._widget_themes[widget]
+            widget = widget.parent() if hasattr(widget, "parent") else None
+        return default
+
+    @classmethod
+    def link_color(cls, widget: QtWidgets.QWidget = None) -> str:
+        """The ``LINK_COLOR`` of *widget*'s theme, for the HTML it shows.
+
+        Qt gives a link the APPLICATION palette's blue as it parses the HTML:
+        neither a style sheet rule nor the widget's own palette changes it
+        (measured, Qt 6.10), so the color goes into the markup
+        (``RichTextFormatter.format(link_color=)``) or the document's default
+        style sheet.
+        """
+        default = cls.themes["dark"]["LINK_COLOR"]
+        return cls.resolve_variable("LINK_COLOR", widget, default)
 
     #: The style uitk's style sheet draws over, in every host. Qt draws what a
     #: sheet leaves undefined (an unstyled sub-control, a metric, a polish
@@ -555,6 +686,9 @@ class StyleSheet(QtCore.QObject, ptk.LoggingMixin):
     # invisible rectangle, so they cast none.
     _shadowless_classes = ("transparentBgNoBorder", "translucentBgNoBorder")
 
+    # The one style class whose window is rounded (``DIALOG_RADIUS``).
+    _ROUNDED_CLASS = "DialogCard"
+
     @classmethod
     def window_shadow(
         cls, widget: QtWidgets.QWidget
@@ -565,13 +699,13 @@ class StyleSheet(QtCore.QObject, ptk.LoggingMixin):
 
         Read from ``WINDOW_SHADOW`` (on/off), ``WINDOW_SHADOW_SIZE`` (its
         reach in px) and ``WINDOW_SHADOW_OPACITY`` (the black's alpha, in
-        percent). Its corners are square, as every
-        uitk window is (no window rule rounds one; ``RADIUS`` rounds
-        controls): a rounded cut-out under a square, translucent window would
-        leave a sliver of shadow showing through each corner.
+        percent). Its corners are the window's: square, as uitk windows are
+        (``RADIUS`` rounds controls), or ``DIALOG_RADIUS`` round on a dialog
+        card. A cut-out rounder than its window would leave a sliver of shadow
+        showing through each corner.
 
         Returns:
-            ``(QColor, size_px, 0)``, or None for no shadow: it is off, its
+            ``(QColor, size_px, radius_px)``, or None for no shadow: it is off, its
             size or opacity is 0, nothing above *widget* is themed, or
             *widget* wears a surfaceless style class.
         """
@@ -585,7 +719,10 @@ class StyleSheet(QtCore.QObject, ptk.LoggingMixin):
         alpha = min(255, round(opacity * 255 / 100))
         if size <= 0 or alpha <= 0:
             return None
-        return QtGui.QColor(0, 0, 0, alpha), size, 0
+        radius = 0
+        if cls._ROUNDED_CLASS in str(widget.property("class") or "").split():
+            radius = cls._leading_int(cls.resolve_variable("DIALOG_RADIUS", widget))
+        return QtGui.QColor(0, 0, 0, alpha), size, radius
 
     @classmethod
     def cast_shadow(cls, widget: QtWidgets.QWidget) -> bool:
@@ -880,6 +1017,9 @@ class StyleSheet(QtCore.QObject, ptk.LoggingMixin):
         # Check global override for specific theme
         if theme in cls._global_overrides and name in cls._global_overrides[theme]:
             return cls._global_overrides[theme][name]
+
+        if cls._is_derived_token(name):  # made from the others, never stored
+            return cls._derived_value(name, theme, widget)
 
         # Check base theme
         return cls.themes.get(theme, {}).get(name, "")

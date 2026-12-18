@@ -1186,18 +1186,19 @@ class TestSwitchboardLinkSpinboxes(QtBaseTestCase):
         # one propagation round: all three land on 1.0, no runaway
         self.assertEqual([w.value() for w in self.boxes], [1.0, 1.0, 1.0])
 
-    def test_lock_uses_the_channel_box_tints(self):
-        """Locked = desat blue, unlocked = dim gray. NOT ToggleOption's error
-        red — an unlocked field is a normal state, not a fault."""
-        from uitk.switchboard.control_groups import (
-            _LOCK_ACTIVE_COLOR,
-            _LOCK_INACTIVE_COLOR,
-        )
+    def test_a_lock_looks_as_every_switch(self):
+        """Locked = the theme's check color, unlocked = its off shade, as every
+        toggle: no colors of its own."""
+        from uitk.managers.icon_manager import IconManager
 
         self.sb.link_spinboxes(self.ui, "s000-2", settings_key=False)
         opt = self._toggle(self.boxes[0])
-        self.assertEqual(opt._active_color, _LOCK_ACTIVE_COLOR)
-        self.assertEqual(opt._disabled_color, _LOCK_INACTIVE_COLOR)
+        self.assertIsNone(opt._active_color)
+        self.assertIsNone(opt._disabled_color)
+        self.assertEqual(IconManager.registered_info(opt.widget).get("token"), "ICON_OFF")
+        self._lock(self.boxes[0])
+        info = IconManager.registered_info(opt.widget)
+        self.assertEqual(info.get("token"), "ICON_CHECKED")
 
     def test_lock_tints_are_overridable(self):
         self.sb.link_spinboxes(
@@ -2970,13 +2971,13 @@ class TestDialogsYieldToBusyCursor(QtBaseTestCase):
         sb = Switchboard()
         with mock.patch.object(sb, "message_box", return_value="Yes") as box:
             self.assertTrue(sb.confirm("Install it?"))
-        box.assert_called_once_with("Install it?", "Yes", "No")
+        box.assert_called_once_with("Install it?", "Yes", "No", default=None)
         for other in ("No", None, ""):
             with mock.patch.object(sb, "message_box", return_value=other):
                 self.assertFalse(sb.confirm("Install it?"), other)
         with mock.patch.object(sb, "message_box", return_value="Go") as box:
-            self.assertTrue(sb.confirm("Really?", yes="Go", no="Stay"))
-        box.assert_called_once_with("Really?", "Go", "Stay")
+            self.assertTrue(sb.confirm("Really?", yes="Go", no="Stay", default="Stay"))
+        box.assert_called_once_with("Really?", "Go", "Stay", default="Stay")
 
     def test_message_box_toast_is_timed_to_its_text_by_default(self):
         """A passive toast stays up for its reading time (``timeout="auto"``),

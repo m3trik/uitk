@@ -3,12 +3,11 @@
 """Toggle option for OptionBox — a persisted binary on/off button.
 
 Unlike :class:`ActionOption` (a one-shot or N-state cycling action), a
-:class:`ToggleOption` is a *stateful* boolean. The icon dims to the project's
-"error" red while off so the user can see which control caused a dependent
-widget / filter / process to stop working. That default only fits a toggle
-whose off state STOPS something: for one whose off state is perfectly ordinary
-— a *lock* — pass ``disabled_color`` / ``active_color`` (see
-``Switchboard.link_spinboxes``), or red reads as a fault that isn't there.
+:class:`ToggleOption` is a *stateful* boolean, its glyph drawn in the theme's
+check color while on (``ICON_CHECKED``, a checked check box's fill) and
+in its off color while off (``ICON_OFF``: the ground lifted toward the icon
+color), the one look every switch shares. A toggle that needs a color of its
+own passes ``active_color`` / ``disabled_color``.
 
 Common pattern (line-edit filter gate)::
 
@@ -29,7 +28,7 @@ from typing import Iterable, Optional, Union
 
 from qtpy import QtCore
 
-from ._options import ButtonOption, GatingMixin, _DEFAULT_DISABLED_COLOR
+from ._options import ButtonOption, GatingMixin
 from ._persistence import PersistedOption
 
 
@@ -54,12 +53,22 @@ class BinaryToggleOption(GatingMixin, PersistedOption, ButtonOption):
 
     SETTINGS_APP = "ToggleOption"
 
+    #: Whether on is the checked look (``SwitchLook``: the glyph in the check
+    #: color, framed in the highlight color) and off the unchecked one. False
+    #: where on is a field's ordinary state and off the user's choice
+    #: (:class:`DisableOption`).
+    CHECKED_WHEN_ON = True
+
     #: Settings keys: the live state, and the default a :meth:`save_default`
     #: writes for :meth:`restore_default` to return to.
     _STATE_KEY = "is_on"
     _DEFAULT_KEY = "default_on"
 
     toggled = QtCore.Signal(bool)
+
+    #: The value protocol (``state_value`` / ``set_state_value``): with an
+    #: ``objectName``, what puts a toggle in the presets that cover its field.
+    state_signal = "toggled"
 
     def __init__(
         self,
@@ -70,7 +79,7 @@ class BinaryToggleOption(GatingMixin, PersistedOption, ButtonOption):
         tooltip_on: str = "Enabled. Click to disable.",
         tooltip_off: str = "Disabled. Click to enable.",
         initial: bool = True,
-        disabled_color: str = _DEFAULT_DISABLED_COLOR,
+        disabled_color: Optional[str] = None,
         active_color: Optional[str] = None,
         gated_widgets: Iterable = (),
         gate_wrapped: bool = False,
@@ -138,6 +147,17 @@ class BinaryToggleOption(GatingMixin, PersistedOption, ButtonOption):
         if emit:
             self.toggled.emit(self._is_on)
 
+    def state_value(self) -> bool:
+        """The state, as a preset stores it."""
+        return self._is_on
+
+    def set_state_value(self, value) -> bool:
+        """Take a stored state; ``False`` refuses one that is no bool."""
+        if not isinstance(value, bool):
+            return False
+        self.set_on(value)
+        return True
+
     def restore_default(self) -> None:
         """Return the toggle to its default state.
 
@@ -188,13 +208,18 @@ class BinaryToggleOption(GatingMixin, PersistedOption, ButtonOption):
 
     def _apply_visuals(self):
         # Icon/tooltip swap lives in GatingMixin._apply_icon_state.
+        from uitk.widgets.mixins.switch_look import SwitchLook
+
         self._apply_icon_state(
             self._is_on,
             self._icon_on,
             self._icon_off,
             tooltip_active=self._tooltip_on,
             tooltip_inactive=self._tooltip_off,
+            active_token=SwitchLook.token(self.CHECKED_WHEN_ON),
+            inactive_token=SwitchLook.token(not self.CHECKED_WHEN_ON),
         )
+        SwitchLook.set_checked(self._widget, self._is_on == self.CHECKED_WHEN_ON)
 
     def _save_state(self):
         self._store(self._STATE_KEY, bool(self._is_on))
@@ -232,7 +257,7 @@ class ToggleOption(BinaryToggleOption):
     Args:
         wrapped_widget: The widget this option is attached to (used for
             objectName-based persistence keying and parenting).
-        icon: Icon name (drawn theme-colored when on, dimmed-red when off).
+        icon: Icon name (the check color when on, the off color when off).
             Defaults to ``"filter"`` since that is the most common toggle
             use-case; pass any other icon name for non-filter toggles.
         icon_off: Optional alternate icon shown in the off state. When omitted
@@ -241,10 +266,10 @@ class ToggleOption(BinaryToggleOption):
         tooltip_off: Tooltip while the toggle is off.
         initial: Starting state (default ``True``). Overridden by any value
             previously persisted under ``settings_key``.
-        disabled_color: Hex string used to tint the icon when off. Defaults
-            to ``pythontk.Palette.status()["error"][0]`` (soft coral red fg).
+        disabled_color: Hex string used to tint the icon when off. ``None``
+            (default) draws it in the theme's off color (``ICON_OFF``).
         active_color: Hex string used to tint the icon when on. ``None``
-            (default) uses the auto theme color.
+            (default) draws it in the theme's check color (``ICON_CHECKED``).
         gated_widgets: Optional iterable of widgets to disable while the
             toggle is off. Caller owns lifecycle — toggle does not restore
             gated state on destruction.

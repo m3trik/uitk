@@ -95,7 +95,7 @@ class SpinBox(
                 return custom_text
 
         # Standard formatting (remove trailing zeros/decimal if integer-like)
-        return "{:g}".format(value)
+        return self._number_text(value)
 
     def valueFromText(self, text: str) -> float:
         """Convert text back to value."""

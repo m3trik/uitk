@@ -51,10 +51,12 @@ class TextEditLogHandler(logging.Handler):
         # route_links() for the three settings that make that so.
         self.route_links(widget)
 
-        # Set palette link colors so <a> tags are readable against the
-        # dark background.  Uses the theme's LINK_COLOR when available,
-        # otherwise falls back to a soft desaturated blue pastel.
-        self._apply_link_palette(widget)
+        # <a> tags in the theme's LINK_COLOR: Qt's own blue is unreadable on
+        # the dark background.
+        from uitk.themes.style_sheet import StyleSheet
+
+        link = StyleSheet.link_color(widget)
+        widget.document().setDefaultStyleSheet(f"a {{ color: {link}; }}")
 
         mono = self._get_monospace_font()
         if monospace:
@@ -123,33 +125,6 @@ class TextEditLogHandler(logging.Handler):
         except Exception:  # pragma: no cover - defensive; a click must not raise
             pass
         return False
-
-    @staticmethod
-    def _apply_link_palette(widget):
-        """Set QPalette.Link / LinkVisited so <a> tags are readable."""
-        try:
-            from uitk.themes.style_sheet import StyleSheet
-
-            theme_name = StyleSheet._widget_themes.get(widget, "dark")
-            theme_vars = StyleSheet.themes.get(theme_name, {})
-        except Exception:
-            theme_vars = {}
-
-        link_str = theme_vars.get("LINK_COLOR", "rgb(130,170,210)")
-        visited_str = theme_vars.get("LINK_VISITED_COLOR", "rgb(160,150,190)")
-
-        def _parse_rgb(s):
-            s = s.strip()
-            if s.startswith("rgb(") and s.endswith(")"):
-                parts = s[4:-1].split(",")
-                if len(parts) == 3:
-                    return QtGui.QColor(*(int(p.strip()) for p in parts))
-            return QtGui.QColor(s)
-
-        pal = widget.palette()
-        pal.setColor(QtGui.QPalette.Link, _parse_rgb(link_str))
-        pal.setColor(QtGui.QPalette.LinkVisited, _parse_rgb(visited_str))
-        widget.setPalette(pal)
 
     #: Monospace families, first installed wins: read from the stack pythontk's
     #: ``log_box`` pins its tinted rows to, so those rows render in the family

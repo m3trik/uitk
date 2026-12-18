@@ -2233,30 +2233,29 @@ class TestEnsureOptionalPackage(unittest.TestCase):
         return sb, self._Slots(sb)
 
     def test_present_package_neither_prompts_nor_installs(self):
-        sb, slots = self._make("Yes")
+        sb, slots = self._make("Install")
         self.assertTrue(slots.ensure_optional_package("pythontk"))
         self.assertEqual(sb.prompts, [])
         self.assertEqual(slots.installed, [])
 
     def test_declined_install_returns_false_and_installs_nothing(self):
-        sb, slots = self._make("No")
+        sb, slots = self._make("Not Now")
         self.assertFalse(
             slots.ensure_optional_package("uitk-not-a-real-pkg", feature="Unity Bridge")
         )
         self.assertEqual(slots.installed, [])
         self.assertEqual(len(sb.prompts), 1)
 
-    def test_prompt_names_the_feature_and_uses_standard_buttons(self):
-        sb, slots = self._make("No")
+    def test_prompt_names_the_feature_and_what_each_button_does(self):
+        sb, slots = self._make("Not Now")
         slots.ensure_optional_package("uitk-not-a-real-pkg", feature="Unity Bridge")
         text, buttons = sb.prompts[0]
         self.assertIn("Unity Bridge", text)
         self.assertIn("uitk-not-a-real-pkg", text)
-        # MessageBox only accepts Qt standard button names.
-        self.assertEqual(buttons, ("Yes", "No"))
+        self.assertEqual(buttons, ("Install", "Not Now"))
 
     def test_accepted_install_runs_then_reports_when_still_missing(self):
-        sb, slots = self._make("Yes")
+        sb, slots = self._make("Install")
         self.assertFalse(
             slots.ensure_optional_package("uitk-not-a-real-pkg", feature="Unity Bridge")
         )
@@ -2265,7 +2264,7 @@ class TestEnsureOptionalPackage(unittest.TestCase):
         self.assertEqual(len(sb.prompts), 2)
 
     def test_import_name_may_differ_from_the_pip_spec(self):
-        sb, slots = self._make("No")
+        sb, slots = self._make("Not Now")
         # Probes the module, not the spec: a present module short-circuits.
         self.assertTrue(
             slots.ensure_optional_package("Pillow-not-real", import_name="pythontk")
@@ -2347,7 +2346,7 @@ class TestEnsureOptionalPackage(unittest.TestCase):
         import pythontk as ptk
 
         real = ptk.__version__
-        sb, slots = self._make("Yes")
+        sb, slots = self._make("Update")
         try:
             ptk.__version__ = "0.0.7"
             self.assertFalse(slots.ensure_optional_package("pythontk>=0.0.8"))
@@ -2362,7 +2361,7 @@ class TestEnsureOptionalPackage(unittest.TestCase):
             ptk.__version__ = real
 
     def test_absent_package_still_says_install_not_update(self):
-        sb, slots = self._make("No")
+        sb, slots = self._make("Not Now")
         slots.ensure_optional_package(
             "uitk-not-a-real-pkg>=1.0", feature="Unity Bridge"
         )
@@ -2425,7 +2424,7 @@ class TestEnsureOptionalPackage(unittest.TestCase):
         panels' Manage Unity Scripts install), so each invocation re-asks —
         there is no decline memo, because no implicit path calls this anymore
         and an install action that silently no-ops is a dead click."""
-        sb, slots = self._make("No")
+        sb, slots = self._make("Not Now")
         self.assertFalse(slots.ensure_optional_package("uitk-not-a-real-pkg"))
         self.assertFalse(slots.ensure_optional_package("uitk-not-a-real-pkg"))
         self.assertEqual(len(sb.prompts), 2, "explicit action must re-ask")
@@ -2443,7 +2442,7 @@ class TestEnsureOptionalPackage(unittest.TestCase):
             def _install_optional_package(self, spec):
                 pass
 
-        slots = _NoLoggerSlots(self._Sb("No"))
+        slots = _NoLoggerSlots(self._Sb("Not Now"))
         self.assertFalse(hasattr(slots, "logger"))
         # Must not raise.
         self.assertFalse(slots.ensure_optional_package("uitk-not-a-real-pkg"))
@@ -2489,7 +2488,7 @@ class TestEnsureOptionalPackage(unittest.TestCase):
             def make_bridge(self):
                 return None
 
-        slots = _NoEngineSlots(self._Sb("No"))
+        slots = _NoEngineSlots(self._Sb("Not Now"))
         slots.panel_log("engine missing", "error")
         self.assertEqual(slots.ui.txt000.lines, ["engine missing"])
 
@@ -2527,7 +2526,7 @@ class TestEnsureOptionalPackage(unittest.TestCase):
         lone_host = str(Path(tmp) / "maya.exe")
         Path(lone_host).write_text("")
 
-        _, slots = self._make("Yes")
+        _, slots = self._make("Install")
         # Call the BASE implementation unbound, so the harness override that
         # stands in for pip elsewhere in this class is bypassed. The prefixes
         # are the host's too (a real session's always are): nothing to find.
@@ -2550,17 +2549,18 @@ class TestSharedSpecs(BaseTestCase):
     """
 
     def test_carrier_vocabulary_is_pythontk_s_own(self):
-        """The carrier choice renders pythontk's CARRIER_EXTENSIONS vocabulary --
-        the engine refuses any other spelling, so the panel may offer no other."""
+        """Each carrier the choice offers is one of pythontk's CARRIER_EXTENSIONS,
+        in its order -- the engine refuses any other spelling. A carrier only one
+        bridge travels as (Maya and Blender's ``ma``) is no person's choice."""
         from pythontk import CARRIER_EXTENSIONS, CARRIER_PARAM
         from uitk.bridge import Parameters
 
         spec = Parameters.carrier_spec()
         self.assertEqual(spec.key, CARRIER_PARAM)
         self.assertEqual(spec.kind, "choice")
-        self.assertEqual(
-            [value for _label, value in spec.choices], list(CARRIER_EXTENSIONS)
-        )
+        offered = [value for _label, value in spec.choices]
+        self.assertEqual(offered, [c for c in CARRIER_EXTENSIONS if c in offered])
+        self.assertEqual(offered, ["fbx", "usd"])  # append-only: combos persist by index
         # FBX leads: it is the shipped default on every bridge (USD is opt-in
         # until its live passes close), and combos persist by INDEX.
         self.assertEqual(spec.default, "fbx")

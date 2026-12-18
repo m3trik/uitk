@@ -507,7 +507,7 @@ class _MenuActions:
         )
 
         has_options = False
-        for widget in menu.get_items():
+        for widget in menu.get_fields():
             if widget and isinstance(widget, option_types):
                 has_options = True
                 break

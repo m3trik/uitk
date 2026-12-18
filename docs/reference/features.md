@@ -69,10 +69,10 @@ Widgets that show, enable, fill or hide by a declared rule.
 
 | Feature | What it does |
 |:---|:---|
-| [Rules between widgets](../USER_GUIDE.md#9-dialogs-and-helpers) | `enable_when`, `show_when`, `text_from`, `value_from`: a value, a set, a function or several triggers; any load order; a target that is its own source cannot loop; a rule that can never fire says so |
+| [Rules between widgets](../USER_GUIDE.md#9-dialogs-and-helpers) | `enable_when`, `show_when`, `text_from`, `value_from`, `check_fields` (marks the fields a set of rules refuses, with the reason): a value, a set, a function or several triggers; any load order; a target that is its own source cannot loop; a rule that can never fire says so |
 | Host-only widgets | A `requires` property set in Designer (`maya`, `blender`) hides a widget in every other host: one `.ui` for both |
 | Gates | `sb.gate(widget, available, reason)` hides a widget, or disables it with the reason in its tooltip |
-| Field modes | `FieldVisibility.define("create", keys)`: fields per mode, empty dividers and groups hidden, the window refit (`own_heights=True`: a height per mode); `bind(picker)` drives the mode from a `TabBar` or a combo box |
+| Field modes | `FieldVisibility.define("create", keys)`: fields per mode, empty dividers and groups hidden, the window refit (`own_heights=True`: a height per mode); `bind(picker)` drives the mode from a `TabBar` or a combo box, read again each time it shows (a saved entry restored with its signals blocked) |
 
 ### A finished look
 
@@ -94,8 +94,8 @@ Tooltips, toasts, status, logs and rich text.
 |:---|:---|
 | [Tooltips that read](widgets.md#tooltips) | Wrapped at 60 characters, shown 10 s plus 0.4 s a word, and shown over a panel not yet clicked |
 | [One severity palette](../design/architecture.md#9-stylesheet--theming) | A field's valid, invalid, warning and info colors are the logs' and the footer's |
-| [Quiet toasts](widgets.md#messagebox) | A message toast never takes focus; it stays 1 s plus a second per 20 characters, 1.5 to 4 s |
-| [Footer status](widgets.md#footer) | Info, success, warning and error levels in the palette's colors; long rich text elides |
+| [Quiet toasts](widgets.md#messagebox) | A message toast never takes focus; it stays 1 s plus a second per 20 characters, 1.5 to 4 s, longer while the pointer rests on it; a click sends it away |
+| [Footer status](widgets.md#footer) | Info, success, warning and error levels in the palette's colors; text too long is cut with its formats kept, and hovering it shows the whole and a message's `detail` |
 | [Rich text](widgets.md#rich-text--icons) | HTML in any text widget; `Error:` and `Warning:` prefixes colored, addresses made links |
 | [Logs in a panel](widgets.md#texteditloghandler) | `TextEditLogHandler` routes Python `logging` into any text widget, thread-safe |
 | [Log links](bridge.md#panel-services) | `register_log_link_handler` for `action://` links in a panel's log |
@@ -194,6 +194,7 @@ Compiling, Designer, external apps, start-up and tests.
 | [Clean quit inside a host](widgets.md#quitting-inside-a-host) | A host that quits without finalizing Python (Maya) files no crash dump |
 | [Lazy package](../design/architecture.md#4-package-bootstrap--lazy-symbol-exposure) | Every public name loaded on first use |
 | Optional packages | `OptionalPackageManager.ensure(spec)` installs into the running interpreter after a prompt |
+| Missing programs | `sb.tool_offer(name).settle(resolve)` asks once, downloads with progress and goes on; a web page is a button, only where there is nothing to download |
 | [Designer publishing](widgets.md#publishing-a-downstream-packages-widgets) | `DesignerPlugin.register(...)` puts another package's widgets in Designer's box; `designer_spec` per class |
 | [External app entry points](handlers.md#externalapphandler-apps-from-other-packages) | Entry-point groups (subprocess, in-process, providers, renamed); version ranges; a `hide_<host>` extra |
 | [Compiled UIs](../design/architecture.md#12-ui-loading--compilation) | `python -m uitk.compile --check` fails CI on any stale `.ui`; modules stamped by content hash; parallel compile; a background precompile at startup |
@@ -227,7 +228,7 @@ Everything the Switchboard does, its public methods named by area.
 | [Placement](marking_menu.md#widget-centering) | `center_widget(widget, pos, padding)`, `get_cursor_offset_from_center` |
 | [Names](slots.md#widget-objectname-with-illegal-characters) | `unpack_names("chk000-2")`, `get_widgets_by_string_pattern`, `get_methods_by_string_pattern`, `convert_to_legal_name` |
 | [Control groups](../USER_GUIDE.md#9-dialogs-and-helpers) | Button groups from names (`create_button_groups`), `toggle_multi`, `connect_multi`, `link_spinboxes` with lock toggles, `add_reset_buttons`, axis check boxes (`set_axis_for_checkboxes`, `get_axis_from_checkboxes`), `hide_unmatched_groupboxes` |
-| [Rules](../USER_GUIDE.md#9-dialogs-and-helpers) | `enable_when`, `show_when`, `text_from`, `value_from`; `refresh_dependencies` re-evaluates on demand |
+| [Rules](../USER_GUIDE.md#9-dialogs-and-helpers) | `enable_when`, `show_when`, `text_from`, `value_from`, `check_fields`; `refresh_dependencies` re-evaluates on demand |
 | Gates and visibility | `gate(widget, available, reason)` presents a tool by `unmet_policy` (hide, disable with the reason in its tooltip, or show; the user's choice, saved); `recheck_gates()` after the user installs what was missing mid-session; `requires` tags and nav buttons that lead nowhere hide themselves (`apply_visibility_policy`, `menu_button_target_name`, `menu_button_target_resolves`) |
 | [Dialogs](../USER_GUIDE.md#9-dialogs-and-helpers) | `message_box`, `confirm`, `input_dialog`, `list_input_dialog`, `form_dialog`, `form_panel`, `data_view_dialog`, `text_view_dialog`, `preview_dialog`, `save_data_dialog`, `modal_menu`, `file_dialog`, `dir_dialog`, `save_file_dialog` |
 | [Progress and busy](widgets.md#footer) | `progress(total, text)`; `progress_adapter(update)` feeds a library's `progress_callback(current, total, message)` to the footer; `busy_cursor()` |
@@ -305,11 +306,12 @@ What each widget adds over stock Qt.
 | [ColumnConfig, RowTags](widgets.md#column-config) | The header's column menu (show, hide, reorder, saved) and color tags per row, each attachable to any plain Qt tree or table |
 | [AttributeWindow](widgets.md#attributewindow) | A popup editor over any object's attributes, through get and set callables; an editor per value kind; checkable labels |
 | [Header](widgets.md#header) | Draggable; refresh, menu, help, collapse, minimize, maximize, fullscreen, pin and hide buttons; a help card with a link to the docs; tap to pin; collapsing pins |
-| [Footer](widgets.md#footer) | Status levels and a default text; inline rename; state-cycling action buttons; a dry run's Apply (`FooterApply`); status kept in step with a function (`FooterStatusController`); a progress bar with a spinner and Esc; a size grip |
+| [Footer](widgets.md#footer) | Status levels and a default text, a longer `detail` on hover; inline rename; buttons that fill its height and brighten under the pointer, state-cycling ones too, and a divider between groups; a dry run's Apply (`FooterApply`); status kept in step with a function (`FooterStatusController`); a progress bar with a spinner and Esc; a size grip |
 | [CollapsableGroup](widgets.md#collapsablegroup) | A group box that folds, its state saved |
 | [ColorSwatch](widgets.md#colorswatch) | Opens the color editor; `colorChanged` |
 | [ProgressBar](widgets.md#progressbar) | `started`, `progressChanged`, `finished`, `cancelled`; hold to cancel |
-| [MessageBox](widgets.md#messagebox) | Themed; buttons named in plain words; a safe default for Enter; with no buttons, a toast timed to its text |
+| [MessageBox](widgets.md#messagebox) | A themed card; buttons named in plain words; a safe default for Enter, drawn filled; with no buttons, a toast timed to its text |
+| [InputDialog](widgets.md#messagebox) | The same card around one field or one list; says why a value is refused |
 | [Region](widgets.md#region) | Invisible until the mouse is over it |
 | [Separator](widgets.md#separator) | A divider with an optional title |
 | [TabBar](widgets.md#tabbar) | A row of tabs naming a panel's modes, saved by key; `FieldVisibility.bind` takes it |
@@ -329,7 +331,7 @@ What each widget adds over stock Qt.
 | ColorEditor | A float HSV editor that keeps the hue at black; `ColorEditorPopup` hosts one; `ColorRampEditor` sets a ramp's named ends side by side; `RampPreview` animates a keyed channel as a `FadeWaveform` or `PulseWaveform` |
 | [Timeline classes](widgets.md#sequencer-package) | `SequencerWidget`, its records `ClipData` and `TrackData`, editors on the `SequencerEditor` base (`TrackEditor`, `GraphEditor`), `AttributeColorDialog` (attribute colors per user), `TransportControls`, `ClipItem`, `KeyframeItem`, `ScrubPlayer`, `RowMetrics`, and the parts a layer builds with (`HeldGeometryMixin`, `DraggableItemMixin`, `FrameTooltip`, `MenuUtils`, `PatternRegistry`) |
 | [Editor windows](widgets.md#editors-package) | `StyleEditor`, `IconEditor`, `ShortcutEditor` (its collision checks return `CollisionConflict` records that can free the other binding), `SwitchboardBrowser` (the UI Browser), `PresetEditor`, `ColorMappingEditor` (named colors; `ColorMappingDialog` adds a header, footer and presets), `NamingConventionEditor` (affix rows that edit a naming convention in place), on the `EditorPanel` base (a preset row for any editor) |
-| [Item delegates](widgets.md#delegates) | `RowSelectionBorderDelegate` (one border around the selected row), `CenteredIconActionDelegate` (icon cells, dimmed by `ICON_OPACITY_ROLE`), `ChoiceCaptureDelegate` and `ShortcutCaptureDelegate` (a choice or a key typed in the cell; `BorderedChoiceCaptureDelegate` and `BorderedShortcutCaptureDelegate` add the row border), `ValueBarDelegate` (a number as a bar, linear or log, with a ghost marker) |
+| [Item delegates](widgets.md#delegates) | `RowSelectionBorderDelegate` (one border around the selected row; a cell's own background drawn under the theme), `CenteredIconActionDelegate` (icon cells, dimmed by `ICON_OPACITY_ROLE`), `ChoiceCaptureDelegate` and `ShortcutCaptureDelegate` (a choice or a key typed in the cell; `BorderedChoiceCaptureDelegate` and `BorderedShortcutCaptureDelegate` add the row border), `ValueBarDelegate` (a number as a bar, linear or log, with a ghost marker) |
 | [Option box](option_box.md) | `OptionBox` wraps any widget; `OptionBoxContainer` sizes the pair; `OptionBoxManager` is `.option_box` on any widget. 15 options ship: `ClearOption`, `BrowseOption`, `RecentValuesOption`, `PinValuesOption`, `ValueOption`, `ResetOption`, `DisableOption`, `ToggleOption`, `FilterOption`, `AffixOption`, `ChoiceOption`, `OptionMenuOption`, `ContextMenuOption`, `ActionOption`, `MenuOption`; new ones build on `BaseOption` or `ButtonOption` |
 | [Mixins any widget can take](widgets.md#universal-enhancements) | `.menu` (MenuMixin), `.option_box` (OptionBoxMixin), `set_attributes` and `set_flags` (AttributesMixin), HTML text (RichText, through `RichTextFormatter`), text drawn over a widget (`TextOverlay`), validation colors (TextValidationMixin), editing keys kept (ShortcutGuardMixin), wheel steps (WheelStepMixin), a HUD flash (FeedbackMixin), multi-state icon buttons that cycle (IconStates), a size grip (SizeGripMixin), Qt conversions (ConvertMixin) |
 

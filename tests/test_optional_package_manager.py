@@ -70,7 +70,7 @@ class TestRequirementRanges(BaseTestCase):
 
         def prompt(message, *buttons):
             prompts.append(message)
-            return "Yes"
+            return "Update"
 
         installed = []
         mgr = OptionalPackageManager(prompt=prompt, installer=installed.append)

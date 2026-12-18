@@ -23,6 +23,7 @@ from uitk.widgets.header import Header
 from uitk.widgets.footer import Footer
 from uitk.themes.style_sheet import StyleSheet
 from uitk.managers.reset_gesture import ResetGesture
+from uitk.managers.window_height import WindowHeight
 from uitk.widgets.mixins.attributes import AttributesMixin
 from uitk.widgets.popup.placement import PopupPlacement
 
@@ -998,6 +999,20 @@ class Menu(QtWidgets.QWidget, AttributesMixin, ptk.LoggingMixin):
             self.resize(target, self.height())
             self._fitted_width = target
 
+    def fit_height_to_content(self) -> None:
+        """As tall as the rows that show, and still on screen where that is taller
+        (``WindowHeight.fit_host`` asks a window for this). An open menu runs it when
+        one of its rows is shown or hidden (:meth:`eventFilter`); a menu not open is
+        measured by its next show."""
+        height = self.height()
+        # A hidden child's change reaches the hint one posted event per level.
+        WindowHeight.activate_layouts(self)
+        # Not adjustSize, which leaves a window that can stretch 100 pixels at least.
+        self._fit_width_to_content()
+        self._resize_height_to_content()
+        if self.ensure_on_screen and self.isVisible() and self.height() > height:
+            self._ensure_on_screen()
+
     def show(self) -> None:
         """Show the menu.
 
@@ -1476,6 +1491,21 @@ class Menu(QtWidgets.QWidget, AttributesMixin, ptk.LoggingMixin):
         """
         return self._items.get_items(types)
 
+    def get_fields(self):
+        """The widgets the menu's items hold, in order.
+
+        :meth:`get_items` answers what stands in the grid, which is not always
+        the widget that was added: an option box puts its container in the place
+        of the field it wraps, and :meth:`add_row` one widget around several.
+        This sees through both, so it is what a reader of the menu's values or
+        editors walks (its presets, its focus guard, its Restore Defaults).
+
+        Returns:
+            list: Each item, the field in place of its option-box container and
+            a row's widgets in place of the row.
+        """
+        return self._items.get_fields()
+
     def get_item(self, identifier):
         """Return a QAction or QWidgetAction by index or text.
 
@@ -1724,8 +1754,15 @@ class Menu(QtWidgets.QWidget, AttributesMixin, ptk.LoggingMixin):
         - Parent widget clicks to toggle menu visibility
         - Parent hide events to auto-hide menu
         - Item interactions to emit signals
+        - An item shown or hidden while the menu is open, which its height follows
         """
         self._trigger.filter(widget, event)
+        if (
+            event.type() in (QtCore.QEvent.ShowToParent, QtCore.QEvent.HideToParent)
+            and self.isVisible()
+            and self.isAncestorOf(widget)
+        ):
+            WindowHeight.fit_host_later(self)
         return super().eventFilter(widget, event)
 
     def trigger_from_widget(

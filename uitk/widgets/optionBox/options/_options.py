@@ -8,11 +8,6 @@ from uitk.widgets.mixins.attributes import AttributesMixin
 from uitk.widgets.mixins.tooltip_mixin import TooltipPresenter
 
 
-# Default tint for the "inactive/disabled" icon state, shared by every gating
-# option (ToggleOption, DisableOption, and conceptually ResetOption's bypass).
-_DEFAULT_DISABLED_COLOR: str = ptk.Palette.status()["error"][0]  # soft coral
-
-
 class OptionButton(QtWidgets.QPushButton, AttributesMixin):
     """Icon-only push button used for every option-box action button.
 
@@ -314,14 +309,18 @@ class ButtonOption(BaseOption, ptk.LoggingMixin):
 
     def block_next_click(self):
         """Block the next click event (used when popup closes to prevent immediate reopen)."""
+        from qtpy import shiboken
+
         self._ignore_next_click = True
-        # Clear the flag after a short delay in case no click comes
-        if self._click_block_timer is not None:
-            self._click_block_timer.stop()
-        self._click_block_timer = QtCore.QTimer()
-        self._click_block_timer.setSingleShot(True)
-        self._click_block_timer.timeout.connect(self._clear_click_block)
-        self._click_block_timer.start(200)  # 200ms window
+        # Clear the flag after a short delay in case no click comes. One timer,
+        # restarted; made again when a process quitting with the popup open
+        # has already freed it.
+        timer = self._click_block_timer
+        if timer is None or not shiboken.isValid(timer):
+            timer = self._click_block_timer = QtCore.QTimer()
+            timer.setSingleShot(True)
+            timer.timeout.connect(self._clear_click_block)
+        timer.start(200)  # 200ms window; a running timer restarts
 
     def _clear_click_block(self):
         """Clear the click block flag."""
@@ -418,24 +417,48 @@ class HiddenWhileEmptyMixin:
 
     Shared by :class:`ClearOption` (on by default) and :class:`ActionOption`
     (``hide_when_empty``): the text-signal hookup, the visibility rule, and the
-    show-time re-check a state restore needs. ``_auto_hide`` switches it.
+    show-time re-check a state restore needs. ``_auto_hide`` holds the rule;
+    :attr:`hide_when_empty` switches it on a built button.
     """
 
     _auto_hide = False
     _text_connected = False
 
+    @property
+    def hide_when_empty(self) -> bool:
+        """Whether the button shows only while the field holds a value.
+
+        Assign it where what an empty field does depends on a mode: a find
+        button that browses for files in one scope and does nothing in another.
+        """
+        return self._auto_hide
+
+    @hide_when_empty.setter
+    def hide_when_empty(self, value: bool) -> None:
+        self._auto_hide = bool(value)
+        if self._auto_hide:
+            self._watch_field()
+        elif self._widget:
+            self._widget.setVisible(True)
+
     def setup_widget(self):
         super().setup_widget()
-        if self._auto_hide and self._widget:
-            # Here too, not only in set_wrapped_widget: an option's __init__
-            # wraps its field before a subclass sets ``_auto_hide``.
-            self._connect_text_signals(self.wrapped_widget)
-            # Catch the button's own show events for the re-check below.
-            self._widget.installEventFilter(self)
-            # Initial state SYNCHRONOUSLY: an empty field's button must never
-            # paint visible-then-hide (an init flash). Later text changes
-            # update via the connected signals.
-            self._update_visibility()
+        if self._auto_hide:
+            self._watch_field()
+
+    def _watch_field(self):
+        """Hold the button's visibility to the field's value from now on."""
+        if not self._widget:
+            return
+        # Here too, not only in set_wrapped_widget: an option's __init__
+        # wraps its field before a subclass sets ``_auto_hide``.
+        self._connect_text_signals(self.wrapped_widget)
+        # Catch the button's own show events for the re-check below.
+        self._widget.installEventFilter(self)
+        # Initial state SYNCHRONOUSLY: an empty field's button must never
+        # paint visible-then-hide (an init flash). Later text changes
+        # update via the connected signals.
+        self._update_visibility()
 
     def eventFilter(self, obj, event):
         if self._auto_hide and event.type() == QtCore.QEvent.Show and obj is self._widget:
@@ -524,10 +547,9 @@ class GatingMixin:
     ) -> None:
         self._gated_widgets = list(gated_widgets)
         self._gate_wrapped = bool(gate_wrapped)
-        # Both state colors are centralized here (disabled defaults to the
-        # project error red) yet fully overridable per option; ``active_color``
-        # ``None`` keeps the auto theme color.
-        self._disabled_color = disabled_color or _DEFAULT_DISABLED_COLOR
+        # Both state colors are overridable per option; ``None`` draws each in
+        # the theme color of the switch look (``SwitchLook.token``).
+        self._disabled_color = disabled_color
         self._active_color = active_color
         self._keep_enabled_when_wrapped_disabled = bool(
             keep_enabled_when_wrapped_disabled
@@ -576,12 +598,15 @@ class GatingMixin:
         tooltip_active: str = None,
         tooltip_inactive: str = None,
         fallback_size=(15, 15),
+        active_token: str = None,
+        inactive_token: str = None,
     ) -> None:
         """Swap the button icon/tooltip between the active and inactive states.
 
-        Active → ``icon_active`` in ``active_color`` (``None`` = auto theme);
+        Active → ``icon_active`` in ``active_color`` (``None`` = auto theme:
+        the theme color *active_token* names, else the icon color);
         inactive → ``icon_inactive`` (falls back to ``icon_active``) tinted
-        ``disabled_color``. Single home of the ``IconManager.swap_icon`` dance
+        ``disabled_color`` (``None``: the theme color *inactive_token* names). Single home of the ``IconManager.swap_icon`` dance
         shared by the gating options.
         """
         if self._widget is None:
@@ -595,6 +620,7 @@ class GatingMixin:
                 color=self._active_color,
                 auto_theme=self._active_color is None,
                 fallback_size=fallback_size,
+                token=active_token,
             )
             if tooltip_active is not None:
                 self._widget.setToolTip(tooltip_active)
@@ -603,8 +629,9 @@ class GatingMixin:
                 self._widget,
                 icon_inactive or icon_active,
                 color=self._disabled_color,
-                auto_theme=False,
+                auto_theme=self._disabled_color is None,
                 fallback_size=fallback_size,
+                token=inactive_token,
             )
             if tooltip_inactive is not None:
                 self._widget.setToolTip(tooltip_inactive)

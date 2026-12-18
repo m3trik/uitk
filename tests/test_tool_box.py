@@ -203,6 +203,84 @@ class TestThePageItShows(ToolBoxTestCase):
         self.assertGreater(pages[0].sizeHint().height(), ToolBox.MAX_HEIGHT)
 
 
+class TestRuleHeaders(ToolBoxTestCase):
+    """Each tab is a rule header (a checkable ``Separator``): the open one
+    lit, the rest muted until the pointer is over them."""
+
+    def test_each_tab_is_a_rule_header_named_by_its_page(self):
+        from uitk import ToolBox
+        from uitk.widgets.separator import Separator
+
+        _window, box, _pages = self._window(2, 3)
+        for index in range(box.count()):
+            header = box.header(index)
+            self.assertIsInstance(header, Separator)
+            self.assertTrue(header.isCheckable())
+            self.assertEqual(header.title, f"Page {index}")
+            self.assertEqual(header.parentWidget().height(), ToolBox.HEADER_HEIGHT)
+
+    @staticmethod
+    def _pointer_away(box):
+        """The pointer off every tab (an offscreen window opens under it)."""
+        from qtpy import QtCore
+
+        for index in range(box.count()):
+            QtWidgets.QApplication.sendEvent(
+                box.header(index).parentWidget(), QtCore.QEvent(QtCore.QEvent.Leave)
+            )
+
+    def test_the_open_header_is_lit_and_the_rest_muted(self):
+        _window, box, _pages = self._window(2, 3)
+        self._pointer_away(box)
+        self.assertEqual(
+            [(box.header(i).isChecked(), box.header(i).isLit()) for i in range(2)],
+            [(True, True), (False, False)],
+        )
+        box.setCurrentIndex(1)
+        self._settle()
+        self.assertEqual(
+            [(box.header(i).isChecked(), box.header(i).isLit()) for i in range(2)],
+            [(False, False), (True, True)],
+        )
+
+    def test_a_click_on_a_header_opens_its_page(self):
+        from qtpy import QtCore
+        from qtpy.QtTest import QTest
+
+        _window, box, _pages = self._window(2, 3)
+        header = box.header(1)
+        QTest.mouseClick(
+            header.parentWidget(), QtCore.Qt.LeftButton, pos=header.geometry().center()
+        )
+        self._settle()
+        self.assertEqual(box.currentIndex(), 1)
+
+    def test_a_closed_header_is_lit_while_the_pointer_is_over_it(self):
+        from qtpy import QtCore, QtGui
+
+        _window, box, _pages = self._window(2, 3)
+        self._pointer_away(box)
+        tab = box.header(1).parentWidget()
+        QtWidgets.QApplication.sendEvent(
+            tab,
+            QtGui.QEnterEvent(
+                QtCore.QPointF(4, 4), QtCore.QPointF(4, 4), QtCore.QPointF(4, 4)
+            ),
+        )
+        self.assertTrue(box.header(1).isLit())
+        QtWidgets.QApplication.sendEvent(tab, QtCore.QEvent(QtCore.QEvent.Leave))
+        self.assertFalse(box.header(1).isLit())
+
+    def test_a_renamed_or_removed_page_keeps_its_headers_in_step(self):
+        _window, box, _pages = self._window(2, 3, 4)
+        box.setItemText(2, "Renamed")
+        self.assertEqual(box.header(2).title, "Renamed")
+        box.removeItem(0)
+        self._settle()
+        self.assertEqual([box.header(i).title for i in range(2)], ["Page 1", "Renamed"])
+        self.assertTrue(box.header(box.currentIndex()).isLit())
+
+
 class TestInAUiFile(ToolBoxTestCase):
     def test_a_ui_files_pages_load_with_their_labels(self):
         from uitk import Switchboard, ToolBox

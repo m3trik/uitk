@@ -581,6 +581,38 @@ class TestDrivers(FieldVisibilityTestCase):
         self.assertEqual(fields.mode, "revise")
         self.assertEqual(set(fields.visible), {"colour"})
 
+    def _hidden_combo(self, fields):
+        """A combo bound while its container is hidden, as a menu's is."""
+        box = self.track_widget(QtWidgets.QWidget())
+        combo = QtWidgets.QComboBox(box)
+        for text, data in (("Create", "create"), ("Revise", "revise")):
+            combo.addItem(text, data)
+        fields.bind(combo)
+        return box, combo
+
+    def test_a_pick_set_with_signals_blocked_is_read_when_the_picker_shows(self):
+        """A saved entry is restored with the picker's signals blocked: the
+        fields follow it once the picker shows, not only on its next change."""
+        seen = []
+        fields = self._fields(on_change=seen.append)
+        box, combo = self._hidden_combo(fields)
+        combo.blockSignals(True)
+        combo.setCurrentIndex(1)
+        combo.blockSignals(False)
+        self.assertEqual(fields.mode, "create")
+        box.show()
+        self.assertEqual((fields.mode, set(fields.visible)), ("revise", {"colour"}))
+        box.hide()
+        box.show()
+        self.assertEqual(seen, ["create", "revise"], "a show of the same entry applies nothing")
+
+    def test_a_shown_picker_leaves_a_computed_set_alone(self):
+        fields = self._fields()
+        box, _combo = self._hidden_combo(fields)
+        fields.show({"length"})
+        box.show()
+        self.assertEqual((fields.mode, fields.visible), (None, ("length",)))
+
     def test_a_computed_set_needs_no_stored_mode(self):
         """The dynamic form: a tool deriving its fields from a template file
         and one with fixed modes use the same mechanism."""

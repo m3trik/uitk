@@ -160,14 +160,25 @@ class _ActionCellsMixin:
         self.table.setItem(i, self.COL_SCOPE, item)
 
     def _set_reset_cell(
-        self, i: int, default_seq: str, default_scope: str, *, enabled: bool
+        self,
+        i: int,
+        default_seq: str,
+        default_scope: str,
+        *,
+        enabled: bool,
+        default_label: str = None,
     ) -> None:
         """Render row ``i``'s Reset cell — an undo icon, muted and inert when the
-        binding is already at its default (or not editable)."""
+        binding is already at its default (or not editable). A choice row names
+        its default choice (*default_label*)."""
         if enabled:
             item = self._action_item(
                 "undo",
-                tooltip="Reset to default shortcut",
+                tooltip=(
+                    f"Reset to the default: {default_label}"
+                    if default_label
+                    else "Reset to default shortcut"
+                ),
                 action={
                     "kind": "reset",
                     "default_seq": default_seq,
@@ -191,9 +202,10 @@ class _ActionCellsMixin:
         return bool(item.data(self._ACTION_ROLE)) if item is not None else False
 
     def _row_method(self, row: int) -> str:
-        """The method name for ``row`` (parsed off the Action item's tooltip)."""
+        """The method name for ``row`` (on the Action item's ``_METHOD_ROLE``;
+        ``""`` for a message row)."""
         item = self.table.item(row, self.COL_ACTION)
-        return item.toolTip().replace("Method: ", "") if item is not None else ""
+        return (item.data(self._METHOD_ROLE) or "") if item is not None else ""
 
     def _on_action_cell_clicked(self, row: int, col: int) -> None:
         """Dispatch a click on a Scope / Reset icon cell to its stored action.
@@ -241,7 +253,7 @@ class _ActionCellsMixin:
             item = self.table.item(row, self.COL_ACTION)
             if not item or self._row_ui_name(row) != ui_name:
                 continue
-            if item.toolTip().replace("Method: ", "") != method_name:
+            if self._row_method(row) != method_name:
                 continue
 
             label = item.text()

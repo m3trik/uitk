@@ -61,10 +61,11 @@ class _EditorRegistry:
             True,
         ),
         # The same editor pinned to the ⌘ Commands view with the UI selector
-        # hidden — a focused "global shortcuts" panel (marking-menu activation key
-        # + navigation commands). Cached separately from "shortcut_editor" so the
-        # full customizer and this focused view are independent windows.
-        "global_shortcuts": (
+        # hidden — the marking menu's key, the menu each chord opens and the
+        # navigation commands; its toggle lists every shortcut. Cached
+        # separately from "shortcut_editor" so the full customizer and this
+        # focused view are independent windows.
+        "marking_menu_shortcuts": (
             "uitk.widgets.editors.shortcut_editor.registry_editor",
             "ShortcutEditor",
             True,
@@ -89,9 +90,16 @@ class _EditorRegistry:
         "style_editor": "Pick a theme and tune its colors and metrics, saved as presets.",
         "icon_editor": "Pick the drawing an icon shows, everywhere or on one button.",
         "shortcut_editor": "Search, edit and reset every shortcut, with presets and import/export.",
-        "global_shortcuts": "Set the marking-menu key and the navigation commands' shortcuts.",
+        "marking_menu_shortcuts": "Set the menu key, the menu each chord opens and the navigation keys.",
         "ui_browser": "Search, launch and tag every registered UI and app.",
         "preset_editor": "Browse, lock, hide and share every tool's presets in one tree.",
+    }
+
+    #: Former editor names, still opened through the deprecation window:
+    #: ``{old: (new, remove_in)}``.
+    _RENAMED: Dict[str, str] = {
+        # It holds the marking menu's key and chords, not every global shortcut.
+        "global_shortcuts": "marking_menu_shortcuts",
     }
 
     def __init__(self, sb):
@@ -244,6 +252,19 @@ class _EditorRegistry:
         Raises:
             KeyError: *name* is not an editor this registry knows.
         """
+        if name in self._RENAMED:
+            new = self._RENAMED[name]
+            import pythontk as ptk
+
+            ptk.Deprecation.warn(
+                f"sb.editors {name!r}",
+                f"sb.editors {new!r}",
+                remove_in="1.17.0",  # a literal: the release gate reads the window off it
+                kind="value",
+                since="2026-12-14",
+                stacklevel=3,
+            )
+            return new
         if name not in self._EDITORS:
             raise KeyError(
                 f"Unknown editor {name!r}. Available: {', '.join(self.names())}"

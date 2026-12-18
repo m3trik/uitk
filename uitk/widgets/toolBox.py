@@ -2,8 +2,10 @@
 # coding=utf-8
 from qtpy import QtWidgets, QtCore, QtGui
 from uitk._bootstrap import Bootstrap
+from uitk.widgets._layout_items import _LayoutItems
 from uitk.widgets.mixins.attributes import AttributesMixin
 from uitk.widgets.mixins.size_grip import SizeGripMixin
+from uitk.widgets.separator import Separator
 
 
 class HoverSwitcher(QtCore.QObject):
@@ -84,14 +86,58 @@ class HoverSwitcher(QtCore.QObject):
                 QtGui.QCursor.setPos(x, y)
 
 
+class ToolBoxHeader(Separator):
+    """A ToolBox tab drawn as a rule header: a disclosure caption whose rule
+    runs to the edge, lit while its page is open or the pointer is over it,
+    muted otherwise (the theme's ``ToolBoxHeader[lit]`` rules color the
+    caption; the rule and the chevron take the caption's color). The tab
+    under it takes the click: the header only draws.
+    """
+
+    #: The rule's alpha (0-255) while lit, and while muted: an open page's
+    #: rule reads as the line its content hangs from.
+    LIT_RULE_ALPHA = 150
+    MUTED_RULE_ALPHA = 45
+
+    def __init__(self, parent=None, title: str = ""):
+        self._lit = False
+        super().__init__(parent, title=title, checkable=True)
+        self.setAttribute(QtCore.Qt.WA_TransparentForMouseEvents, True)
+        self.setProperty("lit", False)
+
+    @property
+    def _RULE_ALPHA(self) -> int:  # read by Separator.paintEvent
+        return self.LIT_RULE_ALPHA if self._lit else self.MUTED_RULE_ALPHA
+
+    def isLit(self) -> bool:
+        """Whether the caption is lit (its page open, or the pointer over it)."""
+        return self._lit
+
+    def setLit(self, value: bool) -> None:
+        """Light or mute the caption, its chevron and its rule."""
+        value = bool(value)
+        if value == self._lit:
+            return
+        self._lit = value
+        self.setProperty("lit", value)  # the theme's selector
+        self._repolish()
+        self.update()
+
+
 class ToolBox(QtWidgets.QToolBox, AttributesMixin):
-    """A QToolBox that stands at the page it shows.
+    """A QToolBox that stands at the page it shows, its tabs rule headers.
 
     A stock QToolBox is as tall as its tallest page needs and keeps each page
     in a scroll area whose minimum is less than the page: a window fitted to
     it clips a tall page behind a scrollbar and pads a short one. This one's
     size hint, and its minimum, are its tabs plus the page showing, and its
     window follows when the page changes (:attr:`fit_window`).
+
+    Each tab is drawn as a :class:`ToolBoxHeader` (:meth:`header`): uitk's
+    disclosure separator, a caption and a rule rather than a filled bar, so
+    the tabs read as the section lines a page hangs from. The open page's
+    header is lit and points down; the others are muted, point right, and
+    light while the pointer is over them.
 
     Attributes:
         switch_on_hover (bool): If True, tabs will switch when the mouse hovers over them.
@@ -106,18 +152,91 @@ class ToolBox(QtWidgets.QToolBox, AttributesMixin):
     #: The tallest the box asks to be: a page past it scrolls.
     MAX_HEIGHT = 800
 
+    #: A tab's height: a rule header and the gap above it.
+    HEADER_HEIGHT = 22
+
     def __init__(self, parent=None, switch_on_hover=False, fit_window=True, **kwargs):
         super().__init__(parent)
+        self._hovered = None  # the tab the pointer is over (before any page is added)
         self.switch_on_hover = switch_on_hover
         self.fit_window = fit_window
         self.set_attributes(**kwargs)
 
         self.currentChanged.connect(self._page_changed)
+        self.currentChanged.connect(self._light)
 
         # Initialize hover switcher if enabled
         self._hover_switcher = None
         if self.switch_on_hover:
             self._hover_switcher = HoverSwitcher(self)
+
+    # ------------------------------------------------------------ headers
+    def header(self, index: int) -> "ToolBoxHeader | None":
+        """The rule header drawn over page *index*'s tab, or None for no
+        such page."""
+        tab = self._tab(index)
+        return tab.findChild(ToolBoxHeader) if tab is not None else None
+
+    def _tab(self, index: int) -> "QtWidgets.QAbstractButton | None":
+        """Page *index*'s tab: the button QToolBox lays out just above the
+        scroll area that holds the page."""
+        page = self.widget(index)
+        area = self._area_of(page) if page is not None else None
+        layout = self.layout()
+        at = layout.indexOf(area) if area is not None and layout is not None else -1
+        tab = _LayoutItems.widget_at(layout, at - 1) if at > 0 else None
+        return tab if isinstance(tab, QtWidgets.QAbstractButton) else None
+
+    def itemInserted(self, index: int) -> None:
+        """Draw the new page's tab as a rule header."""
+        super().itemInserted(index)
+        tab = self._tab(index)
+        if tab is not None and tab.findChild(ToolBoxHeader) is None:
+            header = ToolBoxHeader(tab, title=self.itemText(index))
+            tab.setFixedHeight(self.HEADER_HEIGHT)
+            tab.setCursor(QtCore.Qt.PointingHandCursor)
+            tab.installEventFilter(self)
+            box = QtWidgets.QVBoxLayout(tab)
+            box.setContentsMargins(0, 0, 0, 2)
+            box.addStretch(1)
+            box.addWidget(header)
+        self._light()
+
+    def itemRemoved(self, index: int) -> None:
+        super().itemRemoved(index)
+        self._light()
+
+    def setItemText(self, index: int, text: str) -> None:
+        """Rename page *index*'s tab, and its header."""
+        super().setItemText(index, text)
+        self._light()
+
+    def eventFilter(self, watched, event) -> bool:
+        """A tab's own drawing is its header's; the pointer over a tab
+        lights its header."""
+        kind = event.type()
+        if kind == QtCore.QEvent.Paint and watched.findChild(ToolBoxHeader) is not None:
+            return True
+        if kind == QtCore.QEvent.Enter:
+            self._hovered = watched
+            self._light()
+        elif kind == QtCore.QEvent.Leave and self._hovered is watched:
+            self._hovered = None
+            self._light()
+        return super().eventFilter(watched, event)
+
+    def _light(self, *_) -> None:
+        """Each header named by its page, open and lit for the page showing,
+        closed and muted (unless the pointer is over it) for the rest."""
+        current = self.currentIndex()
+        for index in range(self.count()):
+            header = self.header(index)
+            if header is None:
+                continue
+            if header.title != self.itemText(index):
+                header.title = self.itemText(index)
+            header.setChecked(index == current)
+            header.setLit(index == current or header.parentWidget() is self._hovered)
 
     def _page_changed(self, *_) -> None:
         """The page showing changed: ask for its height, and have the window
@@ -152,7 +271,10 @@ class ToolBox(QtWidgets.QToolBox, AttributesMixin):
             for child in self.children()
             if isinstance(child, QtWidgets.QAbstractButton)
         ]
-        height = sum(tab.sizeHint().height() for tab in tabs)
+        height = sum(
+            min(max(tab.sizeHint().height(), tab.minimumHeight()), tab.maximumHeight())
+            for tab in tabs
+        )
         shown = len(tabs)
         page = self.currentWidget()
         if page is not None:

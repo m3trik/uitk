@@ -104,6 +104,8 @@ button.setText('<b>Bold</b> and <i style="color:red;">Red</i>')
 icon = IconManager.get("save")  # colored by the theme; sb.get_icon("save") is the file as drawn
 ```
 
+`IconManager.set_icon(button, "filter", token="ICON_CHECKED")` draws an icon in another of the theme's colors and keeps it through theme changes as it does the icon color. A switch's two looks are `SwitchLook`'s (`uitk/widgets/mixins/switch_look.py`): checked, the glyph in `ICON_CHECKED` and a 1px frame in the highlight color (`BUTTON_HOVER`) round the button; unchecked, the glyph in `ICON_OFF` and no frame. Both are derived from each theme's colors. An option box's toggles wear them, and a state of a state-cycling button that says `checked`.
+
 ### Cursors
 Every cursor change goes through `CursorManager` (`uitk/managers/cursor_manager.py`); nothing calls `QApplication.setOverrideCursor` / `restoreOverrideCursor` directly. The raw pair pops the *top* of the override stack, not the caller's own entry, so a missed or misordered pop strands a cursor over the whole application.
 
@@ -111,7 +113,7 @@ Every cursor change goes through `CursorManager` (`uitk/managers/cursor_manager.
 - `OverrideCursorGuard(shape, is_live)` — an interaction cursor with no bounded end (the marking menu's gesture cross); a watchdog removes it the moment `is_live()` turns false.
 - `CursorManager.suspend()` / `.drain()` — what a modal dialog / a non-modal viewer opened under a busy cursor uses to show natural cursors.
 - `CursorManager.push(target, shape)` / `.pop(target)` — a gesture cursor on a widget **or graphics item** (closed hand while dragging, horizontal arrow while scrubbing). `pop` restores exactly what was there, an explicit cursor or none; variations inside the gesture are plain `setCursor` calls between the two.
-- `CursorManager.heal_hover(widget, global_pos)` — from a `HoverMove`, re-runs Qt's enter dispatch when the widget is provably under the pointer yet `underMouse()` is False: the stale state in which per-widget cursors silently stop applying. `Header` and the size grip call it.
+- `CursorManager.keep_hover_live(widget)` — keeps the widget's cursor, `:hover` and Enter working after a press whose release Qt never routed through a widget window (the host took it, or never passed it on). That leaves Qt's button-down widget stale, and every later move goes to it: no widget gets Enter until a real click somewhere. A watch on the widget's `QWindow` sees the moves first. When two button-less moves over the widget find it not entered, it repairs once per visit through `CursorManager.heal_hover(widget, global_pos, buttons=None)`: Qt drops the stale button-down when told the window was blocked and unblocked, and an Enter is re-dispatched. Calling it again is a no-op. `Header` and the size grip use it.
 
 ```python
 with CursorManager.busy():                           # hourglass for the block; own entry removed after
@@ -123,10 +125,12 @@ CursorManager.pop(self)                               # release / cancel
 ```
 
 ### Tooltips
-Every registered widget shows its tooltip through `TooltipPresenter` ([`mixins/tooltip_mixin.py`](../../uitk/widgets/mixins/tooltip_mixin.py)) instead of Qt's raw display. `MainWindow.register_widget` hands each widget to `TooltipPresenter.manage`, which also covers what a view draws: an item view's items and a combo box's popup list (`ToolTipRole`), and a graphics view's items. uitk's own composites (header, footer, menus, option boxes, panels, the sequencer) manage the parts they build in code, which are never registered, and a `WindowPanel` hands over its whole tree at each show (whatever a subclass builds into `body_layout`). The presenter changes two things:
+Every registered widget shows its tooltip through `TooltipPresenter` ([`mixins/tooltip_mixin.py`](../../uitk/widgets/mixins/tooltip_mixin.py)) instead of Qt's raw display. `MainWindow.register_widget` hands each widget to `TooltipPresenter.manage`, which also covers what a view draws: an item view's items and a combo box's popup list (`ToolTipRole`), and a graphics view's items. uitk's own composites (header, footer, menus, option boxes, panels, the sequencer) manage the parts they build in code, which are never registered, and a `WindowPanel` hands over its whole tree at each show (whatever a subclass builds into `body_layout`). The presenter changes four things:
 
 - **Width.** Qt never wraps a *plain* tooltip until it is wider than the screen, so a three-sentence `.ui` tooltip shows as one line 1300+ px wide. It squeezes a short *rich* one to a narrow column. `TooltipFormat.wrap` breaks both at `WRAP_WIDTH` (60) characters. A line may run up to `WRAP_SLACK` (15) characters longer, but only to finish its sentence. Authored line breaks, paragraphs, list items and `<pre>` are kept. Plain text stays plain.
 - **Display time.** Qt shows a tooltip for 10 s plus 40 ms per character past 100. `TooltipFormat.display_ms` gives 10 s plus 400 ms per visible word, and never less than Qt's time. Set `TooltipPresenter.DYNAMIC_DURATION = False` to use Qt's timer. A widget's own `setToolTipDuration()` always wins.
+- **Placement.** Near the bottom of the screen Qt turns a tip up over the pointer, a few pixels above it, so over an icon button the tip lay on the button: a small move put the pointer on the tip, and the tip hid and showed again. A tip goes below the widget (or the row) it describes, or above it where the screen ends. Over something taller than a row it keeps `TooltipPresenter.REACH_PX` (16) from the pointer instead. Qt's roll-in animation is off for these tips.
+- **Hiding.** Qt hides a tip 300 ms after the pointer leaves anything at all, and the pointer's return does not stop it: one that slipped off an icon button and came straight back lost its tip while resting on it. A tip now hides only when the pointer has been off what it describes for that long. Its display time, a click, a key, the wheel and a change of window end it as before.
 
 **Inactive windows.** Qt shows a tooltip only under the active window (or a window parented to it), so a tool panel beside the window last clicked shows none until it is clicked. A window uitk makes shows its tooltips either way: `MainWindow`, `WindowPanel` and every promoted popup (`Menu`, `ExpandableList` flyouts) set Qt's `WA_AlwaysShowToolTips` on themselves. Qt reads that attribute from the top-level window alone, so a top-level window built without those primitives sets it itself; never set it on a host application's window. One window opts out with `MainWindow(..., WA_AlwaysShowToolTips=False)` or `ui.set_attributes(WA_AlwaysShowToolTips=False)`. There is no switch to turn tooltips off: only a tooltip handed to the presenter could be withheld, and a widget a slot builds in code (a cell's label, a `QMenu`) shows its own.
 
@@ -150,7 +154,7 @@ OverflowIndicator.of(view).detach()
 It sits above the viewport, lets the mouse through, and takes its size from the view's font and its colors from the view's palette (the band `Base`, fading over the content; the arrow `Text`).
 
 ### Window height follows content
-`WindowHeight` ([managers/window_height.py](../../uitk/managers/window_height.py)) is the one implementation of "my content changed -- follow it": `adjust_by(window, delta, baseline=)` applies a pixel delta and keeps height the user added by hand; `fit_to_content(window)` snaps to what the content needs. A caller holding a widget rather than a window uses `fit_host(widget)`, which fits the widget's window its own way (a `MainWindow`'s `fit_height_to_content`, else `adjustSize`). `fit_host_later(widget)` is the same a turn of the event loop later -- the form for a widget that has just shown or hidden parts of itself, since a container asked while still hiding children measures the layout it is leaving; calls for one window in one turn fit it once. `FieldVisibility` and the color editors use it.
+`WindowHeight` ([managers/window_height.py](../../uitk/managers/window_height.py)) is the one implementation of "my content changed -- follow it": `adjust_by(window, delta, baseline=)` applies a pixel delta and keeps height the user added by hand; `fit_to_content(window)` snaps to what the content needs. A caller holding a widget rather than a window uses `fit_host(widget)`, which fits the widget's window its own way (a `MainWindow`'s or a `Menu`'s `fit_height_to_content`, else `adjustSize`). `fit_host_later(widget)` is the same a turn of the event loop later -- the form for a widget that has just shown or hidden parts of itself, since a container asked while still hiding children measures the layout it is leaving; calls for one window in one turn fit it once. `FieldVisibility`, an open `Menu` (when one of its rows is shown or hidden) and the color editors use it.
 
 A window not on screen is not fitted when asked. A `MainWindow` shown before is fitted once on its next show, since only its first show sizes it; one never shown yet is left to that first show, which fits or restores its size. Any other hidden window is left alone.
 
@@ -353,6 +357,8 @@ def tbl_rows_init(self, widget):
     widget.add_section_row(widget, "Totals")   # static — spans all columns by default
 ```
 
+`headers` names the columns when it matches the row width. When the data has no rows (`[]`, `{}`), the headers alone set the columns, so an empty list still shows them.
+
 `set_action_color(item, key, row=-1, col=-1)` tints cells using the same action-color keys as `LineEdit`.
 
 See `uitk/widgets/table_actions.py` for bulk action helpers.
@@ -437,6 +443,8 @@ widget.menu.add_defaults_button = True # "Restore Defaults"
 widget.menu.add_presets = True         # Preset combo + option-box toolbar (Refresh/Save/menu)
 widget.menu.presets.preset_dir = "~/.myapp/presets"  # custom preset dir
 ```
+
+**Presets** hold each named, value-bearing field of the menu (`menu.get_fields()`), one with an option box or in an `add_row` included, and an option box's own toggle once it is named ([Toggles in presets](option_box.md#toggles-in-presets)). `menu.get_items()` answers the grid instead, where a container stands in for such a field.
 
 **Restore Defaults** speaks the grammar every defaults control shares ([`ResetGesture`](../../uitk/managers/reset_gesture.py)): **Click** resets the menu's fields to their defaults (saved, else factory); **Shift + Click** makes the current values the defaults (persisted by the window's `StateManager.save_defaults`); **Ctrl + Shift + Click** forgets them — back to factory. The tooltip teaches it, the button text previews the action while a modifier is held, and the result flashes on the button. A per-field `ResetOption` uses the same grammar plus its Alt/Ctrl bypass. To give any button it: `ResetGesture(button, state=window.state, widgets=fields)`.
 
@@ -577,8 +585,20 @@ Status bar with integrated size grip. Opt-in on `MainWindow`: pass `add_footer=T
 self.ui.footer.setDefaultStatusText("Select an item to view details")  # fallback text
 self.ui.footer.setText("Loaded 42 items", level="success")  # level: info/success/warning/error
 self.ui.footer.setText("Moved 2 keys", color="#E0A0A0")  # a host's own color outranks the level
+self.ui.footer.setText("Kept 2 references", level="warning", detail="prop: it is not loaded")
 self.ui.footer.add_action_button("Refresh", callback=self.refresh)
+self.ui.footer.add_divider()  # a short rule between two groups of buttons
 ```
+
+A message takes rich text (`<b>`, a color). One too wide for the footer is cut, its formats kept,
+and its hover shows it whole; `detail=` is what the hover adds, cut or not. It shows through
+[`TooltipPresenter`](#tooltips), so it takes what `sb.tooltip.fmt` makes.
+
+A button or combo box fills the footer's height, however it is added (`add_action_button`,
+`add_widget`) and whatever height it had: an icon-only button is a square of it. A panel sets
+no height of its own. Under the pointer its ground lifts and its icon brightens, as do its option
+box's: one in the theme's color takes `TEXT_HOVER`, one in a state's own color keeps its hue.
+`IconManager.light_on_hover(button)` gives any other icon button the same brighter icon.
 
 The status text edits in place: `footer.edit_status(text, on_commit, on_cancel=None)`
 swaps the label for a frameless line edit holding *text*; Enter (or focus
@@ -588,7 +608,7 @@ the cue an inline rename listens for (`is_editing_status` says one is open).
 
 `add_action_button(states=[...])` makes a state-cycling toggle (same state
 dicts as `option_box.set_action(states=...)`: optional `icon`/`color`/
-`tooltip`/`callback` per state). Visuals are applied from state 0 at
+`checked`/`tooltip`/`callback` per state; `checked` gives a state a switch's look). Visuals are applied from state 0 at
 creation and cycle on click; sync to app-owned state via
 `btn.icon_states.current_state = i`. State colors are *pinned* — theme
 sweeps never repaint them (see
@@ -608,7 +628,9 @@ text="…") as update:` drives the slim bar along the bottom edge —
 moving it, Esc-hold cancels and `update()` then returns `False` — and
 `sb.progress_adapter(update)` adapts it to a downstream
 `progress_callback(current, total, message)`, syncing the bar's total from
-the callback's. `busy=True` adds the spinner beside the status text on a
+the callback's. On exit the status reads **Complete**, **Canceled** or
+**Failed** (an error, which propagates); set your own after the block.
+`busy=True` adds the spinner beside the status text on a
 determinate bar whose single steps are long (a file write, an external
 conversion); it is on by default for indeterminate (`total=None`) work,
 where the 3px marquee is the only other sign of life. The spinner advances
@@ -646,14 +668,22 @@ Lifecycle signals beyond Qt's standard:
 
 ## MessageBox
 
-Styled dialog matching the active theme.
+A message on a small rounded card, in the theme of the panel it speaks for: a toast without buttons, a prompt with them.
 
 ```python
 result = sb.message_box("Save changes?", "Yes", "No", "Cancel")
 result = sb.message_box("Overwrite 3 files?", "Override All", "Cancel", default="Cancel")
 ```
 
-A button name Qt has a standard button for (`"Yes"`, `"YesToAll"`, case-insensitive) is that button; any other name is a button wearing that label, and the box answers with the label. `MessageBox.set_default_button(name)` (`message_box(..., default=)`) picks the button Enter answers -- for a prompt that can waive a safety check, name the safe one. Without buttons the box is a passive toast that closes itself (`timeout="auto"` times it to its text, `MessageBox.reading_time`); a box with buttons waits for its answer.
+A button name Qt has a standard button for (`"Yes"`, `"YesToAll"`, case-insensitive) is that button; any other name is a button wearing that label, and the box answers with the label. `MessageBox.set_default_button(name)` (`message_box(..., default=)`) picks the button Enter answers -- for a prompt that can waive a safety check, name the safe one. That button is the filled one.
+
+- **A toast** never takes focus and closes itself (`timeout="auto"` times it to its text, `MessageBox.reading_time`), fading out where the desktop can. The pointer resting on it holds it; a click sends it away.
+- **A prompt** waits for its answer and is dragged by its ground. Esc answers the button that means no (`"Cancel"`, `"No"`); where no button does, the prompt closes and the answer is `None`.
+- **`background=`** is the card's ground for one message: the theme's by default, a number from 0 to 1 for a gray of that opacity, a CSS color, or `False` for the words alone.
+
+`sb.input_dialog` and `sb.list_input_dialog` open the same card around a field or a list ([input_dialog.py](../../uitk/widgets/input_dialog.py), `InputDialog`). OK waits for a value the `validate` callable accepts, or for a row to be chosen; a refused value says why under the field, and an empty one only leaves OK disabled. Enter answers and a double-click picks a row. It opens over `parent`, or over the active window where none is given. `InputDialog.for_number(title, label, value).ask()` asks for one number. Two or more answers are a form: `sb.form_dialog`, whose fields are `"text"`, `"number"`, `"dir"`, `"file"`, `"choice"` and `"check"`.
+
+`sb.confirm(question, yes="Delete", no="Cancel", default="Cancel")` is the two-button prompt, answered True or False. Name each button for what it does. A program the panel needs and cannot find is neither: `sb.tool_offer("FFmpeg").settle(resolve)` asks once, downloads it with progress and goes on ([tool_offer.py](../../uitk/managers/tool_offer.py)).
 
 ## Region
 
@@ -729,6 +759,8 @@ The property does nothing in any other container, and a caption never wraps its 
 ## ToolBox
 
 Enhanced `QToolBox`. `.add(widget, text, icon=None)`.
+
+Its tabs are rule headers (`ToolBoxHeader`, one per page: `header(index)`): uitk's disclosure separator, a small-caps caption, a chevron and a rule to the edge, `HEADER_HEIGHT` (22 px) tall. The open page's header is lit and points down; the others are muted, point right, and light while the pointer is over them (the theme's `ToolBoxHeader[lit]` rules). The tab under each header takes the click and the keyboard, so `currentChanged` and `setCurrentIndex` work as on any `QToolBox`.
 
 It stands at the page it shows: its size hint and minimum are the tabs plus that page, as wide as the widest page, up to `MAX_HEIGHT` (800 px), past which the page scrolls. On a page change its window is resized to the new page's height, its width kept (`fit_window`, on by default; pass `fit_window=False` where the window holds something built to grow, a table or a log).
 
@@ -820,7 +852,7 @@ logger.addHandler(TextEditLogHandler(self.ui.txt_output))
 |:---|:---|
 | `RowSelectionBorderDelegate` | Paints a 1 px row-spanning selection border instead of the per-cell fill ([row_selection.py](../../uitk/widgets/delegates/row_selection.py)) |
 | `CenteredIconActionDelegate` | Centers an icon-only "action cell" while preserving the row-selection border — Qt's default decoration placement is left-aligned and offset by `::item` padding ([centered_icon.py](../../uitk/widgets/delegates/centered_icon.py)) |
-| `ChoiceCaptureDelegate` | Edits a cell via an in-cell dropdown; `ChoiceCaptureDelegate.install_choice_capture(table, column, choices, on_capture)` wires it in one call ([choice_capture.py](../../uitk/widgets/delegates/choice_capture.py)) |
+| `ChoiceCaptureDelegate` | Edits a cell via an in-cell dropdown whose list opens with the double-click, once the button is up; `ChoiceCaptureDelegate.install_choice_capture(table, column, choices, on_capture)` wires it in one call ([choice_capture.py](../../uitk/widgets/delegates/choice_capture.py)) |
 | `ShortcutCaptureDelegate` | Edits a cell via in-cell key-chord capture; `ShortcutCaptureDelegate.install_shortcut_capture(table, column, on_capture)` wires it ([shortcut_capture.py](../../uitk/widgets/delegates/shortcut_capture.py)) |
 | `ValueBarDelegate` | Draws a cell's number as a bar between `minimum` and `maximum` -- `scale="linear"` or `"log"` (equal ratios, equal lengths), a solid `color` or a `gradient` track the value marks, a `ghost_role` holding a second value drawn as a dashed marker (a proposed value beside the current); the view's own selection is drawn under it, and a double-click still types a value ([value_bar.py](../../uitk/widgets/delegates/value_bar.py)) |
 
@@ -938,7 +970,7 @@ Real-world integration: [tentacle's Shot Sequencer panel](https://github.com/m3t
 | `SwitchboardBrowser` | Searchable launcher over every UI registered with a Switchboard — filter by name/tags (the tag strip shows while the search row is hovered or a tag filter is on), launch, hide, open in Designer; right-click the header to show or hide columns (Description, each entry's one-sentence `HandlerEntry.description`, is off by default; `hidden_by_default=` sets another default, and `layout_key=` keeps a browser's columns and window size apart from the UI Browser's; the window reopens at the size it was closed at) ([switchboard_browser/](../../uitk/widgets/editors/switchboard_browser/__init__.py)) |
 | `PresetEditor` | Every tool's presets in one window — lock, rename, tag, group into collections, back up, import — see [Preset Editor](#preset-editor) below ([preset_editor.py](../../uitk/widgets/editors/preset_editor.py)) |
 
-They're exposed on the Switchboard via `sb.editors` ([uitk/switchboard/editors.py](../../uitk/switchboard/editors.py)) — a lazy, auto-recovering singleton registry. Each editor is named for its window title: `style_editor`, `icon_editor`, `shortcut_editor`, `global_shortcuts` (the ShortcutEditor pinned to its Commands view), `ui_browser`, and `preset_editor`. An unknown name raises `KeyError`:
+They're exposed on the Switchboard via `sb.editors` ([uitk/switchboard/editors.py](../../uitk/switchboard/editors.py)) — a lazy, auto-recovering singleton registry. Each editor is named for its window title: `style_editor`, `icon_editor`, `shortcut_editor`, `marking_menu_shortcuts` (the ShortcutEditor focused on its Commands view; the old `global_shortcuts` still opens it, with a deprecation warning), `ui_browser`, and `preset_editor`. An unknown name raises `KeyError`:
 
 ```python
 sb.editors.show("style_editor")          # open / focus by name
@@ -1004,9 +1036,11 @@ Shortcuts live in two layers; `ShortcutEditor` is the single UI over both.
 **Switchboard-side registry** — [`uitk/switchboard/shortcuts.py`](../../uitk/switchboard/shortcuts.py) (`_Shortcuts`, behind the `Switchboard`'s shortcut methods):
 
 - Slot shortcuts: decorate a slot with `@Shortcut("Ctrl+S")`; `register_slots_shortcuts(ui, slots_instance)` scans the Slots class, applies user overrides from `ui.settings`, and live-binds. `set_user_shortcut(ui, slot_name, sequence, scope)` persists an override and rebinds the active shortcut.
-- Commands: `register_command(name, callback, sequence=..., scope=...)` registers a UI-less, shortcut-bindable command (listed under the editor's "⌘ Commands" pseudo-UI; may ship unbound, hidden, or non-editable). `set_command_shortcut(name, sequence, scope)` is the command twin of `set_user_shortcut`; an empty sequence unbinds.
+- Commands: `register_command(name, callback, sequence=..., scope=...)` registers a UI-less, shortcut-bindable command (listed under the editor's "⌘ Commands" pseudo-UI; may ship unbound, hidden, or non-editable). `set_command_shortcut(name, sequence, scope, force=False)` is the command twin of `set_user_shortcut`; an empty sequence unbinds, and it returns whether the change was made.
+- Protected commands: `protect="refuse"` or `"warn"` keeps a binding the app cannot lose (a key that opens the panel where keys are edited): clearing it is blocked, and so is another shortcut taking its key, with the reason in the editor's footer. `guard=callable(value) -> reason | None` adds a rule of the command's own. `"refuse"` never lets the change through; `"warn"` asks first and applies on yes (`force=True`). `command_change_blocker(name, value)` answers `(mode, reason)` or `None` before a change, for any front end.
+- Choice rows: `choices=[(value, label), ...]` plus `trigger="F12 + Left"` make a command a pick, not a key: the editor shows the trigger in the Shortcut column and the chosen label in the Action column, and double-clicking the action opens the list (its hover card says so). A cell a double-click edits is a slightly darker well, as an input field is drawn (an editable Shortcut, a choice row's Action); a fixed cell keeps the table's color.
 
-**The editor** — `ShortcutEditor` lists both slot bindings (per registered UI) and commands in one table with in-cell key capture, a per-row window/application scope toggle, reset-to-default, view options in the header menu (reveal bindings registered `hidden`; drop UIs with no shortcuts from the target list), and pluggable collision checking (`add_collision_checker`; conflicts are `CollisionConflict` records that can offer a clear action). The `global_shortcuts` editor name opens the same class focused on commands only. Any *non*-Switchboard binding store renders in the same editor via `RegistrySwitchboardFacade` ([registry_facade.py](../../uitk/widgets/editors/shortcut_editor/registry_facade.py)) — plain `groups`/`get_entries`/`apply_binding` callables, with optional re-branding (title, UI-column label/combo prefix, default show-all) and a preset row over the provider's own store (`preset_config`); `ManagerSwitchboardFacade` is its single-group configuration.
+**The editor** — `ShortcutEditor` lists both slot bindings (per registered UI) and commands in one table with in-cell key capture, a per-row window/application scope toggle, reset-to-default, view options in the header menu (reveal bindings registered `hidden`; drop UIs with no shortcuts from the target list), Reset to Defaults in the header menu (its icon picks the scope, the rows shown or the whole view, and the button names it; it confirms first and reports what a protected row kept), and pluggable collision checking (`add_collision_checker`; conflicts are `CollisionConflict` records that can offer a clear action). The `marking_menu_shortcuts` editor name opens the same class focused on commands only (`focus="commands"`): the scope and UI columns are hidden, and the view combo's toggle shows every shortcut and column until the window is reopened (`show_all_toggle=False` leaves it out). Any *non*-Switchboard binding store renders in the same editor via `RegistrySwitchboardFacade` ([registry_facade.py](../../uitk/widgets/editors/shortcut_editor/registry_facade.py)) — plain `groups`/`get_entries`/`apply_binding` callables, with optional re-branding (title, UI-column label/combo prefix, default show-all) and a preset row over the provider's own store (`preset_config`); `ManagerSwitchboardFacade` is its single-group configuration.
 
 ---
 

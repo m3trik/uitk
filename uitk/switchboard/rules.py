@@ -1,14 +1,16 @@
 # !/usr/bin/python
 # coding=utf-8
+import html
 from typing import Any, Callable, Dict, List, Optional, Union
 from qtpy import QtWidgets, QtCore
+import pythontk as ptk
 from uitk.managers.field_visibility import FieldVisibility
 
 
 class _Rules:
     """Declarative widget rules behind the Switchboard: ``enable_when`` /
-    ``show_when`` / ``text_from`` / ``value_from`` on one shared wiring core, plus
-    ``refresh_dependencies``. Stateless: a rule lives in its UI's ``__dict__``.
+    ``show_when`` / ``text_from`` / ``value_from`` / ``check_fields`` on one
+    shared wiring core, plus ``refresh_dependencies``. Stateless: a rule lives in its UI's ``__dict__``.
     """
 
     def __init__(self, logger, names, values):
@@ -557,12 +559,121 @@ class _Rules:
             signal,
         )
 
+    def check_fields(
+        self,
+        ui,
+        fields: Dict[str, Any],
+        problems: Callable[[Dict[str, Any]], Dict[str, str]],
+        value: Optional[
+            Union[Callable[[Any], Any], Dict[str, Callable[[Any], Any]]]
+        ] = None,
+        debounce_ms: int = 300,
+    ) -> Callable[..., None]:
+        refs = dict(fields)
+        widget_refs = {
+            name: ref
+            for name, ref in refs.items()
+            if isinstance(ref, (str, QtWidgets.QWidget))
+        }
+        key = (tuple(map(self._rule_ref_name, widget_refs.values())),)
+        rules = ui.__dict__.setdefault("_check_fields_rules", {})
+        if key in rules:
+            # Re-wiring the same fields is a no-op, as for the rest of the family.
+            return rules[key]
+
+        names = list(widget_refs)
+        resolve_sources = self._rule_source_resolver(
+            ui, list(widget_refs.values()), unpack=False
+        )
+        read = self._rule_value_reader(value)
+        own_tips: Dict[int, str] = {}  # id(marked widget) -> its own tooltip
+
+        def show(marks: bool) -> None:
+            widgets = resolve_sources()
+            if widgets is None:  # a field not registered yet: hold
+                return
+            values = {
+                name: (ref() if callable(ref) else ref)
+                for name, ref in refs.items()
+                if name not in widget_refs
+            }
+            values.update(zip(names, map(read, widgets)))
+            try:
+                found = problems(values)
+            except Exception as e:  # a bug in the rules: keep the marks as they are
+                self._logger().warning(f"[check_fields] the check raised: {e!r}")
+                return
+            for name, widget in zip(names, widgets):
+                reason = found.get(name)
+                if reason is None:
+                    self._unmark_field(widget, own_tips)
+                elif marks:
+                    self._mark_field(widget, reason, own_tips)
+
+        timer = []
+
+        def apply(*args):
+            # A change signal's call waits for the typing to pause before it
+            # marks; a fix clears at once. A call with no arguments (wire time,
+            # a registration, refresh_dependencies) settles now.
+            if not args or debounce_ms <= 0:
+                show(True)
+                return
+            show(False)
+            if not timer:
+                parent = ui if isinstance(ui, QtCore.QObject) else None
+                timer.append(QtCore.QTimer(parent))
+                timer[0].setSingleShot(True)
+                timer[0].timeout.connect(lambda: show(True))
+            timer[0].start(debounce_ms)
+
+        return self._wire_rule(
+            ui,
+            "check_fields",
+            "_check_fields_rules",
+            key,
+            resolve_sources,
+            lambda: self._resolve_rule_refs(ui, list(widget_refs.values())),
+            apply,
+            role="fields",
+        )
+
+    @staticmethod
+    def _set_field_state(widget, state: Optional[str]) -> None:
+        """Set *widget*'s ``actionState`` (the stylesheet's field colors) and
+        repolish it so the color shows."""
+        widget.setProperty("actionState", state)
+        widget.style().unpolish(widget)
+        widget.style().polish(widget)
+
+    @classmethod
+    def _mark_field(cls, widget, reason: str, own_tips: Dict[int, str]) -> None:
+        """Show *widget* as refused: the error color, and *reason* above the
+        field's own tooltip, which is kept to restore."""
+        own = own_tips.setdefault(id(widget), widget.toolTip())
+        color = str(ptk.Palette.status()["error"][0])
+        tip = ptk.TooltipFormat.hl(html.escape(reason), color)
+        if own:
+            rich = ptk.TooltipFormat.is_rich(own)
+            tip += "<br><br>" + (own if rich else html.escape(own).replace("\n", "<br>"))
+        widget.setToolTip(tip)
+        cls._set_field_state(widget, "invalid")
+
+    @classmethod
+    def _unmark_field(cls, widget, own_tips: Dict[int, str]) -> None:
+        """Undo :meth:`_mark_field`; a field this rule never marked is left alone."""
+        if id(widget) not in own_tips:
+            return
+        widget.setToolTip(own_tips.pop(id(widget)))
+        cls._set_field_state(widget, None)
+
     #: The declarative-rule registries :meth:`refresh_dependencies` re-applies.
     _DEPENDENCY_REGISTRIES = (
         "_enable_when_rules",
         "_show_when_rules",
         "_text_from_rules",
         "_value_from_rules",
+        "_check_fields_rules",
     )
 
     def refresh_dependencies(self, ui) -> None:

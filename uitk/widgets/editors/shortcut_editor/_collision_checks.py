@@ -9,11 +9,12 @@ records; the built-in checker finds duplicates inside the registry itself; the
 prompt offers to clear, free or override before a binding is assigned.
 """
 
+import html
 from typing import Callable, List
 
-from qtpy import QtWidgets
-
+from uitk.themes.style_sheet import StyleSheet
 from uitk.widgets.editors.shortcut_editor.collision_conflict import CollisionConflict
+from uitk.widgets.messageBox import MessageBox
 from ._action_cells import SCOPE_LABELS
 
 
@@ -102,81 +103,62 @@ class _CollisionChecksMixin:
         ]
         soft = [c for c in conflicts if not (c.breaks_binding and c.clear_action)]
 
-        lines = [f"<b>{sequence}</b> ({SCOPE_LABELS.get(scope, scope)}) conflicts:"]
+        def listed(conflict) -> str:
+            text = f"[{conflict.source}] {conflict.description}"
+            return f"&nbsp;&nbsp;• {html.escape(text)}"
+
+        lines = [
+            f"<b>{html.escape(sequence)}</b> "
+            f"({SCOPE_LABELS.get(scope, scope)}) conflicts:"
+        ]
         if breaks:
             lines.append("")
             lines.append("<b>Will become unreliable unless cleared:</b>")
-            for c in breaks:
-                lines.append(f"&nbsp;&nbsp;• [{c.source}] {c.description}")
+            lines.extend(listed(c) for c in breaks)
         if soft:
             lines.append("")
             lines.append("<b>May fire alongside:</b>")
-            for c in soft:
-                lines.append(f"&nbsp;&nbsp;• [{c.source}] {c.description}")
-        body = "<br>".join(lines)
+            lines.extend(listed(c) for c in soft)
 
-        box = QtWidgets.QMessageBox(self)
-        box.setWindowTitle("Shortcut Conflict")
-        box.setIcon(QtWidgets.QMessageBox.Warning)
-        box.setText(body)
-
-        clear_btn = None
+        # {button label: the conflicts choosing it clears}
+        clears = {}
         if breaks:
-            clear_btn = box.addButton(
-                "Clear conflicting && assign", QtWidgets.QMessageBox.AcceptRole
-            )
+            clears["Clear conflicting & assign"] = breaks
         # "Assign & free <label> binding" -- also clears that source's binding.
         # Enabled when the conflict carries a clear_action; when the source says
         # why it cannot clear (``clear_blocked``) the option is shown disabled
         # with that reason, not silently absent.
-        free_buttons = []  # [(button, conflicts it clears)]
+        locked = {}  # {button label: why it is disabled}
         for label in dict.fromkeys(c.display_label for c in external):
             group = [c for c in external if c.display_label == label]
             clearable = [c for c in group if c.clear_action]
             if clearable:
-                button = box.addButton(
-                    f"Assign && free {label} binding", QtWidgets.QMessageBox.AcceptRole
-                )
-                free_buttons.append((button, clearable))
+                # Free that source's key AND clear uitk duplicates for a fully
+                # clean assign.
+                clears[f"Assign & free {label} binding"] = breaks + clearable
             else:
-                locked_btn = box.addButton(
-                    f"Free {label} binding (locked)", QtWidgets.QMessageBox.AcceptRole
-                )
-                locked_btn.setEnabled(False)
-                locked_btn.setToolTip(group[0].clear_blocked)
-        box.addButton("Assign anyway", QtWidgets.QMessageBox.AcceptRole)
-        cancel_btn = box.addButton(QtWidgets.QMessageBox.Cancel)
-        box.setDefaultButton(cancel_btn)
+                locked[f"Free {label} binding (locked)"] = group[0].clear_blocked
 
-        box.exec_()
-        clicked = box.clickedButton()
+        box = MessageBox(self, theme=StyleSheet.theme_of(self))
+        box.setStandardButtons(*clears, *locked, "Assign anyway", "Cancel")
+        box.set_default_button("Cancel")
+        for label, reason in locked.items():
+            button = box.button_named(label)
+            button.setEnabled(False)
+            button.setToolTip(reason)
+        box.setText("<br>".join(lines))
+        answer = box.exec_()
         # Parented to ``self``, so PySide will not free the box when the local
-        # reference drops — the parent owns it. Release it explicitly (deferred,
-        # so the button-identity checks below still resolve) to avoid a hidden
-        # QMessageBox child accumulating on the editor for every conflict prompt.
+        # reference drops: a hidden child would stay for every prompt.
         box.deleteLater()
 
-        if clicked is cancel_btn:
+        if answer in (None, "Cancel"):
             return False
-
-        def _run_clears(items):
-            for c in items:
-                try:
-                    c.clear_action()
-                except Exception as exc:  # noqa: BLE001
-                    self.sb.logger.warning(
-                        f"[shortcut_editor] clear_action raised: {exc}"
-                    )
-
-        if clicked is clear_btn:
-            _run_clears(breaks)
-        else:
-            for button, clearable in free_buttons:
-                if clicked is button:
-                    # Free that source's key AND clear uitk duplicates for a
-                    # fully clean assign.
-                    _run_clears(breaks + clearable)
-                    break
+        for c in clears.get(answer, ()):
+            try:
+                c.clear_action()
+            except Exception as exc:  # noqa: BLE001
+                self.sb.logger.warning(f"[shortcut_editor] clear_action raised: {exc}")
         return True
 
     @staticmethod
@@ -293,6 +275,11 @@ class _CollisionChecksMixin:
         # independent surface, so two commands collide only when one is
         # application-scoped (the same rule as a single shared window).
         for entry in self._command_entries():
+            # A choice row's value is not a key, and a protected binding's key is
+            # vetted before this prompt (ShortcutEditor._clearance refuses or
+            # warns there), so neither is offered to clear or fire alongside.
+            if entry.get("choices") or entry.get("protect"):
+                continue
             other_method = entry["method"]
             other_seq = entry.get("current") or ""
             other_scope = entry.get("current_scope", "application")
@@ -306,19 +293,9 @@ class _CollisionChecksMixin:
                 scope, other_scope, same_context=ui_name == self._COMMAND_UI
             ):
                 continue
-            # A non-clearable command (e.g. the marking-menu activation key, whose
-            # on_rebind can't honor an empty sequence) keeps its key: report the
-            # conflict as coexisting rather than offering a clear that no-ops.
-            clearable = entry.get("clearable", True)
-            clear = (
-                (
-                    lambda m=other_method, dscope=entry.get("default_scope", "application"): (
-                        self.sb.set_command_shortcut(m, "", dscope)
-                    )
-                )
-                if clearable
-                else None
-            )
+            def clear(m=other_method, dscope=entry.get("default_scope", "application")):
+                self.sb.set_command_shortcut(m, "", dscope)
+
             conflicts.append(
                 CollisionConflict(
                     source="uitk",
@@ -326,7 +303,7 @@ class _CollisionChecksMixin:
                         f"command:{entry['name']} "
                         f"({SCOPE_LABELS.get(other_scope, other_scope)})"
                     ),
-                    breaks_binding=clearable,
+                    breaks_binding=True,
                     clear_action=clear,
                 )
             )

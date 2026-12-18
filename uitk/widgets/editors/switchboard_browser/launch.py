@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import html
 import sys
 from dataclasses import asdict, dataclass
 from typing import Callable, Optional
@@ -227,6 +228,10 @@ class _LaunchMixin:
                     handler.config.setValue(key, mode)
             self._settings.remove(key)
 
+    def _show_failure(self, title: str, reason: str) -> None:
+        """Say in a message box what did not happen, and why (plain text)."""
+        self.sb.message_box(f"<b>{title}</b><br>{html.escape(reason)}", "Ok")
+
     def _close_ui(self, name: str) -> None:
         """Dismiss the entry via its owning handler.
 
@@ -239,7 +244,7 @@ class _LaunchMixin:
         try:
             entry.handler.close(name)
         except Exception as e:
-            QtWidgets.QMessageBox.critical(self, "Close failed", f"{name}: {e}")
+            self._show_failure("Close failed", f"{name}: {e}")
             return
         self._model.refresh_after_launch(name)
 
@@ -268,7 +273,7 @@ class _LaunchMixin:
         try:
             entry.handler.launch(name, **self._launch_kwargs(name))
         except Exception as e:
-            QtWidgets.QMessageBox.critical(self, "Launch failed", f"{name}: {e}")
+            self._show_failure("Launch failed", f"{name}: {e}")
             return
         self._model.refresh_after_launch(name)
 
@@ -328,7 +333,7 @@ class _LaunchMixin:
             with CursorManager.busy():
                 path = write()
         except Exception as e:
-            QtWidgets.QMessageBox.critical(self, "No shortcut created", f"{label}: {e}")
+            self._show_failure("No shortcut created", f"{label}: {e}")
             return None
         self.footer.setStatusText(f"Shortcut created: {path}", "success")
         return path

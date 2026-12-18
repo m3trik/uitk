@@ -1416,6 +1416,16 @@ class TestShortcutManagerEditorIntegration(QtBaseTestCase):
         self.assertIn("Ctrl+J", mgr.shortcuts)
         self.assertNotIn("Ctrl+G", mgr.shortcuts)
 
+    def test_reset_to_defaults_returns_a_rebind_to_its_default(self):
+        from unittest import mock
+
+        mgr, ed = self._editor_for(("Ctrl+G", lambda: None, "Do G"))
+        ed._apply_shortcut(0, "Ctrl+J")
+        with mock.patch.object(ed, "_confirm", return_value=True):
+            self.assertEqual(ed.reset_all_to_defaults(), 1)
+        self.assertIn("Ctrl+G", mgr.shortcuts)
+        self.assertNotIn("Ctrl+J", mgr.shortcuts)
+
     def test_clearing_is_not_destructive(self):
         # A manager binding has no "listed but unbound" state, so clearing must
         # not delete it (and its action) outright — empty input is ignored.
@@ -1456,12 +1466,12 @@ class TestShortcutManagerEditorIntegration(QtBaseTestCase):
         ed.set_columns_hidden(ed.COL_SHORTCUT, hidden=False)
         self.assertFalse(ed.table.isColumnHidden(ed.COL_SHORTCUT))
 
-    def test_manager_header_menu_has_view_section_only(self):
+    def test_manager_header_menu_has_view_and_defaults_only(self):
         from uitk.widgets.separator import Separator
 
         _mgr, ed = self._editor_for(("Ctrl+G", lambda: None, "Do G"))
         titles = [s.title for s in ed.header.menu.findChildren(Separator) if s.title]
-        self.assertEqual(titles, ["View"])  # no Presets section in manager mode
+        self.assertEqual(titles, ["View", "Defaults"])  # no Presets in manager mode
         self.assertEqual(
             ed._show_hidden_checkbox.maximumHeight(), ed.HEADER_WIDGET_HEIGHT
         )

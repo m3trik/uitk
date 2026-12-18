@@ -330,6 +330,31 @@ class TestStyleSheetTemplateEngine(QtBaseTestCase):
                 f"theme '{theme_name}' is missing tokens used in style.qss: {sorted(missing)}",
             )
 
+    def test_an_off_icon_is_the_ground_lifted_toward_the_icon_color(self):
+        """``ICON_OFF``: derived, so it follows the theme's icon color and
+        ground and any override of them, and readable like any variable."""
+        import re
+
+        def rgb(s):
+            m = re.match(r"rgba?\((\d+),\s*(\d+),\s*(\d+)", s)
+            return tuple(int(m.group(i)) for i in (1, 2, 3))
+
+        self.assertTrue(StyleSheet._is_derived_token("ICON_OFF"))
+        for theme in StyleSheet.themes:
+            with self.subTest(theme=theme):
+                off = rgb(StyleSheet.get_variable("ICON_OFF", theme))
+                ground = rgb(StyleSheet.get_variable("WIDGET_BACKGROUND", theme))
+                icon = rgb(StyleSheet.get_variable("ICON_COLOR", theme))
+                for i in range(3):
+                    self.assertTrue(min(ground[i], icon[i]) < off[i] < max(ground[i], icon[i]))
+        widget = self.track_widget(QtWidgets.QWidget())
+        StyleSheet().set(widget, theme="dark", ICON_COLOR="rgb(200,0,0)")
+        r, g, b = rgb(StyleSheet.resolve_variable("ICON_OFF", widget))
+        self.assertGreater(r, g, "a per-call icon color moves it")
+        self.assertEqual(g, b)
+        with self.assertRaises(ValueError):
+            StyleSheet.set_variable("ICON_OFF", "rgb(1,2,3)", theme="dark")
+
     def test_disabled_checked_background_derived_and_protected(self):
         """``DISABLED_CHECKED_BACKGROUND`` is a derived token: a slight blend of
         the disabled background toward the checked accent, and not user-settable."""

@@ -4,7 +4,18 @@ import os
 import sys
 import inspect
 import weakref
-from typing import Any, Callable, Dict, List, Union, Optional, Iterable, Type
+from typing import (
+    Any,
+    Callable,
+    Dict,
+    Iterable,
+    List,
+    Optional,
+    Sequence,
+    Tuple,
+    Type,
+    Union,
+)
 from xml.etree.ElementTree import ElementTree, Element, SubElement
 import xml.etree.ElementTree as ET
 from qtpy import QtWidgets, QtCore, QtGui
@@ -19,11 +30,7 @@ from uitk.switchboard.shortcuts import _Shortcuts
 from uitk.switchboard.widgets import _Gates, _Widgets
 from uitk.switchboard.rules import _Rules
 from uitk.switchboard.widget_values import _WidgetValues
-from uitk.switchboard.control_groups import (
-    _ControlGroups,
-    _LOCK_ACTIVE_COLOR,
-    _LOCK_INACTIVE_COLOR,
-)
+from uitk.switchboard.control_groups import _ControlGroups
 from uitk.switchboard.dialogs import _Dialogs
 from uitk.switchboard.placement import _Placement
 from uitk.switchboard.event_loop import _EventLoop
@@ -1932,8 +1939,8 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
         tooltip_on: str = "Linked. Changing this shifts the other linked fields by the same amount. Click to unlink.",
         tooltip_off: str = "Unlinked. Click to link this field so it moves with the others.",
         initial: bool = False,
-        active_color: str = _LOCK_ACTIVE_COLOR,
-        disabled_color: str = _LOCK_INACTIVE_COLOR,
+        active_color: Optional[str] = None,
+        disabled_color: Optional[str] = None,
         **set_toggle_kwargs,
     ):
         """Give each spin box a *lock* toggle that links locked boxes by an equal delta.
@@ -1967,9 +1974,8 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
             initial (bool): Starting lock state (default unlinked). Overridden by
                 any persisted per-field value.
             active_color / disabled_color: Icon tints for the locked / unlocked
-                states — the channel-box lock convention (see the module
-                constants). Overrides ``ToggleOption``'s error-red default,
-                which would misread an unlocked field as a fault.
+                states. ``None`` (default) gives the look every switch shares:
+                locked in the theme's check color, unlocked in its off color.
             **set_toggle_kwargs: Forwarded verbatim to ``option_box.set_toggle``.
 
         Returns:
@@ -2284,11 +2290,70 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
         """
         return self._rules.value_from(ui, targets, sources, resolver, signal, value)
 
+    def check_fields(
+        self,
+        ui,
+        fields: Dict[str, Any],
+        problems: Callable[[Dict[str, Any]], Dict[str, str]],
+        value: Optional[
+            Union[Callable[[Any], Any], Dict[str, Callable[[Any], Any]]]
+        ] = None,
+        debounce_ms: int = 300,
+    ) -> Callable[..., None]:
+        """Mark each field *problems* refuses, with its reason, as it is edited.
+
+        The fourth of the declarative family: :meth:`enable_when` grays out,
+        :meth:`text_from` names the outcome, :meth:`value_from` follows the
+        dials, and this one says which value is wrong. Fields often hold each
+        other in check (a list of limits holds one value per level another
+        field states), so editing one can put ANOTHER out of step: every field
+        is checked on every edit, and the one a rule blames is the one marked::
+
+            rules = ptk.LodChain.typed_rules()
+            sb.check_fields(ui, {"targets": "txt000", "deviation": "txt003",
+                                 "part_deviation": "txt004"}, rules.problems)
+
+        A marked field takes the stylesheet's ``actionState="invalid"`` color
+        (as :meth:`TextValidationMixin.set_validator`'s fields do) and its
+        tooltip leads with the reason, its own help kept below it; both return
+        once its value is taken again.
+
+        Parameters:
+            ui: The loaded UI, or whatever the names resolve against.
+            fields: ``{name: field}``, the values *problems* reads, by the
+                names it knows them by. A field is an objectName or a widget,
+                read and watched; a callable is an expectation read at each
+                check (the levels a group already holds); anything else is a
+                constant. Only widgets are marked.
+            problems: ``problems(values) -> {name: reason}``, the fields its
+                values get wrong; ``ptk.FieldRules.problems`` is one. The code
+                that acts on the values should read them through the same rules,
+                so the panel and the action never disagree. One that raises is
+                reported and leaves the marks as they are.
+            value: Reader override for the widgets, as :meth:`text_from`'s: a
+                callable ``(widget) -> value`` for every one, or a
+                ``{objectName: callable}`` mapping.
+            debounce_ms: How long an edit waits for the typing to pause before
+                it marks, so a half-typed value does not flash. A fix clears at
+                once, and wire time, a registration and
+                :meth:`refresh_dependencies` check at once. ``0``: always at once.
+
+        Order-independent, idempotent and bulk-refreshable as the rest of the
+        family (:meth:`_Rules._wire_rule`). Call :meth:`refresh_dependencies`
+        when an expectation changes, since no signal announces it. A field with
+        its own ``set_validator`` shares the one color with this rule.
+
+        Returns:
+            The rule's ``apply`` callable.
+        """
+        return self._rules.check_fields(ui, fields, problems, value, debounce_ms)
+
     def refresh_dependencies(self, ui) -> None:
         """Re-apply every declarative rule on *ui* — :meth:`enable_when`'s,
-        :meth:`show_when`'s, :meth:`text_from`'s and :meth:`value_from`'s — for bulk value changes
-        made with signals blocked (a preset load, a programmatic restore) that
-        no trigger signal announced."""
+        :meth:`show_when`'s, :meth:`text_from`'s, :meth:`value_from`'s and
+        :meth:`check_fields`' — for bulk value changes made with signals
+        blocked (a preset load, a programmatic restore) or expectations that
+        changed, which no trigger signal announced."""
         return self._rules.refresh_dependencies(ui)
 
     # ── Dialogs and progress (dialogs.py) ─────────────────────────────────────
@@ -2405,13 +2470,36 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
         """
         return _Dialogs.progress_adapter(update)
 
-    def confirm(self, question, yes="Yes", no="No") -> bool:
+    def confirm(self, question, yes="Yes", no="No", default=None) -> bool:
         """Ask *question* in a modal :meth:`message_box` and answer True when
-        the user chose *yes* -- the consent callable a tool's install offer
-        takes (``ptk.ImgUtils.settle_ktx2_encoder(prompt=sb.confirm)``), so
-        no panel re-spells "message_box(q, 'Yes', 'No') == 'Yes'" itself.
+        the user chose *yes*, so no panel re-spells "message_box(q, 'Yes',
+        'No') == 'Yes'" itself. A program to download has its own:
+        :meth:`tool_offer`.
+
+        *question* is HTML: escape the text a user or an error put in it.
+        *default* names the button Enter answers: *no*, where *yes* destroys
+        something. Esc is never a yes.
         """
-        return self._dialogs.confirm(question, yes, no)
+        return self._dialogs.confirm(question, yes, no, default)
+
+    def tool_offer(self, name: str, page: str = ""):
+        """A :class:`~uitk.managers.tool_offer.ToolOffer` of the program
+        *name*: where a feature needs it and it is missing, one question, then
+        a managed download into the right folder, shown in the footer::
+
+            if not self.sb.tool_offer("FFmpeg").settle(ptk.VidUtils.resolve_ffmpeg):
+                return
+
+        A Python package is ``OptionalPackageManager``'s.
+
+        Parameters:
+            name: The program, as a person knows it.
+            page: Where they can get it themselves, for one whose own message
+                names no address.
+        """
+        from uitk.managers.tool_offer import ToolOffer
+
+        return ToolOffer(self, name, page)
 
     def message_box(
         self,
@@ -2419,31 +2507,35 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
         *buttons,
         location="topMiddle",
         timeout="auto",
-        background=0.75,
+        background=None,
         default=None,
     ):
-        """Spawns a message box with the given text and optionally sets buttons.
+        """Show a message on a card: a toast that closes itself, or, given
+        buttons, a prompt that waits for its answer.
+
+        A toast takes no focus; the pointer resting on it holds it, and a click
+        sends it away.
 
         Parameters:
             string: HTML text to display.
             *buttons: Optional buttons: Qt standard-button names (``"Yes"``,
                 ``"Cancel"``) or any other label, which becomes a button of
                 its own (``"Override All"``). When provided the box is modal
-                (``exec_``) and returns the clicked button's name or label;
-                otherwise a passive popup.
+                (``exec_``) and returns the clicked button's name or label,
+                or ``None`` when Esc left it unanswered (Esc answers a
+                ``"Cancel"`` or ``"No"``); otherwise a passive popup.
             default: The button Enter answers, by name or label (modal
-                only). ``None`` leaves Qt's choice.
+                only): the filled one. ``None`` leaves Qt's choice.
             location: Placement hint (default ``"topMiddle"``).
             timeout: Auto-dismiss seconds for the passive popup. ``"auto"``
                 (default) times it to the text -- long enough to read, never
                 more than a few seconds (``MessageBox.reading_time``);
                 ``None`` or ``0`` keeps it up until dismissed. A box with
                 buttons always waits for its answer.
-            background (bool/float/str): Controls the label background.
-                ``True`` uses default dark gray at 50% opacity,
-                ``False`` disables the background,
-                a ``float`` 0–1 sets opacity (default 0.5),
-                a CSS color ``str`` is used verbatim.
+            background (bool/float/str): The card's ground. ``None``
+                (default) is the theme's; ``True`` an opaque dark gray;
+                ``False`` the words alone; a ``float`` 0–1 the gray's
+                opacity; a CSS color ``str`` is used verbatim.
         """
         return self._dialogs.message_box(
             string,
@@ -2725,10 +2817,9 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
     ) -> str:
         """Show a modal text-input dialog and return the entered string.
 
-        Builds a small custom ``QDialog`` so it can be properly parented,
-        styled to match the host application, and extended with inline
-        validation feedback.  Falls back gracefully when no parent is
-        supplied.
+        An :class:`InputDialog`: the card a :meth:`message_box` prompt is,
+        in the theme of the window that asks, or the default one without a
+        parent.
 
         Parameters:
             title: Window title.
@@ -2790,6 +2881,7 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
         ok_text: Union[str, Callable] = "OK",
         validate: Callable = None,
         message: str = "",
+        min_width: int = 560,
     ) -> Optional[dict]:
         """Show a modal form of labeled rows and return ``{name: value}``.
 
@@ -2826,6 +2918,8 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
                 (or None) when the form is valid, else the message to show in
                 the footer; OK stays disabled while it is non-empty.
             message: Optional line above the rows.
+            min_width: Minimum window width; a form of short answers (a name,
+                two numbers) needs less than the default.
 
         Returns:
             dict|None: ``{name: value}`` for every row, or None when the
@@ -2847,7 +2941,9 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
                 ),
             )
         """
-        return _Dialogs.form_dialog(fields, title, parent, ok_text, validate, message)
+        return _Dialogs.form_dialog(
+            fields, title, parent, ok_text, validate, message, min_width
+        )
 
     @staticmethod
     def form_panel(
@@ -3389,9 +3485,12 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
         hidden: bool = False,
         editable: bool = True,
         bind: bool = True,
-        clearable: bool = True,
         on_rebind: Optional[Callable[[str, str], None]] = None,
         value_getter: Optional[Callable[[], str]] = None,
+        protect: Optional[str] = None,
+        guard: Optional[Callable[[str], Optional[str]]] = None,
+        choices: Optional[Sequence[Tuple[str, str]]] = None,
+        trigger: Optional[str] = None,
     ) -> str:
         """Register a UI-less, shortcut-bindable command.
 
@@ -3415,12 +3514,6 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
                 :meth:`set_binding_hidden`.
             editable: When False, show the command but disallow rebinding (a
                 fixed, semantic key).
-            clearable: When False, the editor never offers to *clear* this
-                command's key to resolve a collision (it reports the conflict as
-                coexisting, non-breaking). For an externally-owned binding whose
-                ``on_rebind`` cannot honor an empty sequence — e.g. the marking
-                menu's activation key, which must always stay bound — so the
-                "Clear conflicting" path doesn't silently no-op.
             bind: When False the register does **not** create a host ``QShortcut``
                 for this command — the real key is owned externally (e.g. the
                 marking menu's own activation ``GlobalShortcut``) or the entry is
@@ -3436,9 +3529,30 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
                 sequence, read from the external owner rather than command
                 settings (which are never written for a ``bind=False`` entry). So
                 the editor shows + colors the real, externally-held state.
+            protect: ``"refuse"`` or ``"warn"`` for a binding whose loss locks
+                the person out (the key that opens the marking menu): it is
+                never cleared, and no other binding takes its key. ``refuse``
+                leaves it unchanged and says why; ``warn`` says why and lets
+                them go ahead. ``None`` (the default) protects nothing. Every
+                change path honors it: an edit, a reset, a preset.
+            guard: ``(value) -> reason or None``, asked before each change to
+                this binding: a reason (one sentence, what to do instead) blocks
+                it, with the ``protect`` mode (``"refuse"`` when unset). For an
+                invariant spanning bindings, e.g. "some chord keeps opening the
+                menu that holds Settings".
+            choices: ``[(value, label), ...]``: the value is picked from these
+                (the editor offers a dropdown) rather than captured as a key,
+                behind the fixed *trigger*; ``sequence`` is then the default
+                value and ``label`` names the current one. Such a binding never
+                collides with a key.
+            trigger: The fixed trigger a *choices* binding is fired by, shown in
+                the editor's Shortcut column (e.g. ``"F12 + Left"``).
 
         Returns:
             The command *name*.
+
+        Raises:
+            ValueError: *protect* is not one of ``"refuse"``, ``"warn"``, None.
         """
         return self._shortcuts.register_command(
             name,
@@ -3450,9 +3564,12 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
             hidden=hidden,
             editable=editable,
             bind=bind,
-            clearable=clearable,
             on_rebind=on_rebind,
             value_getter=value_getter,
+            protect=protect,
+            guard=guard,
+            choices=choices,
+            trigger=trigger,
         )
 
     def unregister_command(self, name: str) -> None:
@@ -3469,22 +3586,40 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
         """
         return self._shortcuts.get_command_registry()
 
+    def command_change_blocker(self, name: str, value: str):
+        """Why setting command *name* to *value* would break its protection.
+
+        Returns ``(mode, reason)`` (*mode* ``"refuse"`` or ``"warn"``) or
+        ``None`` when the change is free: a protected command refuses an empty
+        value, and its ``guard`` vets any other (see :meth:`register_command`).
+        """
+        return self._shortcuts.command_change_blocker(name, value)
+
     def set_command_shortcut(
-        self, name: str, sequence: str, scope: Optional[str] = None
-    ) -> None:
+        self,
+        name: str,
+        sequence: str,
+        scope: Optional[str] = None,
+        force: bool = False,
+    ) -> bool:
         """Persist a command's override and live-rebind it (the command twin of
         :meth:`set_user_shortcut`).
 
         An empty *sequence* clears the binding (the command stays listed, just
-        unbound). A *scope* of ``None`` preserves the existing override.
+        unbound). A *scope* of ``None`` preserves the existing override. A change
+        its protection blocks (:meth:`command_change_blocker`) is not made
+        unless *force* (the editor forces a ``warn`` the person accepted).
 
         Externally-owned bindings (registered ``on_rebind=…``) delegate the edit
         to their owner instead of touching command settings / the register's
         shortcut — the owner is the source of truth its ``value_getter`` reads
         back (e.g. the marking menu rewriting every chord for a new activation
         key). The reset path routes here too, so a reset also delegates.
+
+        Returns:
+            Whether the change was made (False: unknown, or blocked).
         """
-        return self._shortcuts.set_command_shortcut(name, sequence, scope)
+        return self._shortcuts.set_command_shortcut(name, sequence, scope, force)
 
     def set_binding_hidden(self, name: str, hidden: bool = True) -> None:
         """Hide/show command *name* in the shortcut editor's default view.

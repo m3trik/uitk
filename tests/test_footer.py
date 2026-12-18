@@ -20,8 +20,11 @@ from conftest import QtBaseTestCase, QtWait, setup_qt_application
 # Ensure QApplication exists before importing Qt widgets
 app = setup_qt_application()
 
-from qtpy import QtWidgets, QtCore, QtTest
+import pythontk as ptk
+from qtpy import QtWidgets, QtCore, QtGui, QtTest
 
+from uitk.managers.icon_manager import IconManager
+from uitk.themes.style_sheet import StyleSheet
 from uitk.widgets.footer import Footer, FooterApply, FooterStatusController
 
 
@@ -156,19 +159,29 @@ class TestFooterStatusText(QtBaseTestCase):
         self.assertEqual(footer.status_label.textFormat(), QtCore.Qt.RichText)
         self.assertEqual(footer.text(), "Keys a fade on <b>3</b> selected")
 
-    def test_rich_text_too_wide_elides_as_plain_text(self):
+    def test_rich_text_too_wide_is_cut_with_its_formats_kept(self):
         """Eliding the markup counted its tags as text and could leave half a
-        tag on screen."""
-        from qtpy import QtCore
+        tag on screen; eliding it as plain text dropped the bold and the color
+        that carried the message's warning."""
+        from qtpy import QtGui
 
         footer = self._shown(140)
         footer.setStatusText(
-            "<b>Start</b> and a middle long enough that it has to go <b>End</b>"
+            '<b style="color:#E0A050">Start</b> and a middle long enough that it has to go <i>End</i>'
         )
-        self.assertEqual(footer.status_label.textFormat(), QtCore.Qt.PlainText)
-        self.assertNotIn("<", footer.text())
-        self.assertIn("…", footer.text())
-        self.assertTrue(footer.text().startswith("Sta"), footer.text())
+        shown = QtGui.QTextDocument()
+        shown.setDefaultFont(footer.status_label.font())
+        shown.setDocumentMargin(0)
+        shown.setHtml(footer.text())
+        plain = shown.toPlainText()
+        self.assertNotIn("<", plain)
+        self.assertEqual(plain.count("…"), 1)
+        self.assertTrue(plain.startswith("Sta") and plain.endswith("d"), plain)
+        self.assertLessEqual(shown.idealWidth(), footer.status_label.width())
+        first = QtGui.QTextCursor(shown)
+        first.setPosition(1)
+        self.assertTrue(first.charFormat().font().bold())
+        self.assertEqual(first.charFormat().foreground().color().name(), "#e0a050")
 
     def test_level_colors_come_from_pythontk_log_colors(self):
         """Severity colors are ``ptk.Palette.status()``'s, as the logs' are."""
@@ -178,6 +191,91 @@ class TestFooterStatusText(QtBaseTestCase):
         self.assertEqual(Footer.LEVEL_COLORS["error"], log_colors["ERROR"])
         self.assertEqual(Footer.LEVEL_COLORS["warning"], log_colors["WARNING"])
         self.assertEqual(Footer.LEVEL_COLORS["success"], log_colors["SUCCESS"])
+
+
+class TestFooterStatusTooltip(QtBaseTestCase):
+    """Hovering the status text shows what the line could not: the whole of a
+    message that was cut, and the *detail* a caller gave with it."""
+
+    LONG = "A message far too long for the width this footer was given to say it in"
+
+    def _shown(self, width):
+        footer = self.track_widget(Footer())
+        footer.resize(width, 25)
+        footer.show()
+        QtWidgets.QApplication.processEvents()
+        return footer
+
+    def _hovered(self, footer):
+        """The text the presenter shows for a hover of the status label, or None."""
+        from unittest import mock
+
+        from qtpy import QtGui
+        from uitk.widgets.mixins.tooltip_mixin import TooltipPresenter
+
+        label = footer.status_label
+        pos = QtCore.QPoint(2, 2)
+        event = QtGui.QHelpEvent(QtCore.QEvent.ToolTip, pos, label.mapToGlobal(pos))
+        with mock.patch.object(TooltipPresenter, "show_text") as show:
+            QtWidgets.QApplication.sendEvent(label, event)
+        return show.call_args.args[1] if show.called else None
+
+    def test_a_message_that_fits_has_none(self):
+        footer = self._shown(600)
+        footer.setStatusText("Ready")
+        self.assertIsNone(self._hovered(footer))
+
+    def test_a_cut_message_shows_whole(self):
+        footer = self._shown(140)
+        footer.setStatusText(self.LONG)
+        self.assertIn("…", footer.text())
+        self.assertEqual(self._hovered(footer), self.LONG)
+        footer.setStatusText("Ready")
+        self.assertIsNone(self._hovered(footer), "the last message's, left behind")
+
+    def test_a_cut_default_text_shows_whole(self):
+        footer = self._shown(140)
+        footer.setDefaultStatusText(self.LONG)
+        self.assertEqual(self._hovered(footer), self.LONG)
+
+    def test_a_footer_widened_until_it_fits_has_none(self):
+        footer = self._shown(140)
+        footer.setStatusText(self.LONG)
+        footer.resize(900, 25)
+        footer._on_resize_settled()
+        self.assertIsNone(self._hovered(footer))
+
+    def test_a_detail_shows_whether_or_not_the_message_fits(self):
+        footer = self._shown(600)
+        for set_text in (footer.setStatusText, footer.setText):
+            set_text("3 skipped", detail="a, b and c are locked.")
+            self.assertEqual(footer.statusText(), "3 skipped")
+            self.assertEqual(self._hovered(footer), "a, b and c are locked.")
+        footer.setText("Done")
+        self.assertIsNone(self._hovered(footer), "a detail is its own message's")
+
+    def test_a_cut_message_leads_its_detail(self):
+        footer = self._shown(140)
+        footer.setStatusText(self.LONG, detail="Why.")
+        self.assertEqual(self._hovered(footer), f"{self.LONG}\n\nWhy.")
+
+    def test_a_plain_message_is_escaped_beside_a_rich_detail(self):
+        footer = self._shown(140)
+        footer.setStatusText(f"a < b: {self.LONG}", detail="<b>Why</b>")
+        shown = self._hovered(footer)
+        self.assertIn("a &lt; b", shown)
+        self.assertTrue(shown.endswith("<b>Why</b>"), shown)
+
+    def test_a_controllers_truncated_text_shows_whole(self):
+        footer = self._shown(600)
+        path = "O:/Cloud/proj/asset01/sourceimages/tex/x_DIFF.png"
+        controller = footer.status_controller(
+            resolver=lambda: path, truncate_kwargs={"length": 36, "mode": "path"}
+        )
+        self.assertEqual(footer.statusText(), "O:/Cloud/proj/../tex/x_DIFF.png")
+        self.assertEqual(self._hovered(footer), path)
+        controller.set_resolver(lambda: "O:/x.png")
+        self.assertIsNone(self._hovered(footer))
 
 
 class TestFooterStatusEdit(QtBaseTestCase):
@@ -532,6 +630,73 @@ class TestFooterBusyIndicator(QtBaseTestCase):
         footer.finish_progress()
 
 
+class TestProgressSaysHowItEnded(QtBaseTestCase):
+    """What the status says once a task is over, however it ended.
+
+    REGRESSION (2026-12-15): a conversion that died on a full disk left the
+    Reference Manager reading "Maya: Writing the FBX" for good: only a task that
+    finished replaced its last step's text.
+    """
+
+    def _footer(self):
+        footer = self.track_widget(Footer())
+        footer.show()
+        return footer
+
+    def test_a_failed_task_says_so(self):
+        footer = self._footer()
+        with self.assertRaises(OSError):
+            with footer.progress(total=100, text="Converting", busy=True) as update:
+                update(40, "Writing the FBX")
+                raise OSError(28, "No space left on device")
+        self.assertEqual(footer.statusText(), "Failed")
+        self.assertEqual(footer._status_level, "error")
+        self.assertFalse(footer.is_busy)
+        self.assertTrue(footer.progress_bar.isHidden())
+
+    def test_a_stopped_task_says_so(self):
+        footer = self._footer()
+        with footer.progress(total=100, text="Converting") as update:
+            update(40, "Writing the FBX")
+            footer.cancel_progress()
+        self.assertEqual(footer.statusText(), "Canceled")
+
+    def test_a_stop_raised_by_the_work_is_no_failure(self):
+        footer = self._footer()
+        with self.assertRaises(ptk.OperationCancelled):
+            with footer.progress(total=100, text="Converting") as update:
+                update(40, "Writing the FBX")
+                raise ptk.OperationCancelled("stop")
+        self.assertEqual(footer.statusText(), "Canceled")
+
+    def test_an_esc_hold_stop_leaves_the_next_tasks_steps_showing(self):
+        """The bar stops listening once the hold cancels, so the release that
+        ended the hold was never heard, and every later step's text was skipped."""
+        footer = self._footer()
+        bar = footer.progress_bar
+        with footer.progress(total=100, text="First") as update:
+            bar._on_escape_pressed()
+            bar._on_cancel_held()
+            self.assertFalse(update(1, "never shown"))
+        self.assertEqual(footer.statusText(), "Canceled")
+        with footer.progress(total=100, text="Second") as update:
+            update(1, "Second: step one")
+            self.assertEqual(footer.statusText(), "Second: step one")
+
+    def test_a_finished_tasks_cleanup_spares_the_next_task(self):
+        """The bar of a finished task hides a moment later; a task started by then
+        (a batch's next file) lost its bar, and its Esc, to that."""
+        footer = self._footer()
+        with footer.progress(total=100, text="First"):
+            pass
+        with footer.progress(total=100, text="Second") as update:
+            QtTest.QTest.qWait(700)
+            self.assertTrue(update(1))
+            self.assertFalse(footer.progress_bar.isHidden())
+            footer.cancel_progress()
+            self.assertFalse(update(2))
+
+
 class TestFooterStatusController(QtBaseTestCase):
     """Tests for FooterStatusController class."""
 
@@ -768,6 +933,244 @@ class TestFooterWidgetSpacing(QtBaseTestCase):
         footer = self._laid_out(a, hidden=[QtWidgets.QPushButton("hidden")])
         gap = footer.size_grip.geometry().left() - a.geometry().right() - 1
         self.assertEqual(gap, Footer.GRIP_GAP)
+
+
+class TestFooterControlsFillItsHeight(QtBaseTestCase):
+    """A button or combo box takes the footer's whole height, however it is added.
+
+    Bug: ``add_action_button`` left 1 px above and below, and a panel that sized
+    its own buttons copied that, so one panel's footer buttons were cut short
+    (the Reference Manager's, 17 px of 19) beside another's that filled it (the
+    Shot Manifest's, 24 of 24).
+    Fixed: 2026-12-16
+    """
+
+    def _shown(self, *widgets, **kwargs):
+        host = self.track_widget(QtWidgets.QWidget())
+        footer = Footer(add_size_grip=True)
+        layout = QtWidgets.QVBoxLayout(host)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.addWidget(footer)
+        for widget in widgets:
+            footer.add_widget(widget, **kwargs)
+        host.resize(500, 60)
+        host.show()
+        QtWidgets.QApplication.processEvents()
+        return footer
+
+    def assertFills(self, footer, widget):
+        top = widget.mapTo(footer, QtCore.QPoint(0, 0)).y()
+        self.assertEqual((top, widget.height()), (0, footer.height()))
+
+    def test_an_icon_button_is_a_square_of_the_footers_height(self):
+        footer = self._shown()
+        button = footer.add_action_button(icon_name="save")
+        QtWidgets.QApplication.processEvents()
+        self.assertFills(footer, button)
+        self.assertEqual(button.width(), footer.height())
+
+    def test_a_text_button_fills_it(self):
+        footer = self._shown()
+        button = footer.add_action_button(text="Apply", icon_name="check")
+        QtWidgets.QApplication.processEvents()
+        self.assertFills(footer, button)
+        self.assertGreater(button.width(), button.height())
+
+    def test_a_panels_own_button_or_combo_fills_it_whatever_height_it_had(self):
+        button, combo = QtWidgets.QPushButton("Fix All"), QtWidgets.QComboBox()
+        for widget in (button, combo):
+            widget.setFixedHeight(17)
+        footer = self._shown(button, combo, background=True)
+        self.assertEqual(footer.height(), 19, "a short control never grows the footer")
+        self.assertFills(footer, button)
+        self.assertFills(footer, combo)
+
+    def test_a_taller_control_grows_the_footer_and_the_others_with_it(self):
+        footer = self._shown()
+        icon = footer.add_action_button(icon_name="save")
+        plain = footer.add_widget(QtWidgets.QPushButton("Next"), background=True)
+        tall = QtWidgets.QPushButton("Build")
+        tall.setFixedHeight(30)
+        footer.add_widget(tall, background=True)
+        QtWidgets.QApplication.processEvents()
+        self.assertEqual(footer.height(), 30)
+        for widget in (icon, plain, tall):
+            self.assertFills(footer, widget)
+        self.assertEqual(icon.width(), 30, "an icon button stays square")
+
+    def test_an_option_box_beside_an_icon_button_fills_it_too(self):
+        from uitk.widgets.optionBox.option_box_manager import OptionBoxManager
+
+        OptionBoxManager.patch_common_widgets()
+        footer = self._shown()
+        button = footer.add_action_button(icon_name="import")
+        option = button.option_box.set_action(
+            states=[{"icon": "merge"}, {"icon": "tag"}], settings_key=False
+        )
+        QtWidgets.QApplication.processEvents()
+        self.assertFills(footer, button)
+        self.assertFills(footer, option.widget)
+
+    def test_a_divider_stands_between_two_groups_and_follows_the_height(self):
+        footer = self._shown()
+        left = footer.add_action_button(icon_name="import")
+        rule = footer.add_divider()
+        right = footer.add_action_button(icon_name="save")
+        QtWidgets.QApplication.processEvents()
+        self.assertLess(left.geometry().right(), rule.x())
+        self.assertLess(rule.x(), right.x())
+        self.assertEqual(rule.width(), 1)
+        self.assertTrue(0 < rule.height() < footer.height(), rule.height())
+        short = rule.height()
+        tall = QtWidgets.QPushButton("Build")
+        tall.setFixedHeight(40)
+        footer.add_widget(tall, background=True)
+        QtWidgets.QApplication.processEvents()
+        self.assertGreater(rule.height(), short)
+
+    def test_a_widget_that_is_no_control_keeps_its_height(self):
+        line = QtWidgets.QFrame()
+        line.setFixedHeight(5)
+        footer = self._shown(line)
+        self.assertEqual(line.height(), 5)
+        self.assertEqual(footer.height(), 19)
+
+
+class TestFooterButtonsLightOnHover(QtBaseTestCase):
+    """A footer button answers the pointer: a brighter glyph on a lifted ground.
+
+    Bug: the hover fill was the window's own color, 6 levels of 255 off the
+    footer in the dark theme and none in high contrast, and the glyph never
+    changed: nothing told which button was under the pointer.
+    Fixed: 2026-12-17
+    """
+
+    BLUE = "#6fa8c8"
+
+    def _footer(self, theme="dark"):
+        self.host = self.track_widget(QtWidgets.QWidget())
+        layout = QtWidgets.QVBoxLayout(self.host)
+        self.away = QtWidgets.QLabel("away")
+        layout.addWidget(self.away)
+        footer = Footer()
+        layout.addWidget(footer)
+        StyleSheet().set(self.host, theme=theme)
+        self.host.resize(400, 80)
+        self.host.show()
+        # The last test's pointer may rest where this one's button comes up.
+        self._point_at(self.away)
+        return footer
+
+    def _point_at(self, widget):
+        QtWidgets.QApplication.processEvents()
+        QtTest.QTest.mouseMove(widget)
+        QtWidgets.QApplication.processEvents()
+
+    def _ink(self, button):
+        """The color the glyph is drawn in: its most opaque pixel's."""
+        image = button.icon().pixmap(button.iconSize()).toImage()
+        pixels = (
+            image.pixelColor(x, y)
+            for x in range(image.width())
+            for y in range(image.height())
+        )
+        return max(pixels, key=lambda color: color.alpha()).name()
+
+    def _token(self, name, theme="dark"):
+        return IconManager._normalize_color(StyleSheet.get_variable(name, theme))
+
+    def test_the_glyph_takes_the_hovered_texts_color_and_gives_it_back(self):
+        button = self._footer().add_action_button(icon_name="save")
+        self.assertEqual(self._ink(button), self._token("ICON_COLOR"))
+        self._point_at(button)
+        self.assertEqual(self._ink(button), self._token("TEXT_HOVER"))
+        self._point_at(self.away)
+        self.assertEqual(self._ink(button), self._token("ICON_COLOR"))
+
+    def test_a_states_own_color_brightens_and_keeps_its_hue(self):
+        button = self._footer().add_action_button(
+            states=[{"icon": "target", "color": self.BLUE}, {"icon": "tag"}]
+        )
+        self._point_at(button)
+        rest, lit = QtGui.QColor(self.BLUE), QtGui.QColor(self._ink(button))
+        self.assertGreater(lit.lightness(), rest.lightness() + 20)
+        self.assertAlmostEqual(lit.hsvHue(), rest.hsvHue(), delta=3)
+        self._point_at(self.away)
+        self.assertEqual(self._ink(button), self.BLUE)
+
+    def test_a_click_shows_the_next_state_lit(self):
+        button = self._footer().add_action_button(
+            states=[{"icon": "tag"}, {"icon": "target", "color": self.BLUE}]
+        )
+        self._point_at(button)
+        button.click()
+        self.assertNotIn(self._ink(button), (self.BLUE, self._token("TEXT_HOVER")))
+        button.click()
+        self.assertEqual(self._ink(button), self._token("TEXT_HOVER"))
+
+    def test_a_disabled_button_stays_unlit(self):
+        button = self._footer().add_action_button(icon_name="save")
+        self._point_at(button)
+        button.setEnabled(False)
+        self.assertEqual(self._ink(button), self._token("ICON_COLOR"))
+        button.setEnabled(True)
+        self.assertEqual(self._ink(button), self._token("TEXT_HOVER"))
+
+    def test_one_hidden_by_its_own_click_comes_back_at_rest(self):
+        """A dry run's Apply hides under the pointer (``FooterApply.disarm``)."""
+        button = self._footer().add_action_button(icon_name="check")
+        self._point_at(button)
+        button.hide()
+        self.assertEqual(self._ink(button), self._token("ICON_COLOR"))
+
+    def test_a_panels_own_button_lights_too(self):
+        footer = self._footer()
+        for background in (False, True):
+            button = QtWidgets.QPushButton()
+            IconManager.set_icon(button, "save", size=(13, 13))
+            footer.add_widget(button, background=background)
+            self._point_at(button)
+            self.assertEqual(self._ink(button), self._token("TEXT_HOVER"), background)
+
+    def test_the_option_box_beside_a_button_lights_too(self):
+        from uitk.widgets.optionBox.option_box_manager import OptionBoxManager
+
+        OptionBoxManager.patch_common_widgets()
+        button = self._footer().add_action_button(icon_name="import")
+        option = button.option_box.set_action(
+            states=[{"icon": "merge"}, {"icon": "tag"}], settings_key=False
+        )
+        self._point_at(option.widget)
+        self.assertEqual(self._ink(option.widget), self._token("TEXT_HOVER"))
+        self.assertEqual(self._ink(button), self._token("ICON_COLOR"))
+
+    def test_a_theme_set_while_it_is_lit_is_the_one_it_returns_to(self):
+        button = self._footer().add_action_button(icon_name="save")
+        self._point_at(button)
+        StyleSheet().set(self.host, theme="dark", ICON_COLOR="rgb(10,20,30)")
+        self.assertEqual(self._ink(button), self._token("TEXT_HOVER"))
+        self._point_at(self.away)
+        self.assertEqual(self._ink(button), "#0a141e")
+
+    def test_the_ground_lifts_in_every_theme(self):
+        for theme in StyleSheet.themes:
+            with self.subTest(theme=theme):
+                footer = self._footer(theme)
+                button = footer.add_action_button(icon_name="save")
+                levels = []
+                for target in (self.away, button):
+                    self._point_at(target)
+                    shot = QtGui.QImage(
+                        self.host.size(), QtGui.QImage.Format_ARGB32_Premultiplied
+                    )
+                    shot.fill(QtGui.QColor(60, 60, 60))
+                    painter = QtGui.QPainter(shot)
+                    painter.drawPixmap(0, 0, footer.grab())
+                    painter.end()
+                    corner = button.geometry().topLeft() + QtCore.QPoint(2, 9)
+                    levels.append(shot.pixelColor(corner).lightness())
+                self.assertGreaterEqual(levels[1] - levels[0], 12, levels)
+                self.host.hide()
 
 
 # -----------------------------------------------------------------------------

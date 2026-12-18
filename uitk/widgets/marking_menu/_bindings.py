@@ -2,18 +2,19 @@
 # coding=utf-8
 """Which chord opens which menu: the binding table, the activation key, routes.
 
-The persisted, host-namespaced chord -> menu table (forward-merged with
-the shipped defaults on every construction), the activation key elected
-from it and the ``GlobalShortcut`` that listens for it, the mouse-gesture
-routes the host's binding combos edit, and their read-only entries in the
-unified shortcut editor.
+The persisted, host-namespaced chord -> menu table (the shipped defaults on
+the key the user chose, forward-merged with what is stored on every
+construction), the activation key elected from it and the ``GlobalShortcut``
+that listens for it, the five chords (the key alone, and with a mouse
+gesture) and the menu each opens, and their rows in the unified shortcut
+editor: the key protected, each chord a pick of the start menus.
 
 One part of :class:`~uitk.widgets.marking_menu._marking_menu.MarkingMenu`,
 which inherits it; it holds no state of its own beyond the class-level
 defaults it declares, and is never instantiated alone.
 """
 
-from typing import Optional
+from typing import Dict, Optional
 
 from qtpy import QtCore
 
@@ -27,18 +28,21 @@ class _BindingsMixin:
 
     _shortcut_instance: Optional["GlobalShortcut"] = None
 
-    # The mouse-button gestures whose target menu the host's "Menu Bindings"
-    # combos edit. Surfaced in the unified shortcut editor as hidden, read-only
-    # entries (the routing table is not a key trigger — the combos stay its
-    # editor), so "everything is in the register" without cluttering the default
-    # view. The key-only default menu is intentionally absent (it isn't a mouse
-    # chord; its trigger is the activation key, which has its own visible entry).
+    # The chords whose target menu the shortcut editor edits, each a row there:
+    # the activation key alone, then with each mouse gesture. A row's value is
+    # the menu it opens (picked from the start menus), its trigger the chord.
     _ROUTE_GESTURES = (
+        ("default", ()),
         ("left", ("LeftButton",)),
         ("middle", ("MiddleButton",)),
         ("right", ("RightButton",)),
         ("left_right", ("LeftButton", "RightButton")),
     )
+    #: How the editor guards what keeps the menu reachable (``__init__``'s
+    #: ``protect``); class defaults serve a fixture built without ``__init__``.
+    _protect: Optional[str] = "refuse"
+    #: ``{start menu: reason}``: menus some chord must always open.
+    _keep_reachable: Dict[str, str] = {}
     _BUTTON_LABELS = {
         "LeftButton": "Left",
         "MiddleButton": "Middle",
@@ -109,6 +113,53 @@ class _BindingsMixin:
         return merged if merged != stored else None
 
     @staticmethod
+    def _reachable_menus(value) -> Dict[str, str]:
+        """``keep_reachable`` as ``{menu: reason}``: a dict as given, names alone
+        with no reason, nothing for ``None``."""
+        if not value:
+            return {}
+        if isinstance(value, dict):
+            return {str(menu): str(reason or "") for menu, reason in value.items()}
+        if isinstance(value, str):
+            return {value: ""}
+        return {str(menu): "" for menu in value}
+
+    @staticmethod
+    def _rekeyed(bindings: dict, old_part: Optional[str], new_part: str) -> dict:
+        """*bindings* with every chord's ``old_part`` key swapped for ``new_part``."""
+        rebound = {}
+        for chord_key, menu in bindings.items():
+            parts = [new_part if p == old_part else p for p in str(chord_key).split("|")]
+            rebound["|".join(parts)] = menu
+        return rebound
+
+    def _shipped_key_part(self) -> Optional[str]:
+        """The activation key (``"Key_F12"``) the shipped bindings name."""
+        return MenuResolver.parse_binding_keys(self.default_bindings)[1]
+
+    def _seed_bindings(self) -> None:
+        """Persist the starting chord table: the shipped one, on the key the user chose.
+
+        The bindings given at construction are the SHIPPED table, so
+        :attr:`default_bindings` and every reset in the shortcut editor return to
+        it. The user's recorded key (:meth:`stored_activation_key`, written only
+        by a rebind) replaces the shipped key in it first, so their choice
+        outranks the default at every launch; then :meth:`_reconcile_bindings`
+        merges it with the stored table. A no-op without bindings.
+        """
+        if not self._initial_bindings:
+            return
+        initial = dict(self._initial_bindings)
+        shipped = self._shipped_key_part()
+        chosen = self.stored_activation_key(getattr(self.sb, "context_tags", None))
+        if chosen and shipped and chosen != shipped:
+            initial = self._rekeyed(initial, shipped, chosen)
+        self._initial_bindings = initial
+        to_persist = self._reconcile_bindings(initial, self._bindings_store.get(None))
+        if to_persist is not None:
+            self._bindings_store.set(to_persist)
+
+    @staticmethod
     def _binding_store_key(context_tags) -> str:
         """QSettings key for persisted bindings, namespaced by host context.
 
@@ -157,13 +208,12 @@ class _BindingsMixin:
         edit) — never by construction seeding the chord store. Presence is therefore
         provenance: ``None`` means the user never expressed a choice, so the caller's
         shipped default should apply — including a NEWLY shipped default, which must
-        reach exactly the installs whose user never rebound. A host resolves its launch
-        key as: this value > its own ``key_show`` default > the shipped fallback (see
-        tentacle's ``Tcl.resolve_key``); the user's choice outranks a startup script
-        re-asserting its default at every launch.
+        reach exactly the installs whose user never rebound. The menu applies it over
+        the shipped table it is built with (:meth:`_seed_bindings`), so the user's
+        choice outranks a startup script re-asserting its default at every launch.
 
-        Readable **before** a menu exists — which is the point: hosts ask at launch,
-        before construction. Reads the same host-namespaced store the live menu writes
+        Readable **before** a menu exists: a host asks at launch, before construction,
+        which key its menu will end up on. Reads the same host-namespaced store the live menu writes
         (:meth:`_user_key_store`) on the shared ``(org, app)`` backend. ``None`` when
         nothing is stored, the store is unreadable, or the value is not a plausible
         ``Key_*`` name (the write path only ever stores normalized, validated names).
@@ -222,11 +272,11 @@ class _BindingsMixin:
     def on_bindings_changed(self, callback) -> None:
         """Subscribe to binding changes on this menu's persistent store.
 
-        Public hook for the binding editor (tentacle's settings panel): it must
-        listen on — and write to — the SAME host-namespaced store the menu reads
-        (see :meth:`_binding_store_key`), or its combos desync from the live menu.
-        Routing through ``bindings`` / this hook keeps that storage key an
-        internal detail rather than something every editor reimplements.
+        Public hook for a binding editor: it must listen on — and write to — the
+        SAME host-namespaced store the menu reads (see :meth:`_binding_store_key`),
+        or it desyncs from the live menu. Routing through ``bindings`` / this hook
+        keeps that storage key an internal detail rather than something every
+        editor reimplements.
         """
         self._bindings_store.changed.connect(callback)
 
@@ -341,7 +391,9 @@ class _BindingsMixin:
         (an invalid one leaves ``_activation_key`` None and the menu un-triggerable).
 
         Also records the key as the USER's chosen one (:meth:`stored_activation_key`),
-        so it outranks a host's shipped default at the next launch.
+        so it outranks a host's shipped default at the next launch, and forgets that
+        record when the key IS the shipped one: a reset is no choice, so a newly
+        shipped default still reaches this install.
         """
         if not new_key:
             return
@@ -355,27 +407,27 @@ class _BindingsMixin:
         if new_part == old_part:
             return
 
-        rebound = {}
-        for chord_key, menu in self.bindings.items():
-            parts = [new_part if p == old_part else p for p in chord_key.split("|")]
-            rebound["|".join(parts)] = menu
         # Persist -> _bindings_store.changed -> _build_bindings (reparse + refresh
         # the register). Then move the live activation shortcut onto the new key.
-        self.bindings = rebound
+        self.bindings = self._rekeyed(self.bindings, old_part, new_part)
         # Record the choice as the USER's — the provenance :meth:`stored_activation_key`
         # reads at the next launch. Only rebind routes reach this method (construction
         # seeds the chord store directly), so a host's shipped default keeps applying
-        # until the user actually chooses.
-        self._user_key_store.set(new_part)
+        # until the user actually chooses; choosing the shipped key is no choice.
+        if new_part == self._shipped_key_part():
+            self.sb.configurable.clear(
+                self._user_key_store_key(getattr(self.sb, "context_tags", None))
+            )
+        else:
+            self._user_key_store.set(new_part)
         self._install_activation_shortcut()
 
     def start_menu_names(self, short: bool = True) -> list:
         """Available ``#startmenu`` UI names, sorted.
 
-        The set the host's "Menu Bindings" combos pick a target menu from.
+        The set the shortcut editor's chord rows pick a target menu from.
         ``short=True`` strips the ``#startmenu`` tag ("cameras"); ``False`` keeps
-        the registered filename ("cameras#startmenu"). Centralizes what the host's
-        settings slot used to compute inline (``_get_startmenus``). Read from
+        the registered filename ("cameras#startmenu"). Read from
         :meth:`Switchboard.ui_names`, so a menu built in code
         (``register_ui``) is a target as a ``.ui`` file is.
         """
@@ -417,8 +469,8 @@ class _BindingsMixin:
         ``buttons`` is a sequence of Qt button-flag names (``("LeftButton",)``,
         ``("LeftButton", "RightButton")``); ``()`` = the key-only default.
         Key-agnostic — resolved against the *current* activation key, so it stays
-        correct after :meth:`set_activation_key`. This is why the host's Menu
-        Bindings combos bind by gesture rather than a captured key string.
+        correct after :meth:`set_activation_key`. This is why the shortcut
+        editor's chord rows bind by gesture rather than a captured key string.
         """
         return self.bindings.get(self._chord_key_for(buttons), "") or ""
 
@@ -429,22 +481,50 @@ class _BindingsMixin:
         bindings[self._chord_key_for(buttons)] = menu
         self.bindings = bindings
 
-    def _route_target(self, buttons) -> str:
-        """Short (tag-stripped) target menu for a route, or "" when unset."""
-        return self.get_route_target(buttons).replace("#startmenu", "")
+    def _default_route_target(self, buttons) -> str:
+        """The shipped target menu of the activation key + *buttons* chord."""
+        normalized, key = MenuResolver.parse_binding_keys(self.default_bindings)
+        return normalized.get(MenuResolver.normalize_key([key or "Key_F12", *buttons]), "")
+
+    @staticmethod
+    def _menu_label(menu: str) -> str:
+        """``"cameras#startmenu"`` -> ``"Cameras Menu"``: a chord row's action."""
+        return f"{menu.replace('#startmenu', '').replace('_', ' ').title()} Menu"
+
+    def _route_guard(self, buttons, menu: str) -> Optional[str]:
+        """Why pointing *buttons*' chord at *menu* would leave a kept menu
+        (``keep_reachable``) with no chord, or ``None``."""
+        current = self.get_route_target(buttons)
+        if current == menu or current not in self._keep_reachable:
+            return None
+        others = [
+            self.get_route_target(b) for _g, b in self._ROUTE_GESTURES if b != buttons
+        ]
+        if current in others:
+            return None
+        why = self._keep_reachable[current]
+        return (
+            f"{self._route_display(buttons)} is the only chord opening the "
+            f"{self._menu_label(current)}"
+            + (f": {why.rstrip('.')}." if why else ".")
+            + f" Put the {self._menu_label(current)} on another chord first."
+        )
 
     def _register_shortcut_editor_bindings(self) -> None:
         """Surface the marking-menu bindings in the unified shortcut editor.
 
-        Registers the activation key as a **visible, editable** external binding
-        (its edit routes back through :meth:`set_activation_key`), and each
-        chord→menu route as a **hidden, read-only** entry (edited via the host's
-        "Menu Bindings" combos — a routing table isn't a key trigger). All are
-        ``bind=False``: the register creates no ``QShortcut``; the marking menu's
-        own activation ``GlobalShortcut`` owns the real key (a second one would
-        collide — the ambiguous-overload failure). Re-run on every binding change
-        so shown values/targets stay live. No-op without an activation key, or on a
-        switchboard predating the external-binding API (older uitk / a test double).
+        Registers the activation key as a **visible, editable, protected**
+        external binding (its edit routes back through :meth:`set_activation_key`;
+        ``protect`` keeps it from being cleared or taken by another shortcut), and
+        each of the five chords as a row whose value is the menu it opens,
+        picked from the start menus (``choices``) behind the chord (``trigger``);
+        a ``keep_reachable`` menu's last chord is guarded. All are ``bind=False``:
+        the register creates no ``QShortcut``; the marking menu's own activation
+        ``GlobalShortcut`` owns the real key (a second one would collide, the
+        ambiguous-overload failure). Re-run on every binding change so shown
+        values, labels and targets stay live. No-op without an activation key, or
+        on a switchboard predating the external-binding API (older uitk / a test
+        double).
         """
         sb = getattr(self, "sb", None)
         if (
@@ -457,47 +537,58 @@ class _BindingsMixin:
             sb.register_command(
                 "marking_menu_show",
                 label="Show Marking Menu",
-                doc="Hold to open the marking menu.",
+                doc="Hold to open the marking menu; every menu chord starts with it.",
                 sequence=self._default_activation_key_str(),
                 scope="application",
                 bind=False,
-                clearable=False,  # set_activation_key("") no-ops — the menu must
-                # always keep a working activation key, so don't offer a clear.
+                protect=self._protect,
                 value_getter=self._activation_key_display,
                 on_rebind=lambda seq, _scope: self.set_activation_key(seq),
             )
+            # Every start menu, and any menu a chord opens or shipped with that
+            # is not one (still listed, so its row shows and resets it).
+            menus = list(self.start_menu_names(short=False))
+            for _gesture, buttons in self._ROUTE_GESTURES:
+                for menu in (
+                    self.get_route_target(buttons),
+                    self._default_route_target(buttons),
+                ):
+                    if menu and menu not in menus:
+                        menus.append(menu)
+            choices = [(menu, self._menu_label(menu)) for menu in menus]
+            guarded = self._protect if self._keep_reachable else None
             for gesture, buttons in self._ROUTE_GESTURES:
-                target = self._route_target(buttons)
-                gesture_label = " + ".join(
-                    self._BUTTON_LABELS.get(b, b) for b in buttons
-                )
+                target = self.get_route_target(buttons)
                 chord = self._route_display(buttons)
                 sb.register_command(
                     f"marking_menu_route_{gesture}",
-                    # The action names WHAT the gesture opens (the target menu) —
-                    # not the mouse button; the chord itself is in the Shortcut
-                    # column. A fuller description rides the hover tooltip.
-                    label=(
-                        f"Marking Menu: {target.title()}"
-                        if target
-                        else f"Marking Menu ({gesture_label}): unbound"
-                    ),
+                    # The action names WHAT the chord opens; the chord itself is
+                    # the trigger in the Shortcut column.
+                    label=self._menu_label(target) if target else "No Menu",
                     doc=(
-                        f"Opens the {target} menu on {chord}: set targets in "
-                        "Settings ▸ Menu Bindings."
+                        f"{chord} opens the {self._menu_label(target)}."
                         if target
-                        else f"The {gesture_label} gesture is unbound."
+                        else f"{chord} opens no menu."
                     ),
-                    sequence=chord,  # default == current, so it isn't flagged "modified"
+                    sequence=self._default_route_target(buttons),
                     scope="application",
                     bind=False,
-                    hidden=True,
-                    editable=False,
-                    value_getter=(lambda b=buttons: self._route_display(b)),
+                    choices=choices,
+                    trigger=chord,
+                    protect=guarded,
+                    guard=(
+                        (lambda menu, b=buttons: self._route_guard(b, menu))
+                        if guarded
+                        else None
+                    ),
+                    value_getter=(lambda b=buttons: self.get_route_target(b)),
+                    on_rebind=(
+                        lambda menu, _scope, b=buttons: self.set_route_target(b, menu)
+                    ),
                 )
         except TypeError:
-            # register_command predates the external-binding kwargs — the Settings
-            # combos remain the sole binding editor.
+            # register_command predates the external-binding kwargs: the menu
+            # keeps working, its bindings just aren't listed in the editor.
             self.logger.debug(
                 "register_command lacks external-binding support; marking-menu "
                 "bindings not surfaced in the editor.",

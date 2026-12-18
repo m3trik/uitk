@@ -680,7 +680,7 @@ class TestEditorCommands(_SwitchboardFixture):
         titles = [
             s.title for s in self.editor.header.menu.findChildren(Separator) if s.title
         ]
-        self.assertEqual(titles, ["View", "Presets"])  # Presets pinned last
+        self.assertEqual(titles, ["View", "Defaults", "Presets"])  # Presets pinned last
 
     def test_header_widgets_share_fixed_height(self):
         h = self.editor.HEADER_WIDGET_HEIGHT
@@ -772,15 +772,15 @@ class TestEditorCommands(_SwitchboardFixture):
         self.assertTrue(conflicts)
         self.assertTrue(any("command:" in c.description for c in conflicts))
 
-    def test_non_clearable_command_collision_offers_no_clear(self):
-        """A clearable=False external command (e.g. the marking-menu activation
-        key, whose on_rebind can't honor an empty sequence) still reports the
-        collision but must NOT offer a clear_action that would silently no-op."""
+    def test_protected_command_is_not_offered_to_the_conflict_prompt(self):
+        """A protected command's key is vetted before the conflict prompt (the
+        edit is refused or warned there), so the prompt never lists it as a
+        binding to clear or to fire alongside."""
         self.sb.register_command(
             "fixed_activation",
             label="fixed_activation",
             bind=False,
-            clearable=False,
+            protect="refuse",
             value_getter=lambda: "Ctrl+9",
             on_rebind=lambda seq, scope: None,
         )
@@ -788,10 +788,7 @@ class TestEditorCommands(_SwitchboardFixture):
             conflicts = self.editor._builtin_internal_collision_checker(
                 "Ctrl+9", "application", self.editor._COMMAND_UI, "repeat_last_command"
             )
-            fixed = [c for c in conflicts if "fixed_activation" in c.description]
-            self.assertTrue(fixed, "the collision is still reported")
-            self.assertIsNone(fixed[0].clear_action)  # but not clearable
-            self.assertFalse(fixed[0].breaks_binding)
+            self.assertFalse([c for c in conflicts if "fixed_activation" in c.description])
         finally:
             self.sb.unregister_command("fixed_activation")
 
@@ -1231,6 +1228,421 @@ class SwitchboardShortcutDisposal(_SwitchboardFixture):
         self._bind("probe_cmd", "Ctrl+Alt+6")
         self.assertEqual(self.sb.dispose_shortcuts(), 1)
         self.assertEqual(self.sb.dispose_shortcuts(), 0)
+
+
+# ---------------------------------------------------------------------------
+# Protected bindings: refuse or warn, on every path
+# ---------------------------------------------------------------------------
+class TestProtectedCommands(_SwitchboardFixture):
+    """``protect`` keeps a binding working; ``guard`` vets each new value."""
+
+    def setUp(self):
+        super().setUp()
+        self.value = {"v": "F9"}
+        self.sb.register_command(
+            "launch",
+            label="Launch",
+            bind=False,
+            sequence="F9",
+            protect="refuse",
+            value_getter=lambda: self.value["v"],
+            on_rebind=lambda seq, _scope: self.value.update(v=seq),
+            guard=lambda seq: "F1 opens help." if seq == "F1" else None,
+        )
+
+    def tearDown(self):
+        self.sb.unregister_command("launch")
+        super().tearDown()
+
+    def test_clearing_a_protected_command_is_refused(self):
+        mode, reason = self.sb.command_change_blocker("launch", "")
+        self.assertEqual(mode, "refuse")
+        self.assertIn("Launch", reason)
+        self.assertFalse(self.sb.set_command_shortcut("launch", ""))
+        self.assertEqual(self.value["v"], "F9")
+
+    def test_a_guard_refusal_carries_its_reason(self):
+        self.assertEqual(
+            self.sb.command_change_blocker("launch", "F1"), ("refuse", "F1 opens help.")
+        )
+        self.assertFalse(self.sb.set_command_shortcut("launch", "F1"))
+        self.assertEqual(self.value["v"], "F9")
+
+    def test_an_allowed_change_applies(self):
+        self.assertIsNone(self.sb.command_change_blocker("launch", "F10"))
+        self.assertTrue(self.sb.set_command_shortcut("launch", "F10"))
+        self.assertEqual(self.value["v"], "F10")
+
+    def test_warn_mode_is_refused_unless_forced(self):
+        self.sb.register_command(
+            "soft",
+            label="Soft",
+            sequence="F8",
+            protect="warn",
+            bind=False,
+        )
+        try:
+            self.assertEqual(self.sb.command_change_blocker("soft", "")[0], "warn")
+            self.assertFalse(self.sb.set_command_shortcut("soft", ""))
+            self.assertTrue(self.sb.set_command_shortcut("soft", "", force=True))
+        finally:
+            self.sb.unregister_command("soft")
+
+    def test_an_unknown_mode_is_rejected(self):
+        with self.assertRaises(ValueError):
+            self.sb.register_command("bad", protect="maybe")
+
+    def test_the_entry_carries_its_protection(self):
+        entry = {e["method"]: e for e in self.sb.get_command_registry()}["launch"]
+        self.assertEqual(entry["protect"], "refuse")
+
+
+class TestEditorProtection(_SwitchboardFixture):
+    """The editor vets every change through the protection, and says why."""
+
+    def setUp(self):
+        super().setUp()
+        self.value = {"v": "F9"}
+        self.sb.register_command(
+            "launch",
+            label="Launch",
+            bind=False,
+            sequence="F9",
+            protect="refuse",
+            value_getter=lambda: self.value["v"],
+            on_rebind=lambda seq, _scope: self.value.update(v=seq),
+        )
+        self.editor = ShortcutEditor(self.sb)
+        self.editor.refresh_ui_list()
+        self.editor.cmb_ui.setCurrentIndex(
+            self.editor.cmb_ui.findText(self.editor._COMMANDS_LABEL)
+        )
+        self.editor.populate()
+
+    def tearDown(self):
+        self.editor.close()
+        self.sb.unregister_command("launch")
+        super().tearDown()
+
+    def _row(self, method):
+        for r in range(self.editor.table.rowCount()):
+            if self.editor._row_method(r) == method:
+                return r
+        self.fail(f"{method} row not found")
+
+    def _current(self, method):
+        return {e["method"]: e for e in self.sb.get_command_registry()}[method][
+            "current"
+        ]
+
+    def test_taking_a_protected_key_is_refused_with_its_reason(self):
+        self.editor._apply_shortcut(self._row("reopen_last_ui"), "F9")
+        self.assertEqual(self._current("reopen_last_ui"), "")
+        self.assertIn("Launch", self.editor.footer.statusText())
+
+    def test_clearing_a_protected_key_is_refused(self):
+        self.editor._apply_shortcut(self._row("launch"), "")
+        self.assertEqual(self.value["v"], "F9")
+        self.assertIn("Launch", self.editor.footer.statusText())
+
+    def test_warn_mode_asks_and_honors_the_answer(self):
+        self.sb.register_command(
+            "launch",
+            label="Launch",
+            bind=False,
+            sequence="F9",
+            protect="warn",
+            value_getter=lambda: self.value["v"],
+            on_rebind=lambda seq, _scope: self.value.update(v=seq),
+        )
+        self.editor.populate()
+        from unittest import mock
+
+        with mock.patch.object(self.editor, "_confirm", return_value=False) as ask:
+            self.editor._apply_shortcut(self._row("launch"), "")
+        self.assertTrue(ask.called)
+        self.assertEqual(self.value["v"], "F9")
+        with mock.patch.object(self.editor, "_confirm", return_value=True):
+            self.editor._apply_shortcut(self._row("launch"), "")
+        self.assertEqual(self.value["v"], "")
+
+    def test_a_preset_cannot_take_a_protected_key(self):
+        self.editor.import_preset_data(
+            {self.editor._COMMAND_UI: {"reopen_last_ui": {"seq": "F9"}}}
+        )
+        self.assertEqual(self._current("reopen_last_ui"), "")
+        self.assertIn("Launch", self.editor.footer.statusText())
+
+
+class TestEditorChoiceRows(_SwitchboardFixture):
+    """A binding whose value is picked from a list (a marking-menu chord's menu)."""
+
+    CHOICES = [("a#menu", "Alpha Menu"), ("b#menu", "Beta Menu"), ("c#menu", "Gamma Menu")]
+
+    def setUp(self):
+        super().setUp()
+        self.routes = {"one": "a#menu", "two": "b#menu"}
+        for gesture, default in (("one", "a#menu"), ("two", "b#menu")):
+            self._register(gesture, default)
+        self.editor = ShortcutEditor(self.sb)
+        self.editor.refresh_ui_list()
+        self.editor.cmb_ui.setCurrentIndex(
+            self.editor.cmb_ui.findText(self.editor._COMMANDS_LABEL)
+        )
+        self.editor.populate()
+
+    def _register(self, gesture, default):
+        labels = dict(self.CHOICES)
+
+        def guard(value, gesture=gesture):
+            # Keep "a#menu" on some chord.
+            others = [v for g, v in self.routes.items() if g != gesture]
+            if self.routes[gesture] == "a#menu" and value != "a#menu" and "a#menu" not in others:
+                return "Alpha needs a chord."
+            return None
+
+        self.sb.register_command(
+            f"route_{gesture}",
+            label=labels[self.routes[gesture]],
+            sequence=default,
+            bind=False,
+            choices=self.CHOICES,
+            trigger=f"K + {gesture}",
+            protect="refuse",
+            guard=guard,
+            value_getter=lambda g=gesture: self.routes[g],
+            on_rebind=lambda v, _s, g=gesture: self.routes.update({g: v}),
+        )
+
+    def tearDown(self):
+        self.editor.close()
+        for gesture in ("one", "two"):
+            self.sb.unregister_command(f"route_{gesture}")
+        super().tearDown()
+
+    def _row(self, method):
+        for r in range(self.editor.table.rowCount()):
+            if self.editor._row_method(r) == method:
+                return r
+        self.fail(f"{method} row not found")
+
+    def _shaded(self, row, col):
+        return self.editor.table.item(row, col).background().style() != QtCore.Qt.NoBrush
+
+    def test_a_cell_a_double_click_edits_is_a_darker_well(self):
+        """Drawn as an input field is, never by graying text: the darker cells are
+        the ones a double-click edits, a fixed cell keeps the table's color."""
+        e = self.editor
+        choice, command = self._row("route_one"), self._row("repeat_last_command")
+        self.assertTrue(self._shaded(choice, e.COL_ACTION), "the choice is editable")
+        self.assertFalse(self._shaded(choice, e.COL_SHORTCUT), "the trigger is fixed")
+        self.assertTrue(self._shaded(command, e.COL_SHORTCUT), "its key is editable")
+        self.assertFalse(self._shaded(command, e.COL_ACTION), "a command's action is fixed")
+
+    def test_an_editable_choice_says_double_click_edits_it(self):
+        r = self._row("route_one")
+        tip = self.editor.table.item(r, self.editor.COL_ACTION).toolTip()
+        self.assertIn("Double-click", tip)
+        self.assertIn("K + one", tip, "the hover card names the trigger")
+        self.assertNotIn("a#menu", tip, "the stored value is no shortcut")
+
+    def test_the_row_shows_its_choice_and_its_trigger(self):
+        r = self._row("route_one")
+        self.assertEqual(self.editor.table.item(r, self.editor.COL_ACTION).text(), "Alpha Menu")
+        self.assertEqual(self.editor.table.item(r, self.editor.COL_SHORTCUT).text(), "K + one")
+        # The trigger is fixed; the choice is what a double-click edits.
+        self.assertFalse(
+            self.editor.table.item(r, self.editor.COL_SHORTCUT).flags() & QtCore.Qt.ItemIsEditable
+        )
+        self.assertTrue(
+            self.editor.table.item(r, self.editor.COL_ACTION).flags() & QtCore.Qt.ItemIsEditable
+        )
+
+    def test_picking_a_choice_applies_it_and_offers_the_reset(self):
+        self.editor._apply_choice(self._row("route_two"), "Gamma Menu")
+        self.assertEqual(self.routes["two"], "c#menu")
+        r = self._row("route_two")
+        self.assertTrue(self.editor.table.item(r, self.editor.COL_RESET).data(self.editor._ACTION_ROLE))
+        self.editor._on_action_cell_clicked(r, self.editor.COL_RESET)
+        self.assertEqual(self.routes["two"], "b#menu")
+
+    def test_a_guarded_choice_is_refused_with_its_reason(self):
+        self.editor._apply_choice(self._row("route_one"), "Beta Menu")
+        self.assertEqual(self.routes["one"], "a#menu")
+        self.assertIn("Alpha needs a chord.", self.editor.footer.statusText())
+
+    def _pick_in_the_list(self, method, label):
+        """Pick *label* as a person does: the double-click's list, its own commit
+        (which writes the pick into the cell before the editor hears of it)."""
+        e = self.editor
+        e.show()
+        QtWidgets.QApplication.processEvents()
+        e._open_choice(self._row(method), e.COL_ACTION)
+        combo = e.table.findChild(QtWidgets.QComboBox)
+        self.assertIsNotNone(combo, "the double-click opened the list")
+        index = combo.findText(label)
+        self.assertGreaterEqual(index, 0, f"{label} is in the list")
+        combo.setCurrentIndex(index)
+        combo.activated.emit(index)
+        for _ in range(3):  # the delegate hands the pick over a tick later
+            QtWidgets.QApplication.processEvents()
+
+    def test_a_pick_in_the_list_applies_it(self):
+        """The list writes the pick into the cell first: the editor still applies it."""
+        self._pick_in_the_list("route_two", "Gamma Menu")
+        self.assertEqual(self.routes["two"], "c#menu")
+        r = self._row("route_two")
+        self.assertEqual(self.editor.table.item(r, self.editor.COL_ACTION).text(), "Gamma Menu")
+
+    def test_a_refused_pick_in_the_list_puts_the_row_back(self):
+        self._pick_in_the_list("route_one", "Beta Menu")
+        self.assertEqual(self.routes["one"], "a#menu")
+        r = self._row("route_one")
+        self.assertEqual(self.editor.table.item(r, self.editor.COL_ACTION).text(), "Alpha Menu")
+        self.assertIn("Alpha needs a chord.", self.editor.footer.statusText())
+
+    def test_repicking_the_current_choice_writes_nothing(self):
+        from unittest import mock
+
+        writes = []
+        real = self.editor._set_binding
+        with mock.patch.object(
+            self.editor,
+            "_set_binding",
+            new=lambda *a, **k: writes.append(a) or real(*a, **k),
+        ):
+            self._pick_in_the_list("route_two", "Beta Menu")
+        self.assertEqual(writes, [])
+        self.assertEqual(self.routes["two"], "b#menu")
+
+    def test_choice_rows_never_collide_with_keys(self):
+        conflicts = self.editor._builtin_internal_collision_checker(
+            "a#menu", "application", self.editor._COMMAND_UI, "repeat_last_command"
+        )
+        self.assertFalse(conflicts)
+
+    def test_reset_all_orders_around_a_guard(self):
+        # Swapped: Alpha only on "two"; resetting "two" first alone is refused,
+        # so the reset retries it once "one" holds Alpha again.
+        self.routes.update(one="b#menu", two="a#menu")
+        self.editor.populate()
+        from unittest import mock
+
+        with mock.patch.object(self.editor, "_confirm", return_value=True):
+            self.editor.reset_all_to_defaults()
+        self.assertEqual(self.routes, {"one": "a#menu", "two": "b#menu"})
+
+
+class TestEditorResetAll(_SwitchboardFixture):
+    """Reset to Defaults in the header menu, scoped by its option-box toggle."""
+
+    def setUp(self):
+        super().setUp()
+        self.sb.set_command_shortcut("reopen_last_ui", "F6", "application")
+        self.sb.set_command_shortcut("repeat_last_command", "F7", "application")
+        self.editor = ShortcutEditor(self.sb)
+        self.editor.refresh_ui_list()
+        self.editor.cmb_ui.setCurrentIndex(
+            self.editor.cmb_ui.findText(self.editor._COMMANDS_LABEL)
+        )
+        self.editor.populate()
+
+    def tearDown(self):
+        self.editor._settings.remove("reset_scope")
+        self.editor.le_filter.setText("")
+        self.editor.close()
+        super().tearDown()
+
+    def _current(self, method):
+        return {e["method"]: e for e in self.sb.get_command_registry()}[method][
+            "current"
+        ]
+
+    def _reset(self):
+        from unittest import mock
+
+        with mock.patch.object(self.editor, "_confirm", return_value=True):
+            self.editor.reset_all_to_defaults()
+
+    def test_the_button_names_its_scope(self):
+        self.editor._set_reset_scope("view")
+        self.assertEqual(
+            self.editor._btn_reset_all.text(),
+            f"Reset {self.editor._COMMANDS_LABEL} to Defaults",
+        )
+        self.editor._set_reset_scope("shown")
+        self.assertEqual(self.editor._btn_reset_all.text(), "Reset Shown Rows to Defaults")
+
+    def test_shown_scope_resets_only_the_filtered_rows(self):
+        self.editor._set_reset_scope("shown")
+        self.editor.le_filter.setText("*Reopen*")
+        self.editor._apply_filter()
+        self._reset()
+        self.assertEqual(self._current("reopen_last_ui"), "")
+        self.assertEqual(self._current("repeat_last_command"), "F7")
+
+    def test_view_scope_ignores_the_filter(self):
+        self.editor._set_reset_scope("view")
+        self.editor.le_filter.setText("*Reopen*")
+        self.editor._apply_filter()
+        self._reset()
+        self.assertEqual(self._current("reopen_last_ui"), "")
+        self.assertEqual(self._current("repeat_last_command"), "")
+
+    def test_the_question_needs_no_switchboard(self):
+        """An editor on a registry facade (a ShortcutManager's, the macro
+        manager's) asks too: the facade has no ``confirm``."""
+        import types
+        from unittest import mock
+
+        sb, self.editor.sb = self.editor.sb, types.SimpleNamespace(logger=self.editor.sb.logger)
+        box = "uitk.widgets.editors.shortcut_editor.registry_editor.MessageBox"
+        try:
+            for answer, expected in (("Yes", True), ("No", False), (None, False)):
+                with mock.patch(box) as made:
+                    made.return_value.exec_.return_value = answer
+                    self.assertIs(self.editor._confirm("Reset", "Reset every row?"), expected)
+                    made.return_value.set_default_button.assert_called_once_with("No")
+        finally:
+            self.editor.sb = sb
+
+    def test_declining_the_confirmation_changes_nothing(self):
+        from unittest import mock
+
+        self.editor._set_reset_scope("view")
+        with mock.patch.object(self.editor, "_confirm", return_value=False):
+            self.editor.reset_all_to_defaults()
+        self.assertEqual(self._current("reopen_last_ui"), "F6")
+
+    def test_a_binding_not_written_is_reported_not_counted(self):
+        """A write that fails (its UI would not build) is named in the footer
+        and left out of the count, never reported as reset."""
+        from unittest import mock
+
+        real = self.editor._set_binding
+
+        def failing(ui_name, method, value, scope, force=False):
+            if method == "repeat_last_command":
+                return False
+            return real(ui_name, method, value, scope, force)
+
+        self.editor._set_reset_scope("view")
+        with mock.patch.object(self.editor, "_set_binding", new=failing), mock.patch.object(
+            self.editor, "_confirm", return_value=True
+        ):
+            done = self.editor.reset_all_to_defaults()
+        self.assertEqual(done, 1)
+        footer = self.editor.footer.statusText()
+        self.assertIn("Reset 1 of 2", footer)
+        self.assertIn("Repeat Last Command", footer)
+
+    def test_the_scope_persists(self):
+        self.editor._set_reset_scope("view")
+        other = ShortcutEditor(self.sb)
+        try:
+            self.assertEqual(other._reset_scope, "view")
+        finally:
+            other.close()
 
 
 if __name__ == "__main__":

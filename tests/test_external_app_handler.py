@@ -1990,14 +1990,14 @@ class TestVersionAwareLaunch(unittest.TestCase):
         for installed in ("0.7.9", "0.9.0"):  # below the floor, at the cap
             with self.subTest(installed=installed):
                 self._register()
-                prompt = _Prompt("Yes")
+                prompt = _Prompt("Update")
                 self._launch([installed, "0.8.4"], prompt)
                 # pip is handed the RANGE, so it picks a release inside it --
                 # an upgrade from below, a downgrade from above.
                 self.pm.update.assert_called_once_with(self.SPEC)
                 self.spawn.assert_called_once()
                 ((message, buttons),) = prompt.calls
-                self.assertEqual(buttons, ("Yes", "No"))
+                self.assertEqual(buttons, ("Update", "Not Now"))
                 self.assertIn("update", message.lower())
                 self.assertIn(installed, message)
                 # The cap's "<" must reach the HTML prompt escaped.
@@ -2008,7 +2008,7 @@ class TestVersionAwareLaunch(unittest.TestCase):
             with self.subTest(installed=installed):
                 self._register()
                 with self.assertRaises(RuntimeError) as raised:
-                    self._launch(installed, _Prompt("No"))
+                    self._launch(installed, _Prompt("Not Now"))
                 self.assertIn(installed, str(raised.exception))
                 self.assertIn(self.SPEC, str(raised.exception))
                 self.spawn.assert_not_called()
@@ -2023,7 +2023,7 @@ class TestVersionAwareLaunch(unittest.TestCase):
         self._register(
             spec="fakeapp_loaded_xyz>=0.8.0,<0.9", mode="in_process", module=f"{top}.ui"
         )
-        prompt = _Prompt("Yes")
+        prompt = _Prompt("Update")
         with (
             patch.object(ExternalAppHandler, "_import_entry") as import_entry,
             self.assertRaises(RuntimeError) as raised,
@@ -2069,7 +2069,7 @@ class TestVersionAwareLaunch(unittest.TestCase):
         self.h.add_provider(self.SPEC, probe_module="fakeapp")
         self._register(spec="fakeapp")
         with self.assertRaises(RuntimeError) as raised:
-            self._launch("0.7.0", _Prompt("No"))
+            self._launch("0.7.0", _Prompt("Not Now"))
         self.assertIn(self.SPEC, str(raised.exception))
         # ... and a missing one installs inside it, not at the index's latest.
         self._launch(None, _Prompt(), importable=[False, True])
@@ -2080,7 +2080,7 @@ class TestVersionAwareLaunch(unittest.TestCase):
     def test_a_source_checkout_outside_the_range_is_not_pip_updated(self):
         """pip cannot replace the copy that imports: say where it is instead."""
         self._register()
-        prompt = _Prompt("Yes")
+        prompt = _Prompt("Update")
         with (
             patch.object(
                 _VersionGate, "checkout_of", return_value="/src/fakeapp"
@@ -2096,10 +2096,10 @@ class TestVersionAwareLaunch(unittest.TestCase):
     def test_a_provider_outside_its_range_is_offered_on_a_launch_miss(self):
         """An app only the newer release ships is not registered at all, so the
         miss itself is where the stale provider is offered its update -- and a
-        "No" is asked again on the next click, not remembered as tried."""
+        "Not Now" is asked again on the next click, not remembered as tried."""
         self.h.add_provider(self.SPEC, probe_module="fakeapp")
         for _ in range(2):
-            self.h.prompt = _Prompt("No")
+            self.h.prompt = _Prompt("Not Now")
             with (
                 patch.object(
                     _VersionGate, "installed_version", return_value="0.7.0"

@@ -74,8 +74,8 @@ class _Dialogs:
 
         return adapted
 
-    def confirm(self, question, yes="Yes", no="No") -> bool:
-        return self._sb.message_box(question, yes, no) == yes
+    def confirm(self, question, yes="Yes", no="No", default=None) -> bool:
+        return self._sb.message_box(question, yes, no, default=default) == yes
 
     def message_box(
         self,
@@ -83,15 +83,21 @@ class _Dialogs:
         *buttons,
         location="topMiddle",
         timeout="auto",
-        background=0.75,
+        background=None,
         default=None,
     ):
         # Log text without HTML tags
         self._sb.logger.info(f"# {re.sub('<.*?>', '', string)}")
 
+        # The theme of the panel it speaks for.
+        ui = getattr(self._sb, "active_ui", None)
+        theme = StyleSheet.theme_of(ui)
+
         # Use a new instance for modal (exec) boxes to avoid reentrancy bugs
         if buttons:
-            msg_box = self._sb.registered_widgets.MessageBox(self._sb.parent())
+            msg_box = self._sb.registered_widgets.MessageBox(
+                self._sb.parent(), theme=theme
+            )
             msg_box.location = location
             msg_box.timeout = timeout
             msg_box.setStandardButtons(*buttons)
@@ -100,12 +106,17 @@ class _Dialogs:
             msg_box.setText(string, background=background)
             # Modal: suspend any slot busy-cursor so buttons show an arrow.
             with CursorManager.suspend():
-                return msg_box.exec_()
+                answer = msg_box.exec_()
+            msg_box.deleteLater()
+            return answer
         else:
             # Safe to reuse for passive popups
             if not hasattr(self, "popup"):
-                self.popup = self._sb.registered_widgets.MessageBox(self._sb.parent())
+                self.popup = self._sb.registered_widgets.MessageBox(
+                    self._sb.parent(), theme=theme
+                )
 
+            self.popup.theme = theme
             self.popup.location = location
             self.popup.timeout = timeout
             self.popup.setText(string, background=background)
@@ -339,71 +350,12 @@ class _Dialogs:
         validate: callable = None,
         error_text: str = "Invalid input.",
     ) -> str:
-        dlg = QtWidgets.QDialog(parent)
-        dlg.setWindowTitle(title)
-        dlg.setMinimumWidth(280)
+        from uitk import InputDialog
 
-        layout = QtWidgets.QVBoxLayout(dlg)
-        layout.setContentsMargins(12, 12, 12, 8)
-        layout.setSpacing(6)
-
-        lbl = QtWidgets.QLabel(label)
-        layout.addWidget(lbl)
-
-        line = QtWidgets.QLineEdit(text)
-        if placeholder:
-            line.setPlaceholderText(placeholder)
-        line.selectAll()
-        layout.addWidget(line)
-
-        err_lbl = QtWidgets.QLabel("")
-        err_lbl.setStyleSheet(
-            f"color: {ptk.Palette.status()['error'][0]}; font-size: 11px;"
+        dlg = InputDialog.for_text(
+            title, label, text, parent, placeholder, validate, error_text
         )
-        err_lbl.setVisible(False)
-        layout.addWidget(err_lbl)
-
-        btn_box = QtWidgets.QDialogButtonBox(
-            QtWidgets.QDialogButtonBox.Ok | QtWidgets.QDialogButtonBox.Cancel
-        )
-        layout.addWidget(btn_box)
-
-        ok_btn = btn_box.button(QtWidgets.QDialogButtonBox.Ok)
-
-        def _validate_text(t=None):
-            if t is None:
-                t = line.text()
-            if validate is not None:
-                valid = validate(t)
-                ok_btn.setEnabled(valid)
-                err_lbl.setText("" if valid else error_text)
-                err_lbl.setVisible(not valid)
-            else:
-                ok_btn.setEnabled(bool(t.strip()))
-
-        line.textChanged.connect(_validate_text)
-        _validate_text(text)
-
-        btn_box.accepted.connect(dlg.accept)
-        btn_box.rejected.connect(dlg.reject)
-
-        # Inherit parent stylesheet so the dialog matches the host theme.
-        if parent is not None:
-            ss = parent.styleSheet()
-            if ss:
-                # Pinned first: a copied sheet otherwise draws what it leaves
-                # undefined (the button box, an indicator) in the host's style.
-                StyleSheet.pin_base_style(dlg)
-                dlg.setStyleSheet(ss)
-
-        # Modal: suspend any slot busy-cursor so the line edit shows an
-        # I-beam and the buttons an arrow instead of the busy hourglass.
-        with CursorManager.suspend():
-            accepted = dlg.exec_() == QtWidgets.QDialog.Accepted
-        if accepted:
-            result = line.text().strip()
-            return result if result else None
-        return None
+        return dlg.ask() or None
 
     @staticmethod
     def list_input_dialog(
@@ -414,54 +366,12 @@ class _Dialogs:
         multi: bool = True,
         selected=None,
     ) -> list:
-        entries = [str(i) for i in (items or [])]
-        preselect = {str(s) for s in (selected or [])}
+        from uitk import InputDialog
 
-        dlg = QtWidgets.QDialog(parent)
-        dlg.setWindowTitle(title)
-        dlg.setMinimumWidth(280)
-
-        layout = QtWidgets.QVBoxLayout(dlg)
-        layout.setContentsMargins(12, 12, 12, 8)
-        layout.setSpacing(6)
-        layout.addWidget(QtWidgets.QLabel(label))
-
-        listing = QtWidgets.QListWidget()
-        listing.setSelectionMode(
-            QtWidgets.QAbstractItemView.ExtendedSelection
-            if multi
-            else QtWidgets.QAbstractItemView.SingleSelection
+        dlg = InputDialog.for_list(
+            items or (), title, label, parent, multi, selected or ()
         )
-        listing.addItems(entries)
-        for row in range(listing.count()):
-            if listing.item(row).text() in preselect:
-                listing.item(row).setSelected(True)
-        # Double-click is the expected commit gesture in a picker list.
-        listing.itemDoubleClicked.connect(dlg.accept)
-        layout.addWidget(listing)
-
-        btn_box = QtWidgets.QDialogButtonBox(
-            QtWidgets.QDialogButtonBox.Ok | QtWidgets.QDialogButtonBox.Cancel
-        )
-        btn_box.accepted.connect(dlg.accept)
-        btn_box.rejected.connect(dlg.reject)
-        layout.addWidget(btn_box)
-
-        # Inherit parent stylesheet so the dialog matches the host theme.
-        if parent is not None:
-            ss = parent.styleSheet()
-            if ss:
-                # Pinned first: a copied sheet otherwise draws what it leaves
-                # undefined (the button box, an indicator) in the host's style.
-                StyleSheet.pin_base_style(dlg)
-                dlg.setStyleSheet(ss)
-
-        # Modal: suspend any slot busy-cursor so the list shows a normal
-        # pointer instead of the busy hourglass.
-        with CursorManager.suspend():
-            accepted = dlg.exec_() == QtWidgets.QDialog.Accepted
-
-        return [i.text() for i in listing.selectedItems()] if accepted else []
+        return dlg.ask() or []
 
     @staticmethod
     def form_dialog(
@@ -471,6 +381,7 @@ class _Dialogs:
         ok_text: Union[str, Callable] = "OK",
         validate: Callable = None,
         message: str = "",
+        min_width: int = 560,
     ) -> Optional[dict]:
         panel = _Dialogs.form_panel(
             fields,
@@ -479,6 +390,7 @@ class _Dialogs:
             ok_text=ok_text,
             validate=validate,
             message=message,
+            min_width=min_width,
             # A modal that closes before the work starts has nothing to
             # stream, so it carries no output pane.
             output=False,

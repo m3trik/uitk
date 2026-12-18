@@ -2077,6 +2077,74 @@ class TestRunWhenReady(QtBaseTestCase):
             calls, [1], "callback must run immediately once the UI is shown"
         )
 
+    @staticmethod
+    def _two_pages():
+        """Two fixed 40px pages, as a panel whose wiring shows one of them."""
+        w = QtWidgets.QWidget()
+        lyt = QtWidgets.QVBoxLayout(w)
+        lyt.setContentsMargins(0, 0, 0, 0)
+        lyt.setSpacing(0)
+        for name in ("page_a", "page_b"):
+            label = QtWidgets.QLabel(name, objectName=name)
+            label.setFixedHeight(40)
+            lyt.addWidget(label)
+        return w
+
+    def _show_hiding_page_b(self, window):
+        """Show *window*, its first-show wiring hiding page_b (a picker binding
+        its pages: the Mesh Converter's From)."""
+        page_b = window.centralWidget().findChild(QtWidgets.QLabel, "page_b")
+        window.run_when_ready(lambda: page_b.setVisible(False))
+        window.show()
+        self._drain_qt_events()
+
+    def test_first_show_fits_what_the_wiring_leaves(self):
+        """The first show sizes the window for the content its first-show
+        wiring leaves showing, not the content before it.
+
+        Bug: a page hidden by the wiring left the window at the height of
+        both pages (the Mesh Converter opened stretched) until the footer's
+        grip was pressed.
+        """
+        from uitk.widgets.mainWindow import MainWindow
+
+        window = self.track_widget(
+            MainWindow("RWRFit", self.sb, central_widget=self._two_pages())
+        )
+        window.clear_saved_geometry()
+        self._show_hiding_page_b(window)
+
+        self.assertLessEqual(window.height(), 44, f"height={window.height()}")
+        window.clear_saved_geometry()
+
+    def test_restored_size_is_held_to_what_the_wiring_leaves(self):
+        """A restored size is clamped to the content the first-show wiring
+        leaves: fixed rows that hid take their height with them, from the
+        first show, not the first grip press."""
+        from uitk.widgets.mainWindow import MainWindow
+
+        name = "RWRRestored"
+        seeder = self.track_widget(
+            MainWindow(name, self.sb, central_widget=self._two_pages())
+        )
+        seeder.clear_saved_geometry()
+        seeder.show()
+        self._drain_qt_events()
+        seeder.resize(300, 80)  # both pages, as the last session closed
+        self._drain_qt_events()
+        seeder.hide()  # saves 300x80
+        self._drain_qt_events()
+
+        window = self.track_widget(
+            MainWindow(name, self.sb, central_widget=self._two_pages())
+        )
+        self._show_hiding_page_b(window)
+
+        self.assertEqual(window.width(), 300)
+        self.assertLessEqual(window.height(), 44, f"height={window.height()}")
+        self.assertLessEqual(window.maximumHeight(), 44, "the content's max is locked")
+        window.clear_saved_geometry()
+
 
 class TestRequestHideTapToPin(QtBaseTestCase):
     """``request_hide`` gives an opted-in header first refusal on the request.

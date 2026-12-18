@@ -7,8 +7,11 @@ state. Unlike a bare :class:`ToggleOption`, ``DisableOption`` is the semantic
 *inverse*: its "on" state means the wrapped widget is **enabled**, and clicking
 **disables** it (plus any extra ``gated_widgets``). Crucially, the button itself
 stays clickable while the widget is disabled — so the user can always re-enable
-it. The icon tints to the project's "error" color while disabled, so a disabled
-control reads at a glance.
+it. It looks as every switch, engaged while the field is off: the glyph takes
+the theme's check color (``ICON_CHECKED``) while the field is disabled and its
+off color (``ICON_OFF``) while it is enabled, and it is framed while checked
+(``SwitchLook``), so a row of enabled fields stays quiet and the one turned off
+stands out beside its grayed field.
 
 It uses the universal ``ban`` glyph (a circle with a diagonal slash) by default.
 
@@ -57,8 +60,8 @@ class DisableOption(BinaryToggleOption):
 
     Args:
         wrapped_widget: The widget to enable/disable.
-        icon: Icon name (default ``"ban"``). Theme-colored while enabled,
-            tinted ``disabled_color`` while disabled.
+        icon: Icon name (default ``"ban"``). Drawn in the theme's off color
+            while enabled and its check color while disabled.
         tooltip_on: Tooltip while the widget is enabled.
         tooltip_off: Tooltip while the widget is disabled.
         initial: Starting state (``True`` = enabled). Overridden by any
@@ -72,9 +75,9 @@ class DisableOption(BinaryToggleOption):
             Applies to text hosts only (:attr:`SUPPRESSIBLE_TYPES`) and only
             when ``gate_wrapped``; a no-op elsewhere. See the module docstring.
         disabled_color: Hex tint for the icon while disabled. ``None`` uses the
-            project error red.
+            theme's check color (``ICON_CHECKED``).
         active_color: Hex tint for the icon while enabled. ``None`` uses the
-            auto theme color.
+            theme's off color (``ICON_OFF``).
         settings_key: Persistence namespace (see :class:`ToggleOption`). Backs
             both the on/off flag and the held value.
         order: Explicit sort position. See :class:`BaseOption`.
@@ -86,6 +89,11 @@ class DisableOption(BinaryToggleOption):
     # Persist under a distinct app namespace so a DisableOption and a plain
     # ToggleOption on the same widget never collide on the auto-derived key.
     SETTINGS_APP = "DisableOption"
+
+    #: On is an enabled field, the ordinary state: unchecked, as a switch at
+    #: rest. Off, the field the user disabled, is the switch checked, beside
+    #: the grayed field.
+    CHECKED_WHEN_ON = False
 
     #: Hosts whose value can honestly be emptied. Deliberately narrower than
     #: ``OptionBox._is_text_widget``: a spin box has no "no value" state, and a

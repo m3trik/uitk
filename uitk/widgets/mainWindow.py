@@ -692,7 +692,9 @@ class MainWindow(
         exist on ``self.ui`` — even eagerly during construction with
         ``slot_source=`` — so touching them in ``__init__`` would raise and
         leave ``ui.slots`` unset. Per-widget setup belongs in the ``*_init``
-        hooks; this is for the wiring that spans several widgets.
+        hooks; this is for the wiring that spans several widgets. The first
+        show sizes the window after it, for what it leaves showing: a page it
+        hides takes its height with it.
         """
         if self.is_initialized:
             callback()
@@ -990,7 +992,9 @@ class MainWindow(
 
     def showEvent(self, event) -> None:
         """Override the show event to initialize untracked widgets and restore their states."""
-        if not self.is_initialized:
+        first_show = not self.is_initialized
+        restored = False
+        if first_show:
             # Settle CollapsableGroup states BEFORE restoring window geometry.
             # Groups are created with checked=True (expanded) and defer their
             # persisted state via QTimer.singleShot(0).  If we restore geometry
@@ -1003,7 +1007,6 @@ class MainWindow(
                 if callable(enforce):
                     enforce(suppress_resize=True)
 
-            restored = False
             if self.restore_window_size:
                 restored = self.restore_window_geometry()
 
@@ -1013,43 +1016,6 @@ class MainWindow(
                 self.logger.debug("[showEvent]: Registering children done.")
             except Exception as e:
                 self.logger.debug(f"[showEvent]: Error during register_children: {e}")
-
-            # Snap the window height to its content so there's no trailing
-            # vertical dead space — the gap above a footer, or the empty band at
-            # the bottom of a footerless window — but ONLY when no saved geometry
-            # was restored. A restored size is the user's own (it may have been
-            # hand-resized taller to see more rows); re-fitting it would discard
-            # that height every session — the "window won't keep its size" bug.
-            # With no saved size (first-ever show, or a restore opt-out) the fit
-            # still trims dead space. Before _ensure_on_screen so repositioning
-            # accounts for the final height.
-            if self.fit_to_content_on_show and not restored:
-                self.fit_height_to_content()
-            else:
-                # A restored geometry (or a fit opt-out) must still respect
-                # the content's real maximum: when every visible child is
-                # height-fixed (e.g. a CollapsableGroup restored collapsed —
-                # its settle above runs with suppress_resize, so no
-                # adjust_height_by fired), a stale oversize is pure dead
-                # space. The same sync the fit/adjust/grip paths use locks
-                # the window to the content cap AND snaps off the surplus in
-                # one step; growable content makes it a no-op, so a
-                # hand-expanded height still survives. Without this, the
-                # window showed with dead bands until the first grip press
-                # (whose press-time sync was the only remaining trigger).
-                self._activate_descendant_layouts()
-                # Re-track the min from FRESH hints before the sync, exactly
-                # like the fit/adjust paths do. Qt's auto-min from the
-                # pre-show layout pass can still include a child that hid
-                # during the show cascade (the header's OS-frame auto-hide),
-                # and the sync's never-below-min guard would then carry that
-                # stale-high min into the max — pinning the restored window
-                # to its dead-band height instead of snapping it off.
-                self._sync_min_height_to_hint(self._content_min_height())
-                SizeGripMixin.sync_window_max_to_content(self)
-
-            if self.ensure_on_screen:
-                self._ensure_on_screen()
 
         self.trigger_deferred()
         # Never pull focus for a window that is explicitly not on screen: a
@@ -1066,11 +1032,60 @@ class MainWindow(
             self._visible_since.restart()
 
         super().showEvent(event)
-        if not self.is_initialized:
+        if first_show:
             self.on_first_show.emit()
+            # After the first-show wiring (run_when_ready): what it shows or
+            # hides is the content the window opens with. Still before the
+            # native window maps (Qt sends the show event first), so no frame
+            # is painted at the size of the content before it.
+            self._size_on_first_show(restored)
         self.on_show.emit()
 
         self.is_initialized = True
+
+    def _size_on_first_show(self, restored: bool) -> None:
+        """Size the window for the content it opens with.
+
+        Parameters:
+            restored: Whether a saved geometry was applied: that size is then
+                the user's own and is kept where the content can use it.
+        """
+        # Snap the window height to its content so there's no trailing
+        # vertical dead space — the gap above a footer, or the empty band at
+        # the bottom of a footerless window — but ONLY when no saved geometry
+        # was restored. A restored size is the user's own (it may have been
+        # hand-resized taller to see more rows); re-fitting it would discard
+        # that height every session — the "window won't keep its size" bug.
+        # With no saved size (first-ever show, or a restore opt-out) the fit
+        # still trims dead space. Before _ensure_on_screen so repositioning
+        # accounts for the final height.
+        if self.fit_to_content_on_show and not restored:
+            self.fit_height_to_content()
+        else:
+            # A restored geometry (or a fit opt-out) must still respect
+            # the content's real maximum: when every visible child is
+            # height-fixed (e.g. a CollapsableGroup restored collapsed —
+            # its settle runs with suppress_resize, so no
+            # adjust_height_by fired), a stale oversize is pure dead
+            # space. The same sync the fit/adjust/grip paths use locks
+            # the window to the content cap AND snaps off the surplus in
+            # one step; growable content makes it a no-op, so a
+            # hand-expanded height still survives. Without this, the
+            # window showed with dead bands until the first grip press
+            # (whose press-time sync was the only remaining trigger).
+            self._activate_descendant_layouts()
+            # Re-track the min from FRESH hints before the sync, exactly
+            # like the fit/adjust paths do. Qt's auto-min from the
+            # pre-show layout pass can still include a child that hid
+            # during the show cascade (the header's OS-frame auto-hide),
+            # and the sync's never-below-min guard would then carry that
+            # stale-high min into the max — pinning the restored window
+            # to its dead-band height instead of snapping it off.
+            self._sync_min_height_to_hint(self._content_min_height())
+            SizeGripMixin.sync_window_max_to_content(self)
+
+        if self.ensure_on_screen:
+            self._ensure_on_screen()
 
     def register_children(
         self, root_widget: Optional[QtWidgets.QWidget] = None
