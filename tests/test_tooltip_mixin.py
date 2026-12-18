@@ -151,6 +151,24 @@ class TestBind(unittest.TestCase):
         self._hover(w)
         self.assertEqual(w.toolTip(), "second")
 
+    def test_a_tip_after_a_collection_still_shows(self):
+        """The tip keeper is the application's own, held by its class: parented to
+        Qt's tip window it was held by nothing, and a collection took its timer while
+        Qt still called it (the error, raised in an event filter, crashed Linux)."""
+        import gc
+
+        from qtpy import QtCore
+
+        from uitk.widgets.mixins.tooltip_mixin import TooltipPresenter
+
+        first = self._widget()
+        first.tooltip.bind(lambda: "first")
+        self._hover(first)
+        del first
+        gc.collect()
+        TooltipPresenter.show_text(QtCore.QPoint(0, 0), "next", self._widget())
+        TooltipPresenter.show_text(QtCore.QPoint(0, 0), "")
+
     def test_switchboard_bind_accepts_one_widget_or_many(self):
         from uitk.switchboard import Switchboard
 

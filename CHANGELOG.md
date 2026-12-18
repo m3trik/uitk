@@ -1,6 +1,8 @@
 # uitk — Changelog
 
 ## 2026
+- **2026-12-18 -- Fixed: a tooltip shown after Python collects garbage no longer crashes Linux (`widgets/mixins/tooltip_mixin.py` `_TipKeeper.shared`).** The keeper that holds a tip up was parented to Qt's own tip window, which Python reaches only through a passing wrapper: nothing held the keeper, a collection took its timer while Qt still called it, and the error raised in that event filter crashed shiboken on Linux. One keeper now serves the application, held by its class and parented to nothing, and filters each tip it is told to hold.
+  - Tests (red first on Linux): `tests/test_tooltip_mixin.py` `test_a_tip_after_a_collection_still_shows`; `test_rebinding_replaces_rather_than_stacks` crashed CI's Linux run.
 - **2026-12-18 -- Fixed: Reset to Defaults asks in every shortcut editor (`widgets/editors/shortcut_editor/registry_editor.py` `_confirm`).** An editor on a registry facade (a ShortcutManager's, the macro manager's) asked through a Switchboard it does not have, and the button did nothing.
   - **Fixed:** a download that fails in a way the offer has no words for ends its footer bar failed, not done (`managers/tool_offer.py` `ToolOffer.settle`); a shared popup keeps one style sheet however often it restyles (`widgets/mixins/dialog_card.py`); a preset's command that is not here is named so in the footer (`registry_editor.py`).
   - Tests (red first): `tests/test_shortcut_commands.py` `test_the_question_needs_no_switchboard`, `tests/test_tool_offer.py` `test_a_failure_no_answer_names_still_ends_the_bar_failed`, `tests/test_message_box.py` `test_a_restyle_wears_its_one_sheet`.

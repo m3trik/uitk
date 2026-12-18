@@ -46,11 +46,15 @@ class _TipKeeper(QtCore.QObject):
     and nothing showed it again until it moved. So a hide that comes due goes ahead
     only when the pointer has been gone that long.
 
-    A child and event filter of the tip, so it lives as long. It answers only for
-    the tip it was told to :meth:`hold`; one that Qt has since reused is Qt's.
+    One for the application (:meth:`shared`), held by this class and parented to
+    nothing: the tip window is Qt's own, and Python reaches it only through a
+    passing wrapper, so a keeper parented to it was held by nothing, and the
+    collector took its timer while Qt still called it (measured on Linux: the error
+    that followed, raised in an event filter, crashed shiboken). It filters each tip
+    it is told to :meth:`hold`, and answers only for that tip as it then read; one
+    that Qt has since reused or replaced is Qt's.
     """
 
-    NAME = "uitk_tip_keeper"
     #: Qt's own display time, the least a tip without one of its own gets.
     QT_DISPLAY_MS = 10000
     #: How often the pointer is looked for while a tip is held.
@@ -58,32 +62,33 @@ class _TipKeeper(QtCore.QObject):
     #: How long the pointer must be gone for a hide to go ahead: Qt's 300 ms, less
     #: the play in its timers and in the looks.
     GONE_MS = 250
+    #: Qt's name for its tooltip window.
+    TIP_NAME = "qtooltip_label"
 
     _TIMER = QtCore.QEvent.Type.Timer
+    _shared = None
 
-    def __init__(self, tip: "QtWidgets.QWidget"):
-        super().__init__(tip)
-        self.setObjectName(self.NAME)
+    def __init__(self):
+        super().__init__()
         self._about = None  # (widget, rect, the tip's text)
         self._until = 0.0  # when its display time is up (time.monotonic)
         self._seen = 0.0  # when the pointer was last there
         self._looks = QtCore.QTimer(self)
         self._looks.setInterval(self.LOOK_MS)
         self._looks.timeout.connect(self._look)
-        tip.installEventFilter(self)
 
     @classmethod
-    def of(cls, tip) -> "_TipKeeper":
-        """*tip*'s keeper, made on first use."""
-        found = tip.findChild(
-            QtCore.QObject, cls.NAME, QtCore.Qt.FindDirectChildrenOnly
-        )
-        return found if found is not None else cls(tip)
+    def shared(cls) -> "_TipKeeper":
+        """The application's keeper, made on first use."""
+        if cls._shared is None:
+            cls._shared = cls()
+        return cls._shared
 
-    def hold(self, widget, rect, duration: int) -> None:
-        """Keep the tip, as it now reads, while the pointer is in *rect* of *widget*
+    def hold(self, tip, widget, rect, duration: int) -> None:
+        """Keep *tip*, as it now reads, while the pointer is in *rect* of *widget*
         (the whole widget when empty), for *duration* ms at most."""
-        about = (widget, rect, self.parent().text())
+        tip.installEventFilter(self)  # once per tip: Qt moves a second one to the front
+        about = (widget, rect, tip.text())
         if about != self._about:  # the same tip again: Qt restarts no display time
             self._about = about
             # Qt's timers may run 5% early, and an early one put off starts over.
@@ -119,7 +124,9 @@ class _TipKeeper(QtCore.QObject):
                 return
             under = QtWidgets.QApplication.widgetAt(pos)
             if under is not None and (
-                under in (widget, self.parent()) or widget.isAncestorOf(under)
+                under is widget
+                or under.objectName() == self.TIP_NAME
+                or widget.isAncestorOf(under)
             ):
                 self._seen = time.monotonic()
         except RuntimeError:  # the widget is gone
@@ -241,22 +248,21 @@ class TooltipPresenter:
         # Unmoved, it is the tip already up, which Qt leaves where it is.
         if tip.geometry() != before:
             cls._keep_clear(tip, pos, widget, rect)
-        _TipKeeper.of(tip).hold(widget, rect, duration)
+        _TipKeeper.shared().hold(tip, widget, rect, duration)
 
     @staticmethod
     def _tip():
         """Qt's tooltip window while one is up, else ``None``."""
         for widget in QtWidgets.QApplication.topLevelWidgets():
-            if widget.objectName() == "qtooltip_label" and widget.isVisible():
+            if widget.objectName() == _TipKeeper.TIP_NAME and widget.isVisible():
                 return widget
         return None
 
     @classmethod
     def _let_go(cls) -> None:
         """Let the tip that is up, if any, hide when Qt says so."""
-        tip = cls._tip()
-        if tip is not None:
-            _TipKeeper.of(tip).let_go()
+        if _TipKeeper._shared is not None:
+            _TipKeeper._shared.let_go()
 
     @classmethod
     def _keep_clear(cls, tip, pos, widget, rect) -> None:
