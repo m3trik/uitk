@@ -10,6 +10,26 @@ from pathlib import Path
 from uitk.managers.icon_map import IconMap
 
 
+class _HoverLight(QtCore.QObject):
+    """Redraws one button's glyph as the pointer comes and goes, for
+    :meth:`IconManager.light_on_hover`. The button owns it."""
+
+    _KINDS = (
+        QtCore.QEvent.Enter,
+        QtCore.QEvent.Leave,
+        QtCore.QEvent.EnabledChange,
+    )
+
+    def __init__(self, button):
+        super().__init__(button)
+        button.installEventFilter(self)
+
+    def eventFilter(self, watched, event) -> bool:
+        if event.type() in self._KINDS:
+            IconManager._redraw_widget(watched)
+        return False
+
+
 class IconManager:
     """Theme-aware SVG icon loader with caching and color customization.
 
@@ -42,6 +62,10 @@ class IconManager:
     #: The dynamic property holding the key of a button that may have a drawing
     #: of its own (:meth:`name_button`).
     BUTTON_PROPERTY = "iconButton"
+    #: The dynamic property of a button that lights (:meth:`light_on_hover`).
+    HOVER_PROPERTY = "iconLightsOnHover"
+    #: How far toward white a glyph in a color of its own lights.
+    HOVER_TINT = 0.4
     #: label -> (set_label_icon's arguments, the text it left on the label)
     _label_icons = weakref.WeakKeyDictionary()
 
@@ -315,30 +339,26 @@ class IconManager:
             painter.setRenderHint(QtGui.QPainter.Antialiasing, True)
             painter.setRenderHint(QtGui.QPainter.SmoothPixmapTransform, True)
 
-            # Calculate viewport to maintain aspect ratio
+            # Calculate viewport to maintain aspect ratio. In LOGICAL pixels:
+            # the painter already scales by the pixmap's ratio, so a physical
+            # rect drew the glyph `scale` times too large, cropped.
+            width, height = float(size[0]), float(size[1])
             svg_size = renderer.defaultSize()
             if svg_size.isValid() and svg_size.width() > 0 and svg_size.height() > 0:
                 # Scale SVG to fit while maintaining aspect ratio
-                target_rect = QtCore.QRectF(
-                    0, 0, physical_size.width(), physical_size.height()
-                )
                 svg_aspect = svg_size.width() / svg_size.height()
-                target_aspect = physical_size.width() / physical_size.height()
+                target_aspect = width / height
 
                 if svg_aspect > target_aspect:
                     # SVG is wider - fit to width
-                    new_height = physical_size.width() / svg_aspect
-                    y_offset = (physical_size.height() - new_height) / 2
-                    target_rect = QtCore.QRectF(
-                        0, y_offset, physical_size.width(), new_height
-                    )
+                    new_height = width / svg_aspect
+                    y_offset = (height - new_height) / 2
+                    target_rect = QtCore.QRectF(0, y_offset, width, new_height)
                 else:
                     # SVG is taller - fit to height
-                    new_width = physical_size.height() * svg_aspect
-                    x_offset = (physical_size.width() - new_width) / 2
-                    target_rect = QtCore.QRectF(
-                        x_offset, 0, new_width, physical_size.height()
-                    )
+                    new_width = height * svg_aspect
+                    x_offset = (width - new_width) / 2
+                    target_rect = QtCore.QRectF(x_offset, 0, new_width, height)
 
                 renderer.render(painter, target_rect)
             else:
@@ -498,6 +518,7 @@ class IconManager:
         min_size: int = 8,
         color: str = None,
         auto_theme: bool = True,
+        token: str = None,
     ) -> int:
         """Render *name* onto *widget* sized to fit a square container.
 
@@ -511,7 +532,12 @@ class IconManager:
         """
         extent = cls.fit_size(container_size, margin=margin, min_size=min_size)
         cls.set_icon(
-            widget, name, size=(extent, extent), color=color, auto_theme=auto_theme
+            widget,
+            name,
+            size=(extent, extent),
+            color=color,
+            auto_theme=auto_theme,
+            token=token,
         )
         return extent
 
@@ -523,6 +549,7 @@ class IconManager:
         color: str = None,
         auto_theme: bool = True,
         fallback_size=(16, 16),
+        token: str = None,
     ) -> None:
         """Replace the icon on *widget* without changing its display size.
 
@@ -540,10 +567,12 @@ class IconManager:
         if size is None:
             info = cls.registered_info(widget)
             size = info["size"] if info else fallback_size
-        cls.set_icon(widget, name, size=size, color=color, auto_theme=auto_theme)
+        cls.set_icon(
+            widget, name, size=size, color=color, auto_theme=auto_theme, token=token
+        )
 
     @classmethod
-    def _resolve_icon_color(cls, widget, color, auto_theme):
+    def _resolve_icon_color(cls, widget, color, auto_theme, token=None):
         """Resolve ``(effective_color, pinned)`` for an icon render.
 
         An explicitly-passed *color* is a *pin*: the caller owns this icon's
@@ -553,19 +582,60 @@ class IconManager:
         (``color=None``, ``auto_theme=True``) clears it. With nothing pinned
         and *auto_theme* on, the color is resolved from *widget*'s theme
         hierarchy, falling back to the class default for widgets built before
-        being parented to a themed window. Shared by :meth:`set_icon`
-        (buttons) and :meth:`set_label_icon` (labels) so both tint alike.
+        being parented to a themed window. A *token* names the theme color to
+        resolve in place of ``ICON_COLOR`` (:meth:`set_icon`). Shared by
+        :meth:`set_icon` (buttons) and :meth:`set_label_icon` (labels) so both
+        tint alike.
         """
         pinned = cls._normalize_color(color) if color else None
         if pinned is None and auto_theme:
             from uitk.themes.style_sheet import StyleSheet
 
+            if token:
+                effective = cls._normalize_color(StyleSheet.resolve_variable(token, widget))
+                if effective:
+                    return effective, pinned
             effective = cls._normalize_color(StyleSheet.get_icon_color(widget))
             if effective == "#888888" and cls._default_color:
                 effective = cls._default_color
         else:
             effective = pinned
         return effective, pinned
+
+    @classmethod
+    def light_on_hover(cls, widget) -> None:
+        """Brighten *widget*'s glyph while the pointer is over it.
+
+        A stylesheet gives hovered text its color but cannot recolor an icon.
+        A glyph in the theme's color takes the hovered text's (``TEXT_HOVER``);
+        one in a color of its own, a state's, keeps its hue and lightens. A
+        disabled button does not light. The icon may be set before or after.
+        """
+        if not cls.lights_on_hover(widget):
+            widget.setProperty(cls.HOVER_PROPERTY, True)
+            _HoverLight(widget)
+            cls._redraw_widget(widget)  # the pointer may be on it already
+
+    @classmethod
+    def lights_on_hover(cls, widget) -> bool:
+        """Whether :meth:`light_on_hover` was called for *widget*."""
+        return bool(widget.property(cls.HOVER_PROPERTY))
+
+    @classmethod
+    def _shown_color(cls, widget, color, pinned):
+        """What *widget*'s glyph is drawn in now: *color*, its resting one
+        (*pinned*: its own), or the brighter one while it is lit."""
+        if not (
+            color
+            and cls.lights_on_hover(widget)
+            and widget.isEnabled()
+            and widget.underMouse()
+        ):
+            return color
+        from uitk.themes.style_sheet import StyleSheet
+
+        lit = None if pinned else StyleSheet.resolve_variable("TEXT_HOVER", widget)
+        return cls._normalize_color(lit or StyleSheet._tint(color, cls.HOVER_TINT))
 
     @classmethod
     def set_icon(
@@ -575,6 +645,7 @@ class IconManager:
         size=(16, 16),
         color: str = None,
         auto_theme: bool = True,
+        token: str = None,
     ):
         """Set an icon on a widget.
 
@@ -584,6 +655,10 @@ class IconManager:
             size: Icon size tuple (width, height) or single int for square
             color: Optional hex color. If None and auto_theme is True, uses theme color.
             auto_theme: If True and no color specified, uses the widget's theme color.
+            token: The theme color to use in place of ``ICON_COLOR``, by name
+                (``"ICON_CHECKED"``, ``"ICON_OFF"``). Kept through theme
+                changes, as the icon color is, and lit on hover as a color of
+                its own.
         """
         # Normalize size
         if isinstance(size, (int, float)):
@@ -591,7 +666,9 @@ class IconManager:
         elif hasattr(size, "width"):  # QSize
             size = (size.width(), size.height())
 
-        color, pinned = cls._resolve_icon_color(widget, color, auto_theme)
+        color, pinned = cls._resolve_icon_color(widget, color, auto_theme, token)
+        own = pinned or (token if pinned is None and auto_theme else None)
+        color = cls._shown_color(widget, color, own)
 
         drawing = cls.resolve(name, widget.property(cls.BUTTON_PROPERTY))
         widget.setIcon(cls.render(drawing, size, color))
@@ -609,6 +686,7 @@ class IconManager:
                     "name": name,
                     "size": size,
                     "color": pinned,
+                    "token": None if pinned else token,
                     "drawing": drawing,
                 }
                 cls._last_update_color[widget_id] = color
@@ -712,9 +790,11 @@ class IconManager:
 
     @classmethod
     def _draw_registered(cls, widget, info: dict, color: str) -> None:
-        """Draw a registered icon in *color*, unless it is drawn so already."""
+        """Draw a registered icon in *color* (brighter while it is lit), unless
+        it is drawn so already."""
         drawing = cls.resolve(info["name"], widget.property(cls.BUTTON_PROPERTY))
-        same_color = info.get("color") or cls._last_update_color.get(id(widget)) == color
+        color = cls._shown_color(widget, color, info.get("color") or info.get("token"))
+        same_color = cls._last_update_color.get(id(widget)) == color
         if same_color and info.get("drawing") == drawing:
             return
         widget.setIcon(cls.render(drawing, info["size"], color))
@@ -729,7 +809,9 @@ class IconManager:
         if info is None:
             return
         try:
-            color, _ = cls._resolve_icon_color(widget, info.get("color"), True)
+            color, _ = cls._resolve_icon_color(
+                widget, info.get("color"), True, info.get("token")
+            )
             cls._draw_registered(widget, info, color)
         except RuntimeError:  # its C++ side is gone; the next sweep drops it
             pass
@@ -786,7 +868,10 @@ class IconManager:
                     # "stateful icons start out of sync until first click"
                     # bug: the first style pass of a session wiped the
                     # state tint applied at construction.
-                    cls._draw_registered(widget, info, info.get("color") or color)
+                    own = info.get("color")
+                    if own is None and info.get("token"):
+                        own = cls._resolve_icon_color(widget, None, True, info["token"])[0]
+                    cls._draw_registered(widget, info, own or color)
 
             except (RuntimeError, ReferenceError):
                 # Widget was deleted

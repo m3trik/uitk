@@ -1007,27 +1007,42 @@ class TestRecentValuesExcludesCurrent(QtBaseTestCase):
         )
 
 
-class TestRecentValuesRowPadding(QtBaseTestCase):
-    """Tests for right padding in recent value popup rows.
+class TestRowToolsClearTheText(QtBaseTestCase):
+    """A row's tools never crowd its text.
 
-    Bug: Remove buttons crowded the value text, making it unreadable.
-    Fixed: 2026-03-06
+    Bug (2026-03-06): the pin and remove buttons crowded the value text,
+    making it unreadable; a right margin on the row held it. Since 2026-12-14
+    the tools sit inside the row's face, one block, and the face keeps their
+    width out of the room its texts paint in.
     """
 
-    def test_row_has_right_padding(self):
-        """Recent value rows must have >=8px right margin for button clearance."""
-        parent = self.track_widget(QtWidgets.QWidget())
-        popup = RecentValuesPopup(parent=parent)
-        self.track_widget(popup.menu)
-        popup.add_recent_value("test_value")
+    LONG = "a value long enough to need all of its room, " * 2
 
-        # Find the row container
-        rows = popup.menu.findChildren(QtWidgets.QWidget, "recentValueRow")
-        self.assertTrue(len(rows) > 0, "Should have at least one row")
-        layout = rows[0].layout()
-        margins = layout.contentsMargins()
-        self.assertGreaterEqual(margins.right(), 8, "Right margin must be >= 8px")
-        self.assertGreaterEqual(layout.spacing(), 4, "Spacing must be >= 4px")
+    def _face(self, kind, **popup_kwargs):
+        parent = self.track_widget(QtWidgets.QWidget())
+        popup = RecentValuesPopup(parent=parent, **popup_kwargs)
+        self.track_widget(popup.menu)
+        add = popup.add_pinned_value if kind == "pinned" else popup.add_recent_value
+        add(self.LONG)
+        popup.adjustSize()
+        popup.show()
+        _drain()
+        return popup.menu.findChild(QtWidgets.QPushButton, f"{kind}ValueButton")
+
+    def test_the_tools_sit_inside_the_row_past_its_texts(self):
+        for kind, kwargs in (("recent", {"pinning": True}), ("pinned", {})):
+            with self.subTest(kind=kind):
+                face = self._face(kind, **kwargs)
+                tools = face.tools()
+                self.assertEqual(len(tools), 2, "pin, and rename or remove")
+                self.assertTrue(all(t.parent() is face for t in tools))
+                room = face.width() - face._tools_width()
+                self.assertGreaterEqual(tools[0].geometry().left(), room)
+
+    def test_the_face_asks_for_its_text_and_its_tools(self):
+        face = self._face("recent", pinning=True)
+        need = face._text_need(face.fontMetrics()) + face._tools_width()
+        self.assertGreaterEqual(face.sizeHint().width(), need)
 
 
 class TestRecentValuesCenterTruncation(QtBaseTestCase):
@@ -1216,28 +1231,6 @@ class TestFindParentWindow(QtBaseTestCase):
         option = RecentValuesOption(wrapped_widget=None)
         found = option._find_parent_window()
         self.assertIsNone(found)
-
-
-class TestPinnedValuesRowPadding(QtBaseTestCase):
-    """Tests for right padding in pinned value popup rows.
-
-    Bug: Pin/unpin buttons crowded the value text, making it unreadable.
-    Fixed: 2026-03-06
-    """
-
-    def test_pinned_row_has_right_padding(self):
-        """Pinned value rows must have >=8px right margin for button clearance."""
-        parent = self.track_widget(QtWidgets.QWidget())
-        popup = RecentValuesPopup(parent=parent, pinning=True)
-        self.track_widget(popup.menu)
-        popup.add_pinned_value("test_value")
-
-        rows = popup.menu.findChildren(QtWidgets.QWidget, "pinnedValueRow")
-        self.assertTrue(len(rows) > 0, "Should have at least one row")
-        layout = rows[0].layout()
-        margins = layout.contentsMargins()
-        self.assertGreaterEqual(margins.right(), 8, "Right margin must be >= 8px")
-        self.assertGreaterEqual(layout.spacing(), 4, "Spacing must be >= 4px")
 
 
 def _drain():
@@ -1532,6 +1525,18 @@ class TestValuePopupPinning(QtBaseTestCase):
                 len(field.findChildren(QtCore.QObject)), before, f"open {cycle + 1}"
             )
 
+    def test_a_close_after_the_click_guard_was_freed_raises_nothing(self):
+        """Bug: a process quitting with the popup open freed the click
+        guard's timer before the popup's hide ran, and the hide raised
+        ``RuntimeError`` (seen 2026-12-14 driving the Mesh Convert panel)."""
+        from qtpy import shiboken
+
+        option, _ = self._option("current")
+        option.block_next_click()
+        shiboken.delete(option._click_block_timer)
+        option.block_next_click()
+        self.assertTrue(option._ignore_next_click, "the guard still holds")
+
     def test_the_footer_pins_the_typed_value(self):
         option, _ = self._option(self.RULE)
         menu = self._open(option)
@@ -1550,6 +1555,24 @@ class TestValuePopupPinning(QtBaseTestCase):
             QtWidgets.QPushButton, "pinnedValueButton"
         )
         self.assertIn("bold", face.styleSheet(), "the field's value reads as current")
+
+    def test_the_footer_is_one_action_led_by_its_glyph(self):
+        from uitk.managers.icon_manager import IconManager
+
+        option, _ = self._option(self.RULE)
+        footer = self._open(option).findChild(
+            QtWidgets.QPushButton, "pinCurrentValueButton"
+        )
+        self.assertEqual(IconManager.registered_info(footer)["name"], "pin")
+        self.assertEqual(footer.tools(), [], "no second button doing the same")
+
+    def test_values_read_from_the_left(self):
+        option, _ = self._option()
+        option.add_pinned_value("keep")
+        face = self._rows(self._open(option), "pinned")["keep"].findChild(
+            QtWidgets.QPushButton, "pinnedValueButton"
+        )
+        self.assertIn("text-align: left", face.styleSheet())
 
     def test_without_pinning_the_history_is_plain(self):
         option, _ = self._option("cur", pinning=False)
@@ -1616,6 +1639,168 @@ class TestValuePopupPinning(QtBaseTestCase):
             QtWidgets.QPushButton, "pinnedValueButton"
         ).click()
         self.assertEqual(restored, ["v"])
+
+
+class TestPinPopupRestoresTheDefault(QtBaseTestCase):
+    """The pin popup puts its field back at its default: the window
+    ``StateManager``'s, as the field's reset button reads it. Offered while
+    the field has one, grayed while the field holds it, left out when it has
+    none (``default_row="auto"``, the pin face's default).
+
+    Feature 2026-12-14: asked for on the pin plugin, on by default and hidden
+    by default where there is no default value.
+    """
+
+    DEFAULT = "C:/proj/default"
+
+    def setUp(self):
+        super().setUp()
+        import tempfile
+
+        self._dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self._dir.cleanup)
+
+    def _field(
+        self,
+        default=DEFAULT,
+        value="C:/proj/other",
+        *,
+        managed=True,
+        cls=PinValuesOption,
+        **kwargs,
+    ):
+        """A line edit holding *value*; *default* its captured default when
+        *managed* (its window has a ``StateManager``)."""
+        import os
+        from uitk.managers.state_manager import StateManager
+
+        window = self.track_widget(QtWidgets.QWidget())
+        window.resize(460, 80)
+        layout = QtWidgets.QVBoxLayout(window)
+        field = QtWidgets.QLineEdit(default, window)
+        field.setObjectName("txt000")
+        layout.addWidget(field)
+        if managed:
+            field.restore_state = True
+            field.derived_type = QtWidgets.QLineEdit
+            field.default_signals = lambda: "textChanged"
+            ini = os.path.join(self._dir.name, "state.ini")
+            window.state = StateManager(
+                QtCore.QSettings(ini, QtCore.QSettings.IniFormat)
+            )
+            window.state.capture_default(field)
+        field.setText(value)
+        option = cls(wrapped_widget=field, **kwargs)
+        OptionBox(options=[option]).wrap(field)
+        window.show()
+        _drain()
+        return option, field
+
+    def _open(self, option):
+        option.widget.click()
+        _drain()
+        menu = option._popup.menu
+        self.track_widget(menu)
+        return menu
+
+    @staticmethod
+    def _row(menu):
+        return menu.findChild(QtWidgets.QPushButton, "restoreDefaultButton")
+
+    def test_a_click_puts_the_field_back_at_its_default(self):
+        from qtpy import shiboken
+
+        option, field = self._field()
+        restored = []
+        option.value_restored.connect(restored.append)
+        menu = self._open(option)
+        row = self._row(menu)
+        self.assertIsNotNone(row, "a field with a default offers it")
+        self.assertTrue(row.isEnabled())
+        self.assertEqual(row.detail(), self.DEFAULT, "the default shows beside it")
+
+        row.click()
+        _drain()
+        self.assertEqual(field.text(), self.DEFAULT)
+        self.assertEqual(restored, [self.DEFAULT])
+        self.assertFalse(
+            shiboken.isValid(menu) and menu.isVisible(), "a restore closes the popup"
+        )
+
+    def test_led_by_the_reset_buttons_glyph(self):
+        from uitk.managers.icon_manager import IconManager
+
+        option, _ = self._field()
+        row = self._row(self._open(option))
+        self.assertEqual(IconManager.registered_info(row)["name"], "undo")
+        self.assertEqual(row.tools(), [], "the whole row is the action")
+
+    def test_grayed_while_the_field_holds_its_default(self):
+        option, _ = self._field(value=self.DEFAULT)
+        row = self._row(self._open(option))
+        self.assertIsNotNone(row, "the row keeps its place")
+        self.assertFalse(row.isEnabled(), "a restore would change nothing")
+
+    def test_left_out_when_the_field_has_no_default(self):
+        option, _ = self._field(managed=False)
+        self.assertIsNone(self._row(self._open(option)))
+
+    def test_a_blank_default_is_no_default(self):
+        option, _ = self._field(default="")
+        self.assertIsNone(self._row(self._open(option)))
+
+    def test_always_shows_it_grayed_without_a_default(self):
+        option, _ = self._field(managed=False, default_row="always")
+        row = self._row(self._open(option))
+        self.assertIsNotNone(row)
+        self.assertFalse(row.isEnabled())
+
+    def test_always_offers_a_blank_default(self):
+        option, field = self._field(default="", default_row="always")
+        row = self._row(self._open(option))
+        self.assertTrue(row.isEnabled())
+        row.click()
+        _drain()
+        self.assertEqual(field.text(), "")
+
+    def test_never_leaves_it_out(self):
+        option, _ = self._field(default_row="never")
+        self.assertIsNone(self._row(self._open(option)))
+
+    def test_it_sits_below_the_pins_with_the_pin_footer(self):
+        option, _ = self._field()
+        option.add_pinned_value("C:/proj/pinned")
+        menu = self._open(option)
+        order = [
+            w.objectName()
+            for w in menu.findChildren(QtWidgets.QPushButton)
+            if w.objectName()
+            in ("pinnedValueButton", "pinCurrentValueButton", "restoreDefaultButton")
+        ]
+        self.assertEqual(
+            order,
+            ["pinnedValueButton", "pinCurrentValueButton", "restoreDefaultButton"],
+        )
+
+    def test_the_history_face_offers_it_only_when_asked(self):
+        option, _ = self._field(cls=RecentValuesOption)
+        self.assertIsNone(self._row(self._open(option)), "off on the history face")
+        option, _ = self._field(cls=RecentValuesOption, default_row="auto")
+        self.assertIsNotNone(self._row(self._open(option)))
+
+    def test_the_manager_passes_the_mode_on(self):
+        from uitk.widgets.lineEdit import LineEdit
+
+        field = self.track_widget(LineEdit())
+        field.option_box.pin("pin_default_row_mode", default_row="never")
+        option = field.option_box.find_option(PinValuesOption)
+        self.assertEqual(option.default_row, "never")
+
+    def test_an_unknown_mode_is_refused(self):
+        with self.assertRaises(ValueError):
+            PinValuesOption(
+                self.track_widget(QtWidgets.QLineEdit()), default_row="sometimes"
+            )
 
 
 class TestOptionBoxDisabledState(QtBaseTestCase):
@@ -2213,17 +2398,24 @@ class TestToggleOption(QtBaseTestCase):
             "the click connection directly.",
         )
 
-    def test_disabled_color_defaults_to_palette_error(self):
-        import pythontk as ptk
-        from uitk.widgets.optionBox.options.toggle import (
-            _DEFAULT_DISABLED_COLOR,
-        )
+    def test_every_theme_draws_its_icons_in_its_text_color(self):
+        from uitk.themes.style_sheet import StyleSheet
 
-        expected = ptk.Palette.status()["error"][0]
-        self.assertEqual(_DEFAULT_DISABLED_COLOR, expected)
+        for theme in StyleSheet.themes:
+            with self.subTest(theme=theme):
+                self.assertEqual(
+                    StyleSheet.get_variable("ICON_COLOR", theme),
+                    StyleSheet.get_variable("TEXT_COLOR", theme),
+                )
 
+    def test_off_takes_the_themes_off_color_unless_given_one(self):
+        """One off look for every toggle (``ICON_OFF``); a color of its own
+        where a toggle needs one."""
         _, toggle = self._make_toggle()
-        self.assertEqual(toggle._disabled_color, expected)
+        self.assertIsNone(toggle._disabled_color)
+        self.assertTrue(toggle.CHECKED_WHEN_ON)
+        _, toggle = self._make_toggle(disabled_color="#abcdef")
+        self.assertEqual(toggle._disabled_color, "#abcdef")
 
     def test_button_stays_live_when_wrapped_disabled(self):
         """Regression: disabling the wrapped widget must NOT cascade-disable the
@@ -2254,7 +2446,7 @@ class TestToggleOption(QtBaseTestCase):
         calls = []
         orig = IconManager.swap_icon.__func__
 
-        def spy(cls, w, name, color=None, auto_theme=True, fallback_size=(16, 16)):
+        def spy(cls, w, name, color=None, auto_theme=True, fallback_size=(16, 16), **kw):
             calls.append((color, auto_theme))
             return orig(
                 cls,
@@ -2263,6 +2455,7 @@ class TestToggleOption(QtBaseTestCase):
                 color=color,
                 auto_theme=auto_theme,
                 fallback_size=fallback_size,
+                **kw,
             )
 
         IconManager.swap_icon = classmethod(spy)
@@ -2720,6 +2913,17 @@ class TestOptionBoxManagerToggle(QtBaseTestCase):
         plain_toggles = [o for o in mgr._pending_options if type(o) is ToggleOption]
         self.assertEqual(len(disables), 1, "DisableOption must survive set_toggle()")
         self.assertEqual(len(plain_toggles), 1)
+
+    def test_a_named_toggle_is_found_by_its_name(self):
+        from uitk.widgets.optionBox.options.toggle import ToggleOption
+
+        _, mgr = self._make_manager()
+        mgr.add_toggle(icon="filter", settings_key=False, name="chk_filter")
+        mgr.add_toggle(icon="eye", settings_key=False, name="chk_hide")
+        found = mgr.find_option(ToggleOption, name="chk_hide")
+        self.assertEqual(found.objectName(), "chk_hide")
+        self.assertIsNot(found, mgr.find_option(ToggleOption))
+        self.assertIsNone(mgr.find_option(ToggleOption, name="chk_none"))
 
     def test_set_toggle_returns_self(self):
         _, mgr = self._make_manager()
@@ -3834,6 +4038,26 @@ class TestActionHiddenWhileEmpty(QtBaseTestCase):
         line, action = self._field()
         self.assertFalse(action.widget.isHidden())
 
+    def test_the_rule_switches_with_what_an_empty_field_does(self):
+        """2026-12-15, the Naming panel's Find: an empty field does nothing in a
+        scene scope and opens the browser in a file scope."""
+        line, action = self._field(hide_when_empty=True)
+        self.assertTrue(action.hide_when_empty)
+        action.hide_when_empty = False
+        self.assertFalse(action.widget.isHidden(), "hidden where empty acts")
+        line.setText("pCube*")
+        line.clear()
+        self.assertFalse(action.widget.isHidden())
+        action.hide_when_empty = True
+        self.assertTrue(action.widget.isHidden())
+
+    def test_the_rule_can_be_set_on_an_action_built_without_it(self):
+        line, action = self._field()
+        action.hide_when_empty = True
+        self.assertTrue(action.widget.isHidden())
+        line.setText("pCube*")
+        self.assertFalse(action.widget.isHidden())
+
 
 class TestClearButtonDisableSticks(QtBaseTestCase):
     """Disabling the clear button must survive later text changes (finding 7)."""
@@ -4036,6 +4260,206 @@ class TestPopupLauncherStatePersistence(QtBaseTestCase):
         button.setObjectName("host_PinValuesOption")
         state = StateManager(SettingsManager(org="uitk", app="test_state"))
         self.assertIsNone(state._get_state_key(button))
+
+
+class TestAToggleOnWearsTheCheckColor(QtBaseTestCase):
+    """A toggle that is on draws its glyph in the theme's check color.
+
+    Bug: on was a glyph in the theme's icon color, what every plain icon button
+    draws, so only a click told that it was a switch, and that it was on.
+    Fixed: 2026-12-17
+    """
+
+    def _boxed(self, option, theme="dark"):
+        from uitk.themes.style_sheet import StyleSheet
+
+        host = self.track_widget(QtWidgets.QWidget())
+        layout = QtWidgets.QVBoxLayout(host)
+        field = QtWidgets.QLineEdit(host)
+        layout.addWidget(field)
+        field.option_box.add_option(option)
+        _ = field.option_box.container
+        StyleSheet().set(host, theme=theme)
+        host.resize(240, 40)
+        host.show()
+        QtWidgets.QApplication.processEvents()
+        return host, option.widget
+
+    @staticmethod
+    def _pixels(button):
+        QtWidgets.QApplication.processEvents()
+        image = button.grab().toImage()
+        return [
+            image.pixelColor(x, y)
+            for x in range(image.width())
+            for y in range(image.height())
+        ]
+
+    @classmethod
+    def _ground(cls, button):
+        """The button's fill: the color most of its pixels hold."""
+        from collections import Counter
+
+        return Counter(c.name() for c in cls._pixels(button)).most_common(1)[0][0]
+
+    @staticmethod
+    def _ink(button):
+        """The color the glyph is drawn in: its most opaque pixel's."""
+        image = button.icon().pixmap(button.iconSize()).toImage()
+        pixels = (
+            image.pixelColor(x, y)
+            for x in range(image.width())
+            for y in range(image.height())
+        )
+        return max(pixels, key=lambda color: color.alpha()).name()
+
+    @staticmethod
+    def _check_glyph(button):
+        from uitk.managers.icon_manager import IconManager
+        from uitk.themes.style_sheet import StyleSheet
+
+        return IconManager._normalize_color(
+            StyleSheet.resolve_variable("ICON_CHECKED", button)
+        )
+
+    def test_on_is_the_check_color_in_the_glyph_not_a_fill(self):
+        from uitk.managers.icon_manager import IconManager
+        from uitk.themes.style_sheet import StyleSheet
+        from uitk.widgets.optionBox.options.toggle import ToggleOption
+
+        for theme in StyleSheet.themes:
+            with self.subTest(theme=theme):
+                toggle = ToggleOption(initial=False, settings_key=False)
+                _host, button = self._boxed(toggle, theme)
+                ground = self._ground(button)
+                toggle.set_on(True)
+                self.assertEqual(self._ink(button), self._check_glyph(button))
+                self.assertEqual(self._ground(button), ground, "no fill")
+                self.assertFalse(button.isChecked())
+                toggle.set_on(False)
+                self.assertNotEqual(self._ink(button), self._check_glyph(button))
+        # Where the check color reads on its own, it is the check color itself.
+        toggle = ToggleOption(settings_key=False)
+        _host, button = self._boxed(toggle, "dark")
+        self.assertEqual(
+            self._ink(button),
+            IconManager._normalize_color(StyleSheet.get_variable("BUTTON_CHECKED", "dark")),
+        )
+
+    @staticmethod
+    def _edges(button):
+        """The middle pixel of each side of *button*, as it is drawn."""
+        QtWidgets.QApplication.processEvents()
+        image = button.grab().toImage()
+        w, h = image.width(), image.height()
+        points = ((0, h // 2), (w - 1, h // 2), (w // 2, 0), (w // 2, h - 1))
+        return [image.pixelColor(x, y) for x, y in points]
+
+    @staticmethod
+    def _over(color, under):
+        """*color* laid over the opaque *under*, by its alpha."""
+        a = color.alphaF()
+        return tuple(
+            round(c * a + u * (1 - a))
+            for c, u in zip(color.getRgb()[:3], under.getRgb()[:3])
+        )
+
+    def _assert_framed(self, button, bare):
+        from uitk.themes.style_sheet import StyleSheet
+
+        r, g, b, alpha, fmt = StyleSheet._parse_color(
+            StyleSheet.resolve_variable("BUTTON_HOVER", button)
+        )
+        frame = QtGui.QColor(r, g, b, round(StyleSheet._alpha((r, g, b, alpha, fmt))))
+        for got, under in zip(self._edges(button), bare):
+            want = self._over(frame, under)
+            for c, w in zip(got.getRgb()[:3], want):
+                self.assertAlmostEqual(c, w, delta=2, msg=f"{got.name()} != {want}")
+
+    def test_a_checked_switch_is_framed_in_the_highlight_color(self):
+        """Checked, a 1px frame in the theme's highlight color (``BUTTON_HOVER``)
+        rings the button on every side, the option box's seam trims and a
+        theme without borders notwithstanding; unchecked, none."""
+        from uitk.themes.style_sheet import StyleSheet
+        from uitk.widgets.optionBox.options.toggle import ToggleOption
+
+        for theme in StyleSheet.themes:
+            with self.subTest(theme=theme):
+                toggle = ToggleOption(initial=False, settings_key=False)
+                _host, button = self._boxed(toggle, theme)
+                bare = self._edges(button)
+                toggle.set_on(True)
+                self._assert_framed(button, bare)
+                toggle.set_on(False)
+                self.assertEqual(
+                    [c.name() for c in self._edges(button)], [c.name() for c in bare]
+                )
+
+    def test_a_disable_button_is_framed_while_its_field_is_off(self):
+        from uitk.widgets.optionBox.options.disable import DisableOption
+
+        option = DisableOption(settings_key=False)
+        _host, button = self._boxed(option, "light")
+        bare = self._edges(button)
+        option.set_on(False)
+        self._assert_framed(button, bare)
+
+    def test_the_glyph_reads_on_its_ground_in_every_theme(self):
+        """WCAG 2.1's 3:1 for graphics (1.4.11), against the button's ground."""
+        from uitk.themes.style_sheet import StyleSheet
+
+        for theme in StyleSheet.themes:
+            with self.subTest(theme=theme):
+                glyph = StyleSheet.get_variable("ICON_CHECKED", theme)
+                ground = StyleSheet.get_variable("WIDGET_BACKGROUND", theme)
+                self.assertGreaterEqual(StyleSheet._contrast(glyph, ground), 3.0)
+
+    def test_the_glyph_follows_a_theme_change(self):
+        from uitk.themes.style_sheet import StyleSheet
+        from uitk.widgets.optionBox.options.toggle import ToggleOption
+
+        toggle = ToggleOption(settings_key=False)
+        host, button = self._boxed(toggle, "dark")
+        dark = self._ink(button)
+        StyleSheet().set(host, theme="light")
+        QtWidgets.QApplication.processEvents()
+        self.assertNotEqual(self._ink(button), dark)
+        self.assertEqual(self._ink(button), self._check_glyph(button))
+
+    def test_off_is_the_themes_off_color_in_every_theme_and_follows_it(self):
+        from uitk.managers.icon_manager import IconManager
+        from uitk.themes.style_sheet import StyleSheet
+        from uitk.widgets.optionBox.options.toggle import ToggleOption
+
+        def off(button):
+            return IconManager._normalize_color(
+                StyleSheet.resolve_variable("ICON_OFF", button)
+            )
+
+        toggle = ToggleOption(initial=False, settings_key=False)
+        host, button = self._boxed(toggle, "dark")
+        self.assertEqual(self._ink(button), off(button))
+        dark = self._ink(button)
+        StyleSheet().set(host, theme="light")
+        QtWidgets.QApplication.processEvents()
+        self.assertNotEqual(self._ink(button), dark)
+        self.assertEqual(self._ink(button), off(button))
+
+    def test_a_disable_button_is_a_switch_engaged_while_its_field_is_off(self):
+        """Engaged (the field disabled) is the check color, at rest the off
+        shade, as every switch: no error red, the grayed field says it."""
+        from uitk.managers.icon_manager import IconManager
+        from uitk.themes.style_sheet import StyleSheet
+        from uitk.widgets.optionBox.options.disable import DisableOption
+
+        def var(name, button):
+            return IconManager._normalize_color(StyleSheet.resolve_variable(name, button))
+
+        option = DisableOption(settings_key=False)
+        _host, button = self._boxed(option)
+        self.assertEqual(self._ink(button), var("ICON_OFF", button))
+        option.set_on(False)
+        self.assertEqual(self._ink(button), var("ICON_CHECKED", button))
 
 
 class TestPluginStateIconVisuals(QtBaseTestCase):

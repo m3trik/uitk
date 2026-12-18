@@ -281,7 +281,7 @@ class WheelStepMixin:
         notifier = getattr(self, "show_feedback", None)
         if notifier is None:
             return
-        notifier(f"Step: <font color='yellow'>{adjustment:g}</font>")
+        notifier(f"Step: <hl>{adjustment:g}</hl>")
 
 
 class SpinBoxAdjustingMixin:

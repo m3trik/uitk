@@ -30,6 +30,9 @@ _TAG = re.compile(r"(<[^>]*>)")
 #: An anchor's opening or closing tag; group 1 is a closing tag's slash.
 _ANCHOR_TAG = re.compile(r"<\s*(/?)\s*a\b", re.IGNORECASE)
 
+#: An anchor's opening ``<a``, of one that carries no style.
+_UNSTYLED_ANCHOR = re.compile(r"(<a)(?=\s)(?![^>]*\bstyle\s*=)", re.IGNORECASE)
+
 #: A web address in running text: up to whitespace, markup, a quote, or an
 #: escaped bracket or quote (``&lt;https://x&gt;``).
 _WEB_ADDRESS = re.compile(
@@ -101,7 +104,7 @@ class RichTextFormatter:
     #: Bare HTML tag -> style-bearing equivalent.
     INLINE_STYLES = {
         "<p>": '<p style="color:white;">',
-        "<hl>": '<hl style="color:yellow; font-weight: bold;">',
+        "<hl>": '<hl style="color:#F5D76E; font-weight: bold;">',
         "<body>": '<body style="color;">',
         "<b>": '<b style="font-weight: bold;">',
         "<strong>": '<strong style="font-weight: bold;">',
@@ -224,6 +227,13 @@ class RichTextFormatter:
         return f'<a href="{address}">{address}</a>{tail}'
 
     @staticmethod
+    def color_links(string: str, color: str) -> str:
+        """Give each ``<a>`` that names no style of its own *color*: Qt draws
+        them in the application's pure blue otherwise, whatever the widget's
+        style sheet or palette says."""
+        return _UNSTYLED_ANCHOR.sub(rf'\1 style="color:{color};"', string)
+
+    @staticmethod
     def wrap_font_color(string: str, color: str) -> str:
         return f"<font color={color}>{string}</font>"
 
@@ -259,6 +269,7 @@ class RichTextFormatter:
         align: str = "left",
         font_color: str = "white",
         font_size: Union[int, str, None] = None,
+        link_color: Optional[str] = None,
     ) -> str:
         """Apply the standard uitk HTML pipeline to a string.
 
@@ -274,12 +285,17 @@ class RichTextFormatter:
             font_color: Foreground color. Pass ``None`` or ``""`` to skip.
             font_size: ``<font size=N>`` value. Pass ``None`` to leave the
                 host widget's native font size in effect.
+            link_color: Color of the links that name none (:meth:`color_links`),
+                ``StyleSheet.link_color`` being a themed widget's. ``None``
+                leaves them to Qt.
         """
         if "align=" not in string:
             string = f"<div align='{align}'>{string}</div>"
         s = cls.apply_prefix_styles(string)
         s = cls.apply_inline_styles(s)
         s = cls.linkify(s)
+        if link_color:
+            s = cls.color_links(s, link_color)
         s = cls.apply_line_breaks(s)
         if font_color:
             s = cls.wrap_font_color(s, font_color)

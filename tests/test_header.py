@@ -2288,29 +2288,148 @@ class TestHeaderDragCursor(QtBaseTestCase):
         app.processEvents()
         self.assertEqual(header.cursor().shape(), QtCore.Qt.OpenHandCursor)
 
-    def test_stale_hover_state_is_healed_by_a_hover_move(self):
-        window, header = self._make()
-        self.assertFalse(header.underMouse())  # never entered — the stale shape
-        local = QtCore.QPointF(header.rect().center())
-        glob = QtCore.QPointF(header.mapToGlobal(header.rect().center()))
-        hover = QtGui.QHoverEvent(QtCore.QEvent.HoverMove, local, glob, local)
-        QtWidgets.QApplication.sendEvent(header, hover)
-        self.assertTrue(
-            header.underMouse(),
-            "a hover move over a header Qt thinks is not under the mouse "
-            "must re-run the enter dispatch",
-        )
 
-    def test_hover_move_during_a_drag_does_not_heal(self):
-        """While a button is held the missing Enter is Qt's intent."""
-        window, header = self._make()
-        self._drag(header)
-        local = QtCore.QPointF(header.rect().center())
-        glob = QtCore.QPointF(header.mapToGlobal(header.rect().center()))
-        QtWidgets.QApplication.sendEvent(
-            header, QtGui.QHoverEvent(QtCore.QEvent.HoverMove, local, glob, local)
+class TestHeaderHandSurvivesALostRelease(QtBaseTestCase):
+    """A press Qt saw whose release never reached a widget window — the host
+    took it in a window of its own, or it was never seen at all — leaves Qt's
+    button-down widget stale. From then on every move in the process is routed
+    to that widget, so the header gets no Enter and no HoverMove and the open
+    hand never applies, until a real click somewhere resets Qt (the live
+    report: "the header loses its hand after some use; Maya losing focus and
+    regaining it brings it back").
+
+    Input goes through each window's ``QWindow`` — the path the platform
+    feeds. Moves are sent as the OS reports them (no button held), which QTest
+    cannot do while it believes a button is down.
+    """
+
+    def _window(self, x, *widgets):
+        window = self.track_widget(QtWidgets.QWidget())
+        window.setWindowFlags(QtCore.Qt.Window | QtCore.Qt.FramelessWindowHint)
+        layout = QtWidgets.QVBoxLayout(window)
+        layout.setContentsMargins(0, 0, 0, 0)
+        for w in widgets:
+            w.setParent(window)
+            layout.addWidget(w)
+        window.setGeometry(x, 100, 220, 120)
+        window.show()
+        self.qtest().qWaitForWindowExposed(window)
+        return window
+
+    def setUp(self):
+        super().setUp()
+        self.header = Header()
+        self.body = QtWidgets.QPushButton("body")
+        self.body.setFixedHeight(60)
+        self.tool = self._window(100, self.header, self.body)
+        self.pressed = QtWidgets.QPushButton("pressed elsewhere")
+        self.other = self._window(400, self.pressed)
+        self.foreign = QtGui.QWindow()  # the host's own native window
+        self.foreign.setGeometry(700, 100, 100, 100)
+        self.foreign.show()
+        self.qtest().qWaitForWindowExposed(self.foreign)
+        self.addCleanup(self.foreign.destroy)
+
+    def _press_elsewhere(self):
+        QTest = self.qtest()
+        QTest.mousePress(
+            self.other.windowHandle(),
+            QtCore.Qt.LeftButton,
+            QtCore.Qt.NoModifier,
+            self.pressed.mapTo(self.other, self.pressed.rect().center()),
         )
-        self.assertFalse(header.underMouse())
+        app.processEvents()
+
+    def _release_elsewhere(self):
+        """Put QTest's (and Qt's) button state back for the tests after."""
+        self.qtest().mouseRelease(
+            self.other.windowHandle(), QtCore.Qt.LeftButton, QtCore.Qt.NoModifier
+        )
+        app.processEvents()
+
+    def _move_over(self, widget, dx=0, buttons=QtCore.Qt.NoButton):
+        local = QtCore.QPointF(
+            widget.mapTo(self.tool, widget.rect().center() + QtCore.QPoint(dx, 0))
+        )
+        glob = QtCore.QPointF(self.tool.mapToGlobal(local.toPoint()))
+        QtCore.QCoreApplication.sendEvent(
+            self.tool.windowHandle(),
+            QtGui.QMouseEvent(
+                QtCore.QEvent.MouseMove,
+                local,
+                local,
+                glob,
+                QtCore.Qt.NoButton,
+                buttons,
+                QtCore.Qt.NoModifier,
+            ),
+        )
+        app.processEvents()
+
+    def _hover_header(self):
+        self._move_over(self.body)
+        for dx in (0, 4, 8):
+            self._move_over(self.header, dx)
+
+    def _window_cursor(self):
+        return self.tool.windowHandle().cursor().shape()
+
+    def test_a_release_the_host_took_does_not_cost_the_hand(self):
+        self._press_elsewhere()
+        self.qtest().mouseRelease(
+            self.foreign, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier
+        )
+        app.processEvents()
+        self._hover_header()
+        self.assertTrue(self.header.underMouse(), "the header was never entered")
+        self.assertEqual(self._window_cursor(), QtCore.Qt.OpenHandCursor)
+
+    def test_a_release_never_seen_does_not_cost_the_hand(self):
+        """Qt still believes the button is held: the OS's button-less move,
+        not Qt's belief, is what says the press is over."""
+        self._press_elsewhere()
+        try:
+            self._hover_header()
+            self.assertTrue(self.header.underMouse(), "the header was never entered")
+            self.assertEqual(self._window_cursor(), QtCore.Qt.OpenHandCursor)
+        finally:
+            self._release_elsewhere()
+
+    def test_the_hand_leaves_with_the_pointer(self):
+        """The repair restores Qt's own dispatch, not a hand pinned on the
+        window: the body gets its own cursor back."""
+        self._press_elsewhere()
+        self.qtest().mouseRelease(
+            self.foreign, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier
+        )
+        app.processEvents()
+        self._hover_header()
+        self._move_over(self.body)
+        self._move_over(self.body, 4)
+        self.assertFalse(self.header.underMouse())
+        self.assertNotEqual(self._window_cursor(), QtCore.Qt.OpenHandCursor)
+
+    def test_a_drag_through_the_header_still_moves_the_window(self):
+        """Moves with a button held are Qt's own press at work: nothing is
+        repaired out from under a drag."""
+        QTest = self.qtest()
+        handle = self.tool.windowHandle()
+        start = self.header.mapTo(self.tool, self.header.rect().center())
+        before = self.tool.pos()
+        QTest.mousePress(handle, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, start)
+        try:
+            for step in (10, 20, 30):
+                QTest.mouseMove(handle, start + QtCore.QPoint(step, step))
+                app.processEvents()
+            self.assertEqual(
+                self.header.cursor().shape(), QtCore.Qt.ClosedHandCursor
+            )
+        finally:
+            QTest.mouseRelease(
+                handle, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, start
+            )
+            app.processEvents()
+        self.assertNotEqual(self.tool.pos(), before, "the drag never moved the window")
 
 
 class TestNoContextSingleShot(unittest.TestCase):

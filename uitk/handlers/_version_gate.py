@@ -224,7 +224,7 @@ class _VersionGate:
 
         Absent (None from :meth:`installed_version`) passes: the install
         path then installs inside the range. Present outside it, the user is
-        asked (the handler's ``prompt``); "Yes" updates through pip with the
+        asked (the handler's ``prompt``); "Update" updates through pip with the
         range, and the launch goes on once the new version reads inside it.
 
         Raises:

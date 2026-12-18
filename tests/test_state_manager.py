@@ -779,6 +779,30 @@ class TestSavedDefaults(QtBaseTestCase):
         self.assertIsNone(self.store.value("s000/valueChanged"))
         self.assertIsNotNone(self.store.value("defaults/s000/valueChanged"))
 
+    def test_is_at_default_reads_the_value_a_reset_applies(self):
+        sb = self.spin()
+        self.assertFalse(self.sm.is_at_default(sb))
+        self.sm.reset(sb)
+        self.assertTrue(self.sm.is_at_default(sb))
+        sb.setValue(5.0)
+        self.sm.save_defaults([sb])
+        self.assertTrue(self.sm.is_at_default(sb), "a saved default is the default")
+        sb.setValue(0.0)
+        self.assertFalse(self.sm.is_at_default(sb), "the factory one no longer is")
+
+    def test_a_widget_with_no_default_is_never_at_it(self):
+        plain = self.track_widget(QtWidgets.QDoubleSpinBox())
+        self.assertFalse(self.sm.is_at_default(plain))
+
+    def test_an_explicit_default_on_a_plain_widget_resets(self):
+        """``set_default`` asks nothing of the widget, so neither may a reset."""
+        plain = self.track_widget(QtWidgets.QLineEdit("typed"))
+        self.sm.set_default(plain, "shipped")
+        self.assertFalse(self.sm.is_at_default(plain))
+        self.sm.reset(plain)
+        self.assertEqual(plain.text(), "shipped")
+        self.assertTrue(self.sm.is_at_default(plain))
+
 
 class TestSavedDefaultsCoverAFieldsOptions(QtBaseTestCase):
     """A field is its value AND its switches.

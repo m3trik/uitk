@@ -2186,13 +2186,22 @@ class ShortcutActions(BrowserBase):
         self.fail_with = RuntimeError("alpha does not import from the desktop")
         shown = []
         with mock.patch.object(
-            QtWidgets.QMessageBox,
-            "critical",
-            new=lambda *args: shown.append(args[2]),
+            type(self.browser.sb),
+            "message_box",
+            new=lambda sb, *args, **kwargs: shown.append(args),
         ):
             self._menu("alpha", trigger=self._labels()[0])
         self.assertEqual(self.created, [])
-        self.assertEqual(shown, ["alpha: alpha does not import from the desktop"])
+        self.assertEqual(
+            shown,
+            [
+                (
+                    "<b>No shortcut created</b><br>"
+                    "alpha: alpha does not import from the desktop",
+                    "Ok",
+                )
+            ],
+        )
         self.assertEqual(self._cursor(), self.cursor_before)
 
 

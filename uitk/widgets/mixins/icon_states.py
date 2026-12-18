@@ -11,6 +11,10 @@ class IconStates:
         color:    Explicit hex tint. Explicit colors are *pinned* by
                   ``IconManager``, so theme sweeps and size re-fits never
                   repaint them; omit for a state that follows the theme.
+        checked:  ``True`` / ``False``: the state is a switch's checked
+                  or unchecked one, and looks as every toggle's
+                  (``SwitchLook``): the glyph in the theme's check or off
+                  color, unless ``color`` is given, and framed while checked.
         tooltip:  Tooltip while the state is current.
         callback: Callable run when the widget is activated in this state.
 
@@ -103,7 +107,10 @@ class IconStates:
         """Apply the current state's icon/color/tooltip to the widget."""
         from uitk.managers.icon_manager import IconManager
 
+        from uitk.widgets.mixins.switch_look import SwitchLook
+
         state = self._states[self._index]
+        checked = state.get("checked")
         if "icon" in state:
             color = state.get("color")
             # Preserve the size set by the host (via fit_icon) so cycling
@@ -114,7 +121,9 @@ class IconStates:
                 color=color,
                 auto_theme=color is None,
                 fallback_size=self._fallback_size,
+                token=None if checked is None else SwitchLook.token(checked),
             )
+        SwitchLook.set_checked(self._widget, bool(checked))
         if "tooltip" in state:
             self._widget.setToolTip(state["tooltip"])
 

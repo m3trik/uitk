@@ -189,5 +189,29 @@ class TestInstallShortcutCapture(QtBaseTestCase):
         self.assertEqual(captured, [])
 
 
+class TestBorderedCellsKeepTheirBackground(QtBaseTestCase):
+    """A bordered capture cell draws its item's own background (a shade, a
+    state tint) under a stylesheet: the stylesheet style draws ``::item``
+    rules in its place, so the delegate fills it, as the icon cells do."""
+
+    def test_an_item_background_reaches_the_screen_under_the_theme(self):
+        from uitk.themes.style_sheet import StyleSheet
+        from uitk.widgets.delegates.row_selection import RowSelectionBorderDelegate
+
+        table = QtWidgets.QTableWidget(1, 1)
+        StyleSheet().set(table, theme="dark")
+        table.resize(200, 80)
+        item = QtWidgets.QTableWidgetItem("")
+        item.setBackground(QtGui.QColor(255, 0, 0))
+        table.setItem(0, 0, item)
+        table.setItemDelegate(RowSelectionBorderDelegate(table))
+        table.show()
+        QtWidgets.QApplication.processEvents()
+        center = table.visualItemRect(item).center()
+        color = table.viewport().grab().toImage().pixelColor(center)
+        table.close()
+        self.assertGreater(color.red(), 200, f"the cell drew {color.name()}")
+
+
 if __name__ == "__main__":
     unittest.main()

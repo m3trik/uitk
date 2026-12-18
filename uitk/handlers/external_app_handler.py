@@ -65,16 +65,16 @@ class _InstallOffer:
         """Ask to install *spec* (*installed* None) or update the installed one.
 
         Parameters:
-            prompt: The Yes/No prompt.
+            prompt: The prompt.
             spec: The requirement offered, e.g. ``"extapps>=0.8.0,<0.9"``.
             label: What needs it ("This panel", an app's name).
             installed: The version present: None when absent, ``""`` when present
                 but unreadable.
 
         Returns:
-            True only on "Yes".
+            True only on Install (Update).
         """
-        verb = "install" if installed is None else "update"
+        verb = "Install" if installed is None else "Update"
         if installed is None:
             detail = ""
         elif installed:
@@ -84,11 +84,11 @@ class _InstallOffer:
         answer = prompt(
             f"<b>{html.escape(label)} needs the package "
             f"<i>{html.escape(spec)}</i>{detail}.</b><br><br>"
-            f"{verb.capitalize()} it now?",
-            "Yes",
-            "No",
+            f"{verb} it now?",
+            verb,
+            "Not Now",
         )
-        return answer == "Yes"
+        return answer == verb
 
     @staticmethod
     def restart(prompt, name: str) -> None:
@@ -197,7 +197,7 @@ class ExternalAppHandler(BaseHandler):
         # module -> its docstring's summary: an app's fallback description.
         self._summaries: Dict[str, str] = {}
         #: ``(message, *buttons) -> chosen_button`` asking whether to update an
-        #: app installed outside its version range -- the Yes/No contract
+        #: app installed outside its version range -- the contract
         #: ``OptionalPackageManager.ensure`` takes. None asks through the
         #: Switchboard's ``message_box``. Only a ranged spec ever reaches it.
         self.prompt: Optional[Callable[..., str]] = None

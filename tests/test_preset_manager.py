@@ -1166,6 +1166,128 @@ class TestOneSelectorOnARealMenu(QtBaseTestCase):
         self.assertEqual(loaded, [True])
 
 
+class TestAMenusPresetCoversEveryField(QtBaseTestCase):
+    """What a menu's grid holds is not always the field itself: an option box
+    stands its container in for the field it wraps, and ``add_row`` one widget
+    for several. A menu's presets read the grid, so a field given an option box
+    and the Reference Manager's Include Types row were never saved (2026-12-17).
+    """
+
+    def setUp(self):
+        super().setUp()
+        from uitk.widgets.menu import Menu
+        from uitk.widgets.optionBox.option_box_manager import OptionBoxManager
+
+        OptionBoxManager.patch_common_widgets()  # what a Switchboard does
+        self._tmp = Path(tempfile.mkdtemp(prefix="presets_fields_"))
+        self.menu = self.track_widget(Menu())
+        self.menu.add_presets = True
+        self.mgr = self.menu.presets
+        self.mgr.preset_dir = str(self._tmp)
+        self.field = self.menu.add("QLineEdit", setObjectName="txt_suffix")
+
+    def tearDown(self):
+        shutil.rmtree(self._tmp, ignore_errors=True)
+        super().tearDown()
+
+    def _toggle(self, name=None, **kwargs):
+        """A toggle on the field: *name* puts it in the menu's presets."""
+        self.field.option_box.add_toggle(
+            settings_key=False, initial=False, name=name, **kwargs
+        )
+        return self.field.option_box.get_options()[-1]
+
+    def _show(self):
+        self.menu.show()
+        for _ in range(5):
+            QtWidgets.QApplication.processEvents()
+
+    def _stored(self, name):
+        data = json.loads((self._tmp / f"{name}.json").read_text(encoding="utf-8"))
+        return {key: value for key, value in data.items() if key != "_meta"}
+
+    def test_a_field_in_an_option_box_is_saved_and_loaded(self):
+        self._toggle()
+        self._show()
+        self.assertIsNot(self.field.parentWidget(), self.menu, "wrapped")
+        self.field.setText("_v01")
+        self.mgr.save("Mine")
+        self.assertEqual(self._stored("Mine"), {"txt_suffix": "_v01"})
+        self.field.setText("")
+        self.mgr.load("Mine")
+        self.assertEqual(self.field.text(), "_v01")
+
+    def test_a_named_toggle_is_saved_and_loaded_under_its_name(self):
+        toggle = self._toggle(name="chk_hide_suffix")
+        for shown in (False, True):  # before the box is built, and after
+            if shown:
+                self._show()
+            toggle.set_on(True)
+            self.mgr.save("Mine")
+            self.assertIs(self._stored("Mine")["chk_hide_suffix"], True)
+            toggle.set_on(False)
+            self.mgr.load("Mine")
+            self.assertTrue(toggle.is_on)
+
+    def test_a_toggle_with_no_name_is_not_the_presets(self):
+        self._toggle()
+        self._show()
+        self.mgr.save("Mine")
+        self.assertEqual(list(self._stored("Mine")), ["txt_suffix"])
+
+    def test_the_fields_of_a_row_are_saved_and_loaded(self):
+        ma, mb = self.menu.add_row(
+            [
+                ("QCheckBox", {"setObjectName": "chk_ma", "setChecked": True}),
+                ("QCheckBox", {"setObjectName": "chk_mb"}),
+            ]
+        )
+        self._show()
+        self.mgr.save("Mine")
+        self.assertEqual(
+            self._stored("Mine"), {"txt_suffix": "", "chk_ma": True, "chk_mb": False}
+        )
+        ma.setChecked(False)
+        mb.setChecked(True)
+        self.mgr.load("Mine")
+        self.assertEqual((ma.isChecked(), mb.isChecked()), (True, False))
+
+    def test_a_toggle_marks_the_active_preset_modified(self):
+        toggle = self._toggle(name="chk_hide_suffix")
+        self._show()
+        self.mgr.save("Mine")
+        self.mgr.load("Mine")
+        marked = []
+        self.mgr.on_modified_changed(marked.append)
+        toggle.set_on(True)
+        toggle.set_on(False)
+        self.assertEqual(marked, [True, False])
+
+    def test_a_load_tells_the_toggles_listener_only_unblocked(self):
+        heard = []
+        toggle = self._toggle(name="chk_hide_suffix", on_toggled=heard.append)
+        toggle.set_on(True)
+        self.mgr.save("Mine")
+        toggle.set_on(False)
+        heard.clear()
+        self.mgr.load("Mine")
+        self.assertEqual(heard, [])
+        toggle.set_on(False, emit=False)
+        self.mgr.load("Mine", block_signals=False)
+        self.assertEqual(heard, [True])
+
+    def test_a_stored_value_no_toggle_takes_leaves_it(self):
+        toggle = self._toggle(name="chk_hide_suffix")
+        (self._tmp / "Odd.json").write_text(
+            json.dumps({"txt_suffix": "_v02", "chk_hide_suffix": "maybe"}),
+            encoding="utf-8",
+        )
+        with self.assertLogs(self.mgr.logger, level="WARNING"):
+            self.mgr.load("Odd")
+        self.assertFalse(toggle.is_on)
+        self.assertEqual(self.field.text(), "_v02")
+
+
 class TestUncoveredKeyWarning(BaseTestCase):
     """``load()`` warns when the stored preset doesn't cover managed widgets.
 
@@ -1287,6 +1409,35 @@ class TestUncoveredKeyWarning(BaseTestCase):
         self.assertEqual(
             [r.getMessage() for r in records if "cover" in r.getMessage()], []
         )
+
+    def test_a_preset_that_says_it_is_partial_does_not_warn(self):
+        """A preset may set only what it cares about, on purpose (a shipped
+        detail level that leaves a file's up axis alone). ``_meta.partial``
+        says so: its load warns of no setting it leaves, and leaves it."""
+        import logging
+
+        self.spn.setValue(7)
+        self.mgr.save("detail")
+        path = self._tmp / "detail.json"
+        data = json.loads(path.read_text(encoding="utf-8"))
+        del data["spn_b"]
+        data["_meta"]["partial"] = True
+        path.write_text(json.dumps(data), encoding="utf-8")
+        self.spn.setValue(42)
+        records = []
+
+        class _Catcher(logging.Handler):
+            def emit(self, record):
+                records.append(record.getMessage())
+
+        handler = _Catcher(level=logging.WARNING)
+        self.mgr.logger.addHandler(handler)
+        try:
+            self.mgr.load("detail")
+        finally:
+            self.mgr.logger.removeHandler(handler)
+        self.assertEqual(records, [])
+        self.assertEqual(self.spn.value(), 42)
 
     def test_unsaveable_widget_is_not_reported_as_uncovered(self):
         """A managed widget ``save`` drops must never count as schema drift.

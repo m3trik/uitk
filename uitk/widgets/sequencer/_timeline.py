@@ -1118,17 +1118,15 @@ class TimelineView(QtWidgets.QGraphicsView):
         this frame", which is what the badge shows and what a double-click on
         it should let you set.
         """
-        ph = self._scene.playhead
-        value, ok = QtWidgets.QInputDialog.getDouble(
-            self.parent_sequencer,
+        from uitk.widgets.input_dialog import InputDialog
+
+        value = InputDialog.for_number(
             "Go to Frame",
             "Frame:",
-            float(ph.time),
-            -1e6,
-            1e6,
-            2,
-        )
-        if not ok:
+            float(self._scene.playhead.time),
+            self.parent_sequencer,
+        ).ask()
+        if value is None:
             return
         # ``_move_playhead`` is the widget's set-and-emit for a USER-initiated
         # move (the transport buttons and a host's navigation all go through it),
@@ -1257,14 +1255,16 @@ class TimelineView(QtWidgets.QGraphicsView):
         sq = self.parent_sequencer
 
         def _add_marker():
-            note, ok = QtWidgets.QInputDialog.getText(
-                sq,
-                "Marker Note",
+            from uitk.widgets.input_dialog import InputDialog
+
+            note = InputDialog.for_text(
+                f"Add Marker at {int(t)}",
                 "Note:",
-                QtWidgets.QLineEdit.Normal,
-                "",
-            )
-            if ok:
+                parent=sq,
+                placeholder="Optional",
+                validate=lambda text: True,  # a marker needs no note
+            ).ask()
+            if note is not None:
                 mid = sq.add_marker(t, note=note)
                 sq.marker_added.emit(mid, t)
 

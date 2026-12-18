@@ -86,20 +86,21 @@ class Parameters(_ParametersInternal):
         What format a hand-off is written in is a property of hand-off bridges
         in general, not of any one target app, so the spec lives here -- one
         label, one vocabulary, one tooltip across every bridge and both DCCs.
-        The vocabulary is pythontk's :data:`~pythontk.core_utils.handoff.app_handoff.CARRIER_EXTENSIONS`
-        verbatim: the engine refuses any other spelling before it exports, so
-        the panel offers exactly what the engine accepts. A bridge whose target
-        reads only FBX simply does not register the spec (its engine declares
-        ``carriers = ("fbx",)``) -- the panel shows no choice rather than a
-        choice the send would refuse.
+        Each choice is a carrier of pythontk's vocabulary
+        (:data:`~pythontk.core_utils.handoff.app_handoff.CARRIER_EXTENSIONS`),
+        in its order: the engine refuses any other spelling before it exports.
+        It offers the carriers a person chooses between. A bridge with one
+        carrier does not register the spec (its engine declares
+        ``carriers = ("fbx",)``, or a transfer that writes the other app's own
+        scene file) --
+        the panel shows no choice rather than a choice the send would refuse.
 
         Default ``fbx``: the shipped route on every bridge. USD is the opt-in
         parallel -- materials travel natively as UsdPreviewSurface and the
         scene graph arrives typed, but the format has no equivalent of Maya's
-        shared-shape / Blender's linked-duplicate instancing, so a structural
-        hand-off refuses an instanced selection on it rather than silently
-        flattening the scene (the regression that reverted a USD default
-        once). Order is append-only: combos persist by INDEX.
+        shared-shape / Blender's linked-duplicate instancing, so it leaves
+        as separate meshes: right for a bake or a paint target, never for a
+        scene another DCC edits. Order is append-only: combos persist by INDEX.
 
         Unlike :meth:`scope_spec`, *section* defaults to EMPTY (no divider): a
         titled separator claims every following spec until the next section,
@@ -122,11 +123,8 @@ class Parameters(_ParametersInternal):
             tooltip=(
                 "Which interchange format the selection leaves as:\n"
                 "• FBX: the shipped default; carries instancing natively.\n"
-                "• USD: opt-in. Materials travel as UsdPreviewSurface (no\n"
-                "  texture-manifest rebuild needed), groups/locators arrive as\n"
-                "  typed Xform prims. Instanced / linked-duplicate selections\n"
-                "  are REFUSED on a scene hand-off rather than flattened:\n"
-                "  send those via FBX."
+                "• USD: opt-in. Materials travel as UsdPreviewSurface, and each\n"
+                "  instance or linked duplicate leaves as a mesh of its own."
             ),
         )
 

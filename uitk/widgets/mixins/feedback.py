@@ -44,9 +44,8 @@ class FeedbackMixin:
     #: Auto-dismiss timeout for the popup, in seconds.
     _feedback_timeout: int = 1
 
-    #: StyleSheet theme name. Falls back to whichever theme is active on
-    #: the host's ancestry if available; explicit ``None`` skips theme
-    #: registration entirely (popup falls back to its inline defaults).
+    #: The StyleSheet theme the popup wears; ``None`` leaves it to be styled
+    #: by the host.
     _feedback_theme: Optional[str] = "dark"
 
     def show_feedback(self, html_text: str) -> None:
@@ -66,20 +65,8 @@ class FeedbackMixin:
         # has finished registering.
         from uitk.widgets.messageBox import MessageBox
 
-        box = MessageBox(self, timeout=self._feedback_timeout)
-        self._register_feedback_theme(box)
+        box = MessageBox(
+            self, timeout=self._feedback_timeout, theme=self._feedback_theme
+        )
         self._feedback_box = box
         return box
-
-    def _register_feedback_theme(self, box: QtWidgets.QWidget) -> None:
-        """Register *box* with the StyleSheet engine so it picks up uitk theme tokens."""
-        theme = self._feedback_theme
-        if theme is None:
-            return
-        # Import locally so the mixin can be used in environments where
-        # the full style engine isn't desired (e.g. minimal headless setups).
-        try:
-            from uitk.themes.style_sheet import StyleSheet
-        except Exception:  # noqa: BLE001 — style engine optional at this layer.
-            return
-        StyleSheet(box).set(theme=theme)

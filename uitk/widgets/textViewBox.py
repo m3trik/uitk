@@ -331,9 +331,7 @@ class TextViewBox(WindowPanel):
         viewer content does not benefit from MessageBox's larger
         default.
         """
-        s = RichTextFormatter.format(
-            string, align=self.align, font_color=fontColor, font_size=fontSize
-        )
+        s = self._format(string, fontColor, fontSize)
         self.text_edit.setHtml(s)
 
         bg_css = RichTextFormatter.resolve_background(background)
@@ -342,6 +340,18 @@ class TextViewBox(WindowPanel):
         else:
             self.text_edit.setStyleSheet("")
 
+    def _format(self, string: str, color: str, size) -> str:
+        """*string* as the body's HTML, its links in the theme's color."""
+        from uitk.themes.style_sheet import StyleSheet
+
+        return RichTextFormatter.format(
+            string,
+            align=self.align,
+            font_color=color,
+            font_size=size,
+            link_color=StyleSheet.link_color(self),
+        )
+
     def append_text(
         self,
         string: str,
@@ -349,10 +359,7 @@ class TextViewBox(WindowPanel):
         fontSize=None,
     ) -> None:
         """Append a paragraph without clearing existing content."""
-        s = RichTextFormatter.format(
-            string, align=self.align, font_color=fontColor, font_size=fontSize
-        )
-        self.text_edit.append(s)
+        self.text_edit.append(self._format(string, fontColor, fontSize))
         bar = self.text_edit.verticalScrollBar()
         if bar:
             bar.setValue(bar.maximum())

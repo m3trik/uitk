@@ -380,6 +380,46 @@ class TestShowWhen(_Base):
         chk.setChecked(True)
         self.assertFalse(spin.isHidden(), "and the rule can still bring it back")
 
+    def test_a_menu_closes_over_the_rows_a_rule_hides(self):
+        """An option box kept its height when a format hid its settings: the rows left
+        a hole above the buttons, and a menu opened without them cut them off when they
+        came back."""
+        from uitk.widgets.menu import Menu
+
+        anchor = self._add(QtWidgets.QPushButton, "tb000")
+        self.ui.show()
+        menu = self.track_widget(Menu(parent=anchor))
+        master = menu.add("QCheckBox", setObjectName="chk_master", setChecked=True)
+        for i in range(6):
+            menu.add("QCheckBox", setObjectName=f"chk00{i}", setText=f"Row {i}")
+        self.sb.show_when(menu, "chk000-5", master)
+        menu.show_as_popup(anchor_widget=anchor, position="bottom")
+        self._drain()
+        full = menu.height()
+        master.setChecked(False)
+        self._drain()
+        closed = menu.height()
+        self.assertLess(closed, full)
+        menu.hide()
+        menu.show_as_popup(anchor_widget=anchor, position="bottom")
+        self.assertEqual(menu.height(), closed, "as tall as one opened without them")
+        master.setChecked(True)
+        self._drain()
+        self.assertEqual(menu.height(), full)
+
+    def test_a_panel_window_keeps_the_height_its_user_gave_it(self):
+        chk = self._add(QtWidgets.QCheckBox, "chk_master", setChecked=True)
+        self._add(QtWidgets.QTextEdit, "txt_log")
+        self._add(QtWidgets.QSpinBox, "s_dep")
+        self.sb.show_when(self.ui, "s_dep", "chk_master")
+        self.ui.show()
+        self.ui.resize(self.ui.width(), 700)
+        self._drain()
+        height = self.ui.height()
+        chk.setChecked(False)
+        self._drain()
+        self.assertEqual(self.ui.height(), height)
+
     def test_a_plain_target_does_not_search_the_ui_for_a_host(self):
         """Asking each ancestor for ``fields`` reached the MainWindow, whose
         ``__getattr__`` answers an unknown name with a whole-UI ``findChild``
@@ -990,6 +1030,147 @@ class TestAWidgetThatNamesItsOwnValue(_Base):
         )
         chk.setChecked(True)
         self.assertEqual(scripts.state_value(), ["a", "b"])
+
+
+class TestCheckFields(_Base):
+    """``check_fields`` -- the family's fourth rule: mark the fields a set of
+    rules refuses, each with its reason, while the person edits.
+
+    The shape it exists for is LOD Groups' Create page: a list of limits holds
+    one value per level another field states, so editing either can put the
+    other out of step, and the one out of step is the one to mark.
+    """
+
+    LIMITS_TIP = "Max deviation per level."
+
+    def _form(self, count="3", limits="1, 2, 3"):
+        count_field = self._add(QtWidgets.QLineEdit, "txt_count")
+        count_field.setText(count)
+        limits_field = self._add(QtWidgets.QLineEdit, "txt_limits")
+        limits_field.setText(limits)
+        limits_field.setToolTip(self.LIMITS_TIP)
+        return count_field, limits_field
+
+    @staticmethod
+    def _rules():
+        import pythontk as ptk
+
+        def numbers(text):
+            try:
+                return [float(part) for part in str(text or "").split(",") if part.strip()]
+            except ValueError:
+                raise ValueError(f"Not a number list: {text!r}.")
+
+        def in_step(count, limits):
+            if len(limits) not in (1, int(count)):
+                raise ValueError(f"{len(limits)} limits for {int(count)} levels.")
+
+        return (
+            ptk.FieldRules()
+            .field("count", int)
+            .field("limits", numbers)
+            .rule(("count", "limits"), in_step, blames="limits")
+        )
+
+    def _wire(self, debounce_ms=0, **fields):
+        fields = fields or {"count": "txt_count", "limits": "txt_limits"}
+        return self.sb.check_fields(
+            self.ui, fields, self._rules().problems, debounce_ms=debounce_ms
+        )
+
+    def test_values_in_step_mark_nothing_at_wire_time(self):
+        count, limits = self._form()
+        self._wire()
+        self.assertIsNone(limits.property("actionState"))
+        self.assertIsNone(count.property("actionState"))
+        self.assertEqual(limits.toolTip(), self.LIMITS_TIP)
+
+    def test_editing_one_field_marks_the_other_it_puts_out_of_step(self):
+        count, limits = self._form()
+        self._wire()
+        count.setText("4")
+        self.assertEqual(limits.property("actionState"), "invalid")
+        self.assertIsNone(count.property("actionState"), "only the blamed field")
+        self.assertIn("3 limits for 4 levels.", limits.toolTip())
+        self.assertIn(self.LIMITS_TIP, limits.toolTip(), "its own help stays")
+
+    def test_the_mark_clears_and_the_own_tooltip_returns_once_in_step(self):
+        count, limits = self._form()
+        self._wire()
+        count.setText("4")
+        limits.setText("1, 2, 3, 4")
+        self.assertIsNone(limits.property("actionState"))
+        self.assertEqual(limits.toolTip(), self.LIMITS_TIP)
+
+    def test_a_field_refused_alone_is_marked_with_its_own_reason(self):
+        count, limits = self._form()
+        self._wire()
+        limits.setText("1, x")
+        self.assertEqual(limits.property("actionState"), "invalid")
+        self.assertIn("Not a number list", limits.toolTip())
+
+    def test_values_out_of_step_at_wire_time_are_marked_at_once(self):
+        _count, limits = self._form(limits="1, 2")
+        self._wire()
+        self.assertEqual(limits.property("actionState"), "invalid")
+
+    def test_a_mark_waits_for_the_typing_to_pause_and_a_clear_does_not(self):
+        count, limits = self._form()
+        self._wire(debounce_ms=40)
+        count.setText("4")
+        self.assertIsNone(
+            limits.property("actionState"), "no red flash mid-typing"
+        )
+        QtCore.QThread.msleep(60)
+        self._drain()
+        self.assertEqual(limits.property("actionState"), "invalid")
+        count.setText("3")
+        self.assertIsNone(limits.property("actionState"), "a fix shows at once")
+
+    def test_an_expectation_passed_in_is_read_at_check_time(self):
+        """A value no widget holds (the levels a group already has) is passed as
+        a callable; a change to it is announced by ``refresh_dependencies``."""
+        _count, limits = self._form()
+        levels = {"count": 3}
+        self._wire(count=lambda: levels["count"], limits="txt_limits")
+        self.assertIsNone(limits.property("actionState"))
+        levels["count"] = 5
+        self.sb.refresh_dependencies(self.ui)
+        self.assertEqual(limits.property("actionState"), "invalid")
+
+    def test_wiring_the_same_fields_twice_is_one_rule(self):
+        self._form()
+        first = self._wire()
+        second = self._wire()
+        self.assertIs(first, second)
+
+    def test_a_field_registered_later_is_checked_when_it_arrives(self):
+        limits = self._add(QtWidgets.QLineEdit, "txt_limits")
+        limits.setText("1, 2")
+        self._wire()
+        self.assertIsNone(limits.property("actionState"), "holds while one is missing")
+        count = self._add(QtWidgets.QLineEdit, "txt_count")
+        count.setText("3")
+        self._drain()
+        self.assertEqual(limits.property("actionState"), "invalid")
+
+    def test_a_check_that_breaks_leaves_the_marks_as_they_are(self):
+        _count, limits = self._form(limits="1, 2")
+        calls = []
+
+        def problems(values):
+            calls.append(values)
+            if len(calls) > 1:
+                raise RuntimeError("a bug in the rules")
+            return {"limits": "Out of step."}
+
+        self.sb.check_fields(
+            self.ui, {"count": "txt_count", "limits": "txt_limits"}, problems,
+            debounce_ms=0,
+        )
+        self.assertEqual(limits.property("actionState"), "invalid")
+        limits.setText("1, 2, 3")
+        self.assertEqual(limits.property("actionState"), "invalid")
 
 
 class TestConnectMulti(_Base):

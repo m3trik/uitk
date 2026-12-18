@@ -118,8 +118,41 @@ class TestSpinBoxCustomDisplay(QtBaseTestCase):
 
         self.assertEqual(sb.textFromValue(-1), "Auto")
 
+    def test_every_digit_of_a_value_is_shown(self):
+        """``:g`` keeps six digits: 12345.67 read 12345.7, and Enter on the
+        field then SAVED 12345.7. Both fields, both kept their short forms."""
+        from uitk.widgets.doubleSpinBox import DoubleSpinBox
+        from uitk.widgets.spinBox import SpinBox
+
+        for cls in (SpinBox, DoubleSpinBox):
+            field = self.track_widget(cls())
+            field.setDecimals(2)
+            field.setRange(-1e7, 1e7)
+            for value, text in (
+                (12345.67, "12345.67"),
+                (1234567.5, "1234567.5"),
+                (-123456.25, "-123456.25"),
+                (1.5, "1.5"),
+                (100.0, "100"),
+            ):
+                with self.subTest(cls=cls.__name__, value=value):
+                    field.setValue(value)
+                    self.assertEqual(field.text(), text)
+                    field.interpretText()  # what Enter and a lost focus do
+                    self.assertEqual(field.value(), value)
+
+    def test_an_unbounded_range_does_not_widen_the_field(self):
+        """The range's ends size the field: spelled out, the largest float is
+        309 digits."""
+        import sys
+
+        from uitk.widgets.doubleSpinBox import DoubleSpinBox
+
+        field = self.track_widget(DoubleSpinBox())
+        self.assertLess(len(field.textFromValue(sys.float_info.max)), 15)
+
     def test_text_from_value_formats_normal_values(self):
-        """Should use ':g' formatting for non-mapped values."""
+        """Drops trailing zeros for non-mapped values."""
         from uitk.widgets.spinBox import SpinBox
 
         sb = self.track_widget(SpinBox())

@@ -17,6 +17,6 @@ background tasks, cancel.
   and a live preview bound to a panel.
 - ``WindowAutoHide``, ``WindowHeight``, ``ResetGesture``: a floating window that hides once left, a window
   that follows its content's height, and the click grammar of Restore Defaults.
-- ``RegistryManager``, ``OptionalPackageManager``, ``HostExitGuard``: the file registries the Switchboard
-  discovers from, optional packages provisioned for this session, and a host's clean exit.
+- ``RegistryManager``, ``OptionalPackageManager``, ``ToolOffer``, ``HostExitGuard``: the file registries the
+  Switchboard discovers from, optional packages and programs provisioned on demand, and a host's clean exit.
 """

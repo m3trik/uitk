@@ -312,6 +312,27 @@ class TestLinkifyRender(QtBaseTestCase):
         self.assertEqual(anchors, {url})
 
 
+class TestLinkColor(BaseTestCase):
+    """Qt colors a link from the application's palette as it parses the HTML;
+    only a color in the markup changes it."""
+
+    def test_a_link_takes_the_color_given(self):
+        out = RichTextFormatter.format("See https://example.com", link_color="#82aad2")
+        self.assertIn('<a style="color:#82aad2;" href="https://example.com">', out)
+
+    def test_a_link_with_its_own_style_keeps_it(self):
+        own = '<a href="x" style="color:#fff">x</a>'
+        self.assertEqual(RichTextFormatter.color_links(own, "#82aad2"), own)
+
+    def test_only_anchors_are_touched(self):
+        other = "<abbr title='a'>a</abbr> <address>b</address>"
+        self.assertEqual(RichTextFormatter.color_links(other, "#82aad2"), other)
+
+    def test_no_color_leaves_links_to_qt(self):
+        out = RichTextFormatter.format("See https://example.com")
+        self.assertIn('<a href="https://example.com">', out)
+
+
 class TestPaletteOverride(BaseTestCase):
     """Subclasses retheme via class attrs without touching transform logic."""
 

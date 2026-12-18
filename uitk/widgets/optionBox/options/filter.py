@@ -59,7 +59,7 @@ class FilterOption(BinaryToggleOption):
 
     A *leaf* sibling of :class:`ToggleOption` / :class:`DisableOption` on the
     shared :class:`BinaryToggleOption` base — the on/off button *is* a binary
-    toggle (filter icon, dimmed-red when off). On top of the toggle it wires the
+    toggle (filter icon, in the check color when on and the off color when off). On top of the toggle it wires the
     wrapped text field's persistence and, optionally, a scope-cycle button.
 
     Persistence is intentionally routed through the caller-provided ``settings``

@@ -39,7 +39,7 @@ A subclass **must** set or implement:
 - `PRESETS_ROOT` — per-bridge preset storage root (required unless `make_preset_store` returns a store; then presets are semantic and `PRESETS_ROOT` is unused).
 - `params_module` (class attr or property) — the bridge's registry: a `ParamRegistry` subclass (or any namespace exposing `PARAMS` and `referenced_keys`, optionally `SUPERSESSIONS`; see [Value formatters](#value-formatters-and-the-params-module)).
 - `template_dir` (class attr or property) — the per-bridge template directory.
-- `make_bridge()` — factory returning the transport instance; called once, lazily, via the `bridge` property. The instance must expose `.logger` and `.send(...)`, optionally `.STARTUP_INFO`. In practice this is a `pythontk.ScriptLaunchBridge` subclass (from `pythontk.core_utils.handoff.app_handoff`), whose `send()` runs the shared resolve → preflight → produce → deliver skeleton and inherits `.logger` from `LoggingMixin`. It may return `None` when the engine lives in an optional package the user hasn't installed — the panel still opens (so its own controls can offer the install); the `bridge` property then raises `RuntimeError`, and `peek_bridge()` / `panel_log()` are the never-raising accessors.
+- `make_bridge()` — factory returning the transport instance; called once, lazily, via the `bridge` property. The instance must expose `.logger` and `.send(...)`, optionally `.STARTUP_INFO`. In practice this is a `pythontk.ScriptLaunchBridge` subclass (from `pythontk.core_utils.handoff.script_launch`), whose `send()` runs the shared resolve → preflight → produce → deliver skeleton and inherits `.logger` from `LoggingMixin`. It may return `None` when the engine lives in an optional package the user hasn't installed — the panel still opens (so its own controls can offer the install); the `bridge` property then raises `RuntimeError`, and `peek_bridge()` / `panel_log()` are the never-raising accessors.
 - `list_template_modes()` — `[(stem, mode), ...]` pairs for the combo.
 - `b000()` — the Run action: gather the inputs and hand them to the engine.
 
@@ -71,13 +71,16 @@ Optional overrides:
 
 Init order in `__init__(switchboard)`: Output Dir row (if `REQUIRE_OUTPUT_DIR`) → parameter widgets → `action`-button wiring → preset controls → enablement-refresh wiring → log redirect + `anchorClicked` wiring → `STARTUP_INFO` → docs link (`DOCS_URL`). `cmb000_init` then populates the template combo (and builds its context menu) and fires the first `_on_template_changed`, which shows only the rows the template references, re-applies row enablement, re-points the preset dir (widget-state mode only), and logs the template's description.
 
-A concrete walk-through, from tentacle's DCC Bridge (`slots/tools/dcc_bridge.py`, the hand-off to the other DCC: the Blender Bridge in Maya, the Maya Bridge in Blender): `DccBridgeSlots` subclasses tentacle's `HostBridge` (a thin `ParamPanelSlots` subclass that reaches the host toolkit for the engine, the `SCOPE` resolution and the presets folder), sets `UI_NAME` / `LOG_TAG` / `REQUIRE_OUTPUT_DIR = False`, computes its help (`help_spec()`, naming the target app), names its engine (the host's bridge to the other app, `EnvUtils.foreign_scene_bridge()`: in Maya `mayatk.BlenderBridge`, whose `params_registry()` and `TEMPLATE_DIR` the base serves as `params_module` and `template_dir`), and implements `b000` — which collects the parameter values, resolves the export set from the shared `SCOPE` parameter via `scoped_objects()`, reads the active `(template, mode)` pair via `_selected_template_mode()`, and calls:
+A concrete walk-through, from tentacle's DCC Bridge (`slots/tools/dcc_bridge.py`, the hand-off to the other DCC: the Blender Bridge in Maya, the Maya Bridge in Blender): `DccBridgeSlots` subclasses tentacle's `HostBridge` (a thin `ParamPanelSlots` subclass that reaches the host toolkit for the engine, the `SCOPE` resolution and the presets folder), sets `UI_NAME` / `LOG_TAG` / `REQUIRE_OUTPUT_DIR = False`, computes its help (`help_spec()`, naming the target app), names its engine (the host's bridge to the other app, `EnvUtils.foreign_scene_bridge()`: in Maya `mayatk.BlenderBridge`, whose `params_registry()` and `TEMPLATE_DIR` the base serves as `params_module` and `template_dir`), and implements `b000` — which collects the parameter values, resolves the export set from the shared `SCOPE` parameter via `scoped_objects()`, reads the active `(template, mode)` pair via `_selected_template_mode()`, asks how a rig travels when rig logic moves what is sent (`_with_rig_mode()`: the parameters with `RIG_MODE`, or `None` when the user cancels), and calls:
 
 ```python
 # tentacle/slots/tools/dcc_bridge.py — b000 (abridged)
 params = self.collect_param_values()
 selection = self.scoped_objects(params)   # SCOPE → Maya objects; logs when empty
 template, mode = self._selected_template_mode()
+params = self._with_rig_mode(selection, params)   # asks only where rig logic is found
+if params is None:
+    return                                # Cancel sends nothing
 with self.sb.progress(text=f"Working: Send to {self.target_app} ({template})"):
     self.bridge.send(
         objects=selection, template=template, mode=mode, params=params
@@ -184,7 +187,7 @@ A registry whose rule differs overrides the method and reaches the default throu
 
 **Built-in and your own scripts.** `template_dirs` is the ordered folders a template name resolves in, first match winning; the default is `(template_dir,)`. A panel whose engine keeps a user tier returns the engine's own `template_dirs()`: the person's folder (`ptk.ScriptTemplate.user_dir(app)`, under `UserConfig`) first, then the shipped one (`ScriptTemplate.search_dirs`), so the panel reads the very file the engine runs. With more than one folder, `user_scripts_dir` is the first; the combo shows a script found there in italics, its file in the tooltip (a Refresh keeps the selected script selected), the menu's folder entry becomes **Open My Scripts Folder** (created on first use), and **Copy to My Scripts** (`copy_to_my_scripts()`) copies the selected script there to edit, never over an existing copy. A user script named like a built-in runs in its place. `template_path(template)` and `template_tier(template)` (`"user"` / `"builtin"`) say which file that is.
 
-The typical implementation delegates to the transport: `pythontk.ScriptLaunchBridge.list_template_modes()` lists `*.ext` files in the spec's one template dir (skipping `_`-prefixed stems) and parses each template's top-level `BRIDGE_MODES = (...)` tuple textually — without importing, since pre-substitution templates carry raw `__KEY__` tokens — falling back to `("send_to",)` when absent. An engine with a user tier makes the same call, `ScriptTemplate.list_template_modes(template_dirs, ...)`, over all its folders, a stem listed once.
+The typical implementation delegates to the transport: `pythontk.ScriptLaunchBridge.list_template_modes()` lists `*.ext` files in the spec's one template dir (skipping `_`-prefixed stems) and reads each script's `# Mode:` header line (`pythontk.ScriptTemplate.declared`; a script that states the older `BRIDGE_MODES = (...)` tuple reads the same) as text — without importing, since pre-substitution templates carry raw `__KEY__` tokens — falling back to `("send_to",)` when absent. An engine with a user tier makes the same call, `ScriptTemplate.list_template_modes(template_dirs, ...)`, over all its folders, a stem listed once.
 
 On every combo change, `ParamPanelSlots`:
 
@@ -219,7 +222,7 @@ Every parameter widget's change signal (via `KindFactory.connect_changed`) re-ev
 
 1. **Transport** — subclass `pythontk.ScriptLaunchBridge` (declare a `ScriptLaunchSpec`: app discovery, template dir, launch argv), or any class exposing `.logger` and `.send(...)`.
 2. **Parameters module** — a `PARAMS` dict of `AttributeSpec`s and `class Parameters(ParamRegistry): PARAMS = PARAMS` (snippet above), setting `FORMATTER` when the template language is not Python.
-3. **Templates directory** — one script per template, `__KEY__` tokens for every exposed knob, an optional `BRIDGE_MODES` tuple, and a leading docstring / `--` comment block as its description.
+3. **Templates directory** — one script per template, `__KEY__` tokens for every exposed knob, header lines that say what it is (`# Mode:`, `# Output:`, `# Extension:`, `# Timeout:`, and `# Tool:` where it needs a tool of the transport's `TOOLS` table: `pythontk.ScriptDeclaration`), and a leading docstring / `--` comment block as its description.
 4. **`.ui` file** — provide `header`, `grp_process`, `cmb000`, `b000`, `txt000` (copy an existing bridge panel's layout).
 5. **Slots class** — subclass `ParamPanelSlots` (or a host-flavored base like tentacle's `HostBridge`) and fill in the contract:
 

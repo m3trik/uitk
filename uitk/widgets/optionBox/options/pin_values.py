@@ -20,9 +20,10 @@ class PinValuesOption(_ValueListOption):
     """A pin button: values the user pins, names and restores.
 
     Clicking the button shows the pinned values, alphabetical by name, and a
-    footer to pin the field's current value. A row restores on click; its pin
-    unpins and ✎ names it. The button's glyph is the state: a filled pin while
-    the field's value is pinned, hollow otherwise.
+    footer to pin the field's current value and to restore its default (while
+    it has one). A row restores on click; its pin unpins and ✎ names it. The
+    button's glyph is the state: a filled pin while the field's value is
+    pinned, hollow otherwise.
 
     For a history with pins on top, use ``RecentValuesOption``, its sibling.
 
@@ -50,8 +51,9 @@ class PinValuesOption(_ValueListOption):
         max_pinned=10,
         popup_align="right",
         *,
-        text_align="center",
+        text_align="left",
         display_format="truncate",
+        default_row="auto",
     ):
         """Initialize the pin values option.
 
@@ -64,9 +66,13 @@ class PinValuesOption(_ValueListOption):
             popup_align: ``"right"`` (default) aligns the popup's right edge
                 to the parent window's; ``"left"`` aligns its left edge to the
                 wrapped widget.
-            text_align: ``"center"`` (default), ``"left"`` or ``"right"``.
+            text_align: ``"left"`` (default), ``"center"`` or ``"right"``.
             display_format: How values show (see ``RecentValuesOption``);
                 ``"truncate"`` (default) shows each whole, middle-elided.
+            default_row: When the popup offers **Restore default**:
+                ``"auto"`` (default) while the field has a default that is
+                not blank, ``"always"`` (grayed when it has none), ``"never"``
+                (see ``RecentValuesOption``).
         """
         super().__init__(
             wrapped_widget=wrapped_widget,
@@ -77,6 +83,7 @@ class PinValuesOption(_ValueListOption):
             popup_align=popup_align,
             text_align=text_align,
             pinning=True,
+            default_row=default_row,
         )
         self.value_selected.connect(self.value_restored)
 

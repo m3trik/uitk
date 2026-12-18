@@ -466,9 +466,7 @@ class ExpandableList(QtWidgets.QWidget, AttributesMixin):
         its interaction filter -- goes missing: a release on it no longer
         reads as an item, and its flyout is never collapsed or cleared.
         """
-        box = getattr(widget, "_option_box", None)
-        wrapped = getattr(box, "wrapped_widget", None)
-        return wrapped if wrapped is not None else widget
+        return _LayoutItems.unwrap(widget)
 
     @classmethod
     def _anchor_item(cls, widget):
@@ -1567,6 +1565,8 @@ class ExpandableList(QtWidgets.QWidget, AttributesMixin):
         """Return the recommended size for the widget.
 
         This method calculates the total size of the widgets contained in the layout of the ExpandableList, including margins and spacing.
+        A row hidden on purpose (one a host does not serve) takes no room, as in the layout: counted, its height
+        is spread between the rows that show. A row added and not shown yet is not hidden on purpose.
 
         Returns:
             QtCore.QSize: The recommended size for the widget.
@@ -1575,6 +1575,10 @@ class ExpandableList(QtWidgets.QWidget, AttributesMixin):
         total_width = 0
 
         for widget in _LayoutItems.widgets(self._layout):
+            if widget.isHidden() and widget.testAttribute(
+                QtCore.Qt.WA_WState_ExplicitShowHide
+            ):
+                continue
             total_height += widget.sizeHint().height() + self._layout.spacing()
             total_width = max(total_width, widget.sizeHint().width())
 

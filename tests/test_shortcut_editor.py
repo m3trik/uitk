@@ -9,7 +9,7 @@ import unittest
 import unittest.mock
 from pathlib import Path
 
-from qtpy import QtCore
+from qtpy import QtCore, QtWidgets
 from conftest import QtBaseTestCase, QtWait, setup_qt_application
 from uitk.switchboard import Switchboard
 from uitk.widgets.editors.shortcut_editor.registry_editor import ShortcutEditor
@@ -195,15 +195,31 @@ class TestShortcutEditorPresets(ShortcutEditorRequirements, QtBaseTestCase):
         prompt.assert_not_called()  # modeless — no modal on a scope flip
         setsc.assert_called_once()  # but the toggle was applied
 
+    def _run_prompt(self, conflicts, click):
+        """Drive ``_prompt_conflicts`` with the modal loop stubbed to *click*;
+        return (proceed, {label: (enabled, tooltip)}, box)."""
+        from unittest import mock
+        from uitk.widgets.messageBox import MessageBox
+
+        seen = {}
+
+        def answer(box):
+            seen["box"] = box
+            seen["buttons"] = {
+                button.text().replace("&&", "&"): (button.isEnabled(), button.toolTip())
+                for button in box.buttons()
+            }
+            return click
+
+        with mock.patch.object(MessageBox, "exec_", new=answer):
+            proceed = self.editor._prompt_conflicts("Ctrl+S", "window", conflicts)
+        return proceed, seen["buttons"], seen["box"]
+
     def test_conflict_dialog_offers_host_clear_when_editable(self):
         """A host conflict carrying a clear_action gets an 'Assign & free
         <label> binding' button; clicking it runs the host's clear and proceeds.
         """
-        from unittest import mock
-        from uitk.widgets.editors.shortcut_editor.registry_editor import (
-            CollisionConflict,
-        )
-        import uitk.widgets.editors.shortcut_editor.registry_editor as he
+        from uitk import CollisionConflict
 
         cleared = []
         conf = CollisionConflict(
@@ -213,32 +229,17 @@ class TestShortcutEditorPresets(ShortcutEditorRequirements, QtBaseTestCase):
             clear_action=lambda: cleared.append("maya"),
             label="Maya",
         )
-        buttons = {}
-        box = mock.MagicMock()
-        box.addButton.side_effect = lambda *a, **k: buttons.setdefault(
-            a[0], mock.Mock()
-        )
-        box.clickedButton.side_effect = lambda: buttons.get(
-            "Assign && free Maya binding"
-        )
-        MB = mock.MagicMock(return_value=box)
-        MB.Cancel, MB.Warning, MB.AcceptRole = "CANCEL", "WARN", "ACCEPT"
-        with mock.patch.object(he.QtWidgets, "QMessageBox", MB):
-            proceed = self.editor._prompt_conflicts("Ctrl+S", "window", [conf])
+        proceed, buttons, _box = self._run_prompt([conf], "Assign & free Maya binding")
         self.assertTrue(proceed)
         self.assertEqual(cleared, ["maya"])
-        self.assertIn("Assign && free Maya binding", buttons)
+        self.assertIn("Assign & free Maya binding", buttons)
 
     def test_conflict_dialog_disables_host_clear_when_blocked(self):
         """A host conflict with no clear_action but a ``clear_blocked`` reason (a
         locked hotkey set) shows the option disabled, with that reason as its
         tooltip, rather than absent -- and clears nothing on 'Assign anyway'.
         """
-        from unittest import mock
-        from uitk.widgets.editors.shortcut_editor.registry_editor import (
-            CollisionConflict,
-        )
-        import uitk.widgets.editors.shortcut_editor.registry_editor as he
+        from uitk import CollisionConflict
 
         reason = "Switch to a custom hotkey set to clear its binding."
         conf = CollisionConflict(
@@ -248,38 +249,9 @@ class TestShortcutEditorPresets(ShortcutEditorRequirements, QtBaseTestCase):
             label="Maya",
             clear_blocked=reason,
         )
-        buttons = {}
-        box = mock.MagicMock()
-        box.addButton.side_effect = lambda *a, **k: buttons.setdefault(
-            a[0], mock.Mock()
-        )
-        box.clickedButton.side_effect = lambda: buttons.get("Assign anyway")
-        MB = mock.MagicMock(return_value=box)
-        MB.Cancel, MB.Warning, MB.AcceptRole = "CANCEL", "WARN", "ACCEPT"
-        with mock.patch.object(he.QtWidgets, "QMessageBox", MB):
-            proceed = self.editor._prompt_conflicts("Ctrl+S", "window", [conf])
+        proceed, buttons, _box = self._run_prompt([conf], "Assign anyway")
         self.assertTrue(proceed)
-        locked = buttons.get("Free Maya binding (locked)")
-        self.assertIsNotNone(locked, "locked host button should be present")
-        locked.setEnabled.assert_called_with(False)
-        locked.setToolTip.assert_called_with(reason)
-
-    def _run_prompt(self, conflicts, click):
-        """Drive ``_prompt_conflicts`` with a mocked box; return (proceed, buttons)."""
-        from unittest import mock
-        import uitk.widgets.editors.shortcut_editor.registry_editor as he
-
-        buttons = {}
-        box = mock.MagicMock()
-        box.addButton.side_effect = lambda *a, **k: buttons.setdefault(
-            a[0], mock.Mock()
-        )
-        box.clickedButton.side_effect = lambda: buttons.get(click)
-        MB = mock.MagicMock(return_value=box)
-        MB.Cancel, MB.Warning, MB.AcceptRole = "CANCEL", "WARN", "ACCEPT"
-        with mock.patch.object(he.QtWidgets, "QMessageBox", MB):
-            proceed = self.editor._prompt_conflicts("Ctrl+S", "window", conflicts)
-        return proceed, buttons
+        self.assertEqual(buttons["Free Maya binding (locked)"], (False, reason))
 
     def test_conflict_dialog_names_no_host(self):
         """The dialog is host-agnostic: any checker's conflict gets the free
@@ -297,25 +269,58 @@ class TestShortcutEditorPresets(ShortcutEditorRequirements, QtBaseTestCase):
         dup = CollisionConflict(
             "uitk", "dup", breaks_binding=True, clear_action=lambda: cleared.append("dup")
         )
-        proceed, buttons = self._run_prompt(
-            [dup, host], "Assign && free Blender binding"
+        proceed, buttons, _box = self._run_prompt(
+            [dup, host], "Assign & free Blender binding"
         )
         self.assertTrue(proceed)
         self.assertEqual(sorted(cleared), ["dup", "host"])
         self.assertFalse(any("Maya" in text for text in buttons))
 
     def test_conflict_without_clear_or_reason_only_coexists(self):
-        """A conflict that can neither be cleared nor explains why (a
-        non-clearable command) offers no free option at all -- it is listed
-        under 'May fire alongside' only."""
+        """A conflict that can neither be cleared nor explains why (a host
+        checker's record with no clear action) offers no free option at all --
+        it is listed under 'May fire alongside' only."""
         from uitk import CollisionConflict
 
         conf = CollisionConflict("uitk", "command:activate (App)")
-        proceed, buttons = self._run_prompt([conf], "Assign anyway")
+        proceed, buttons, _box = self._run_prompt([conf], "Assign anyway")
         self.assertTrue(proceed)
-        self.assertEqual(
-            sorted(buttons), sorted(["Assign anyway", "CANCEL"])
-        )
+        self.assertEqual(sorted(buttons), sorted(["Assign anyway", "Cancel"]))
+
+    def test_a_declined_or_dismissed_conflict_changes_nothing(self):
+        """Cancel and no answer at all alike: neither assigns, neither clears."""
+        from uitk import CollisionConflict
+
+        for answer in ("Cancel", None):
+            with self.subTest(answer=answer):
+                cleared = []
+                dup = CollisionConflict(
+                    "uitk",
+                    "dup",
+                    breaks_binding=True,
+                    clear_action=lambda: cleared.append("dup"),
+                )
+                self.assertFalse(self._run_prompt([dup], answer)[0])
+                self.assertEqual(cleared, [])
+
+    def test_the_conflicts_are_named_as_written(self):
+        """A binding's own words are text: ``<None>`` in one vanished as markup."""
+        from uitk import CollisionConflict
+
+        conf = CollisionConflict("uitk", "Save <None>")
+        _proceed, _buttons, box = self._run_prompt([conf], "Cancel")
+        self.assertIn("Save &lt;None&gt;", box.text())
+
+    def test_the_protected_shortcut_question_is_safe_by_default(self):
+        """Enter and Esc alike leave the shortcut as it was."""
+        from unittest import mock
+
+        box = "uitk.widgets.editors.shortcut_editor.registry_editor.MessageBox"
+        with mock.patch(box) as made:
+            made.return_value.exec_.return_value = None
+            self.assertFalse(self.editor._confirm("Protected", "Keeps <menu> open."))
+        self.assertIn("Keeps &lt;menu&gt; open.", made.return_value.setText.call_args.args[0])
+        made.return_value.set_default_button.assert_called_once_with("No")
 
     def test_label_defaults_to_the_source(self):
         from uitk import CollisionConflict
@@ -327,30 +332,19 @@ class TestShortcutEditorPresets(ShortcutEditorRequirements, QtBaseTestCase):
         )
 
     def test_conflict_dialog_releases_message_box(self):
-        """The conflict QMessageBox is parented to the editor, so it must be
-        released with deleteLater() after use — otherwise every prompt leaves a
-        hidden child attached to the editor for the life of the window.
+        """The conflict box is parented to the editor, so it must be released
+        after use — otherwise every prompt leaves a hidden child attached to
+        the editor for the life of the window.
         """
-        from unittest import mock
-        from uitk.widgets.editors.shortcut_editor.registry_editor import (
-            CollisionConflict,
-        )
-        import uitk.widgets.editors.shortcut_editor.registry_editor as he
+        from uitk import CollisionConflict
+        from uitk.widgets.messageBox import MessageBox
 
         conf = CollisionConflict(
             "uitk", "dup", breaks_binding=True, clear_action=lambda: None
         )
-        buttons = {}
-        box = mock.MagicMock()
-        box.addButton.side_effect = lambda *a, **k: buttons.setdefault(
-            a[0], mock.Mock()
-        )
-        box.clickedButton.side_effect = lambda: buttons.get("Assign anyway")
-        MB = mock.MagicMock(return_value=box)
-        MB.Cancel, MB.Warning, MB.AcceptRole = "CANCEL", "WARN", "ACCEPT"
-        with mock.patch.object(he.QtWidgets, "QMessageBox", MB):
-            self.editor._prompt_conflicts("Ctrl+S", "window", [conf])
-        box.deleteLater.assert_called_once()
+        self._run_prompt([conf], "Assign anyway")
+        QtWidgets.QApplication.sendPostedEvents(None, QtCore.QEvent.DeferredDelete)
+        self.assertEqual(self.editor.findChildren(MessageBox), [])
 
     def test_import_applies_shortcuts(self):
         """import_shortcuts should call set_user_shortcut for each entry."""
@@ -857,9 +851,10 @@ class TestShortcutEditorFilter(ShortcutEditorRequirements, QtBaseTestCase):
 
     def tearDown(self):
         if getattr(self, "editor", None):
-            # Don't let the 'show all' view mode persist into other tests via
-            # the process-wide sandboxed QSettings.
+            # Don't let the 'show all' view mode or the filter persist into other
+            # tests via the process-wide sandboxed QSettings.
             self.editor._settings.setValue("show_all", False)
+            self.editor.le_filter.setText("")
             self.editor.close()
         if getattr(self, "ui", None):
             self.ui.close()
@@ -1591,9 +1586,8 @@ class TestShortcutEditorHideEmptyUis(ShortcutEditorRequirements, QtBaseTestCase)
             self.assertEqual(self.editor.table.rowCount(), 1, "one message row")
             self.assertIn("Hide empty UIs", self.editor.table.item(0, 0).text())
 
-    def test_focused_launch_has_no_toggle(self):
-        """A focused launch pins one view, so the option-box show-all toggle and
-        this combo filter are both skipped."""
+    def test_focused_launch_has_no_combo_filter(self):
+        """A focused launch pins one view, so this combo filter is skipped."""
         self.editor._settings.setValue("hide_empty_uis", True)  # persisted on
         editor = self.track_widget(
             ShortcutEditor(self.sb, parent=None, focus="commands")
@@ -1604,6 +1598,79 @@ class TestShortcutEditorHideEmptyUis(ShortcutEditorRequirements, QtBaseTestCase)
             "a focused launch must not inherit a filter it has no control to undo",
         )
         editor.close()
+
+
+class TestFocusedLaunchShowsEverything(QtBaseTestCase):
+    """A focused launch offers, by default, a toggle that lists every shortcut."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        from uitk import examples
+
+        cls.example_module = examples
+
+    def setUp(self):
+        super().setUp()
+        self.sb = Switchboard(ui_source=self.example_module, slot_source=ExampleSlots)
+        self.sb.settings.branch("shortcut_editor").setValue("show_all", False)
+        self.editor = self.track_widget(
+            ShortcutEditor(self.sb, parent=None, focus="commands")
+        )
+
+    def _toggle(self, editor=None):
+        from uitk.widgets.optionBox.options.toggle import ToggleOption
+
+        return (editor or self.editor).cmb_ui.option_box.find_option(ToggleOption)
+
+    def _commands(self):
+        return len(self.sb.get_command_registry())
+
+    def test_it_opens_focused_with_the_toggle_on(self):
+        self.assertIsNotNone(self._toggle())
+        self.assertTrue(self._toggle().is_on)
+        self.assertFalse(self.editor._show_all)
+        for col in (self.editor.COL_SCOPE, self.editor.COL_DESCRIPTION, self.editor.COL_UI):
+            self.assertTrue(self.editor.table.isColumnHidden(col), col)
+
+    def test_toggling_off_lists_every_shortcut_with_every_column(self):
+        self._toggle().set_on(False)
+        self.assertTrue(self.editor._show_all)
+        self.assertGreater(self.editor.table.rowCount(), self._commands())
+        for col in (self.editor.COL_SCOPE, self.editor.COL_DESCRIPTION, self.editor.COL_UI):
+            self.assertFalse(self.editor.table.isColumnHidden(col), col)
+
+    def test_toggling_back_refocuses(self):
+        self._toggle().set_on(False)
+        self._toggle().set_on(True)
+        self.assertFalse(self.editor._show_all)
+        self.assertEqual(self.editor.table.rowCount(), len(
+            [e for e in self.sb.get_command_registry() if not e.get("hidden")]
+        ))
+        for col in (self.editor.COL_SCOPE, self.editor.COL_DESCRIPTION, self.editor.COL_UI):
+            self.assertTrue(self.editor.table.isColumnHidden(col), col)
+
+    def test_the_full_editors_choice_is_untouched(self):
+        # The focused launch's toggle is its own: the full editor's persisted
+        # show-all preference is not written.
+        self._toggle().set_on(False)
+        self.assertFalse(
+            bool(self.sb.settings.branch("shortcut_editor").value("show_all", False))
+        )
+
+    def test_reopening_refocuses(self):
+        self.editor.show()
+        self._toggle().set_on(False)
+        self.editor.hide()
+        self.editor.show()
+        self.assertFalse(self.editor._show_all)
+        self.assertTrue(self._toggle().is_on)
+
+    def test_a_caller_can_leave_the_toggle_out(self):
+        editor = self.track_widget(
+            ShortcutEditor(self.sb, parent=None, focus="commands", show_all_toggle=False)
+        )
+        self.assertIsNone(self._toggle(editor))
 
 
 class TestHideBoundMenuItemsToggle(ShortcutEditorRequirements, QtBaseTestCase):

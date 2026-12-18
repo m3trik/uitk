@@ -10,6 +10,20 @@ from uitk.managers.value_manager import ValueManager
 from uitk.managers.window_height import WindowHeight
 
 
+class _ShowWatch(QtCore.QObject):
+    """Calls back each time the widget it is installed on shows."""
+
+    def __init__(self, widget, on_show: Callable[[], None]):
+        super().__init__(widget)
+        self._on_show = on_show
+        widget.installEventFilter(self)
+
+    def eventFilter(self, watched, event) -> bool:
+        if event.type() == QtCore.QEvent.Show:
+            self._on_show()
+        return False
+
+
 class FieldVisibility:
     """The fields a container shows, as named modes over one keyed registry.
 
@@ -69,8 +83,9 @@ class FieldVisibility:
                 to the next turn of the event loop, because a container asked
                 to re-measure while it is still hiding children measures the
                 layout it is leaving. The FIRST application never fits: that
-                one runs while the tool is still building, and the host has
-                not been shown to have a size worth correcting.
+                one runs while the tool is still building (a ``*_init`` hook,
+                or the first-show wiring: ``MainWindow.run_when_ready``), and
+                the host's first show sizes it after both.
             on_change: Called with the new mode name (``None`` for a set
                 applied by :meth:`show`) once the fields have settled.
             own_heights: Give each named mode a window height of its own
@@ -168,13 +183,34 @@ class FieldVisibility:
         ``currentText``, because both spellings are in use: a combo carrying
         ``(label, value)`` pairs states its value as data, one carrying plain
         labels states it as text.
+
+        The picker is read again each time it shows, and its entry applied
+        if another mode stands: a saved entry is restored with the picker's
+        signals blocked (a menu's items are, after this binding), and the
+        fields would otherwise stand for the entry before it until the next
+        change. A set applied by :meth:`show` is left as it is.
         """
         signal = getattr(picker, "state_signal", None) or "currentIndexChanged"
         getattr(picker, signal).connect(lambda *_: self._from(picker))
+        if isinstance(picker, QtCore.QObject):
+            _ShowWatch(picker, lambda: self._resync(picker))
         self._from(picker)
         return self
 
+    def _resync(self, picker) -> None:
+        """Apply the picker's entry where another named mode stands."""
+        if self._mode is None:
+            return
+        picked = self._picked(picker)
+        if picked != self._mode:
+            self.mode = picked
+
     def _from(self, picker) -> None:
+        self.mode = self._picked(picker)
+
+    @staticmethod
+    def _picked(picker):
+        """The mode *picker*'s entry names (see :meth:`bind`)."""
         own = callable(getattr(picker, "state_value", None))
         data = picker.state_value() if own else ValueManager.combo_value(picker, "data")
         try:
@@ -187,7 +223,7 @@ class FieldVisibility:
             data = None
         if data is None and not own:
             data = ValueManager.combo_value(picker, "text")
-        self.mode = data
+        return data
 
     # ------------------------------------------------------------------
     # Application
@@ -344,8 +380,9 @@ class FieldVisibility:
 
     def _refit(self) -> None:
         if not self._settled:
-            # The build pass. The host sizes itself when it is first shown, so
-            # correcting it here fights that rather than helping it.
+            # The build pass. The host sizes itself when it is first shown,
+            # after its first-show wiring too, so correcting it here fights
+            # that rather than helping it.
             self._settled = True
             return
         if self.fit is not None:

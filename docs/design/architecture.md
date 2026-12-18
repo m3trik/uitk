@@ -62,7 +62,7 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
     _shortcuts   # _Shortcuts:     slot shortcuts, commands, cold-start standins
     _widgets     # _Widgets:       widget resolution + registration, visibility policy
     _gates       # _Gates:         gate / recheck_gates / unmet_policy
-    _rules       # _Rules:         enable_when / show_when / text_from / value_from
+    _rules       # _Rules:         enable_when / show_when / text_from / value_from / check_fields
     _values      # _WidgetValues:  what a control's value means (read / write / change signal)
     _groups      # _ControlGroups: button groups, toggle_multi, linked spin boxes, reset buttons
     _dialogs     # _Dialogs:       message/input/file/form dialogs, progress, busy cursor
@@ -222,18 +222,19 @@ The widget is then added to `self.widgets`, `on_child_registered` is emitted, an
 2. CollapsableGroup._enforce_state(suppress_resize=True)  # settle groups
 3. restore_window_geometry()                              # restore size/pos
 4. register_children()                                    # catch widgets not caught by ChildPolished
-5. fit_height_to_content()                                # trim vertical dead space — ONLY when step 3 restored
-                                                          # nothing and fit_to_content_on_show=True; a restored
-                                                          # geometry instead gets a min/max re-sync so stale dead
-                                                          # space snaps off while a hand-expanded height survives
-6. _ensure_on_screen()                                    # clamp to monitor (after fit, so it sees the final height)
-7. trigger_deferred()                                     # run deferred setup
-8. on_first_show signal                                   # slot classes can hook here
+5. trigger_deferred()                                     # run deferred setup
+6. on_first_show signal                                   # slot classes hook here (run_when_ready)
+7. fit_height_to_content()                                # after step 6, so a page its wiring hid takes its height
+                                                          # with it; trims vertical dead space ONLY when step 3
+                                                          # restored nothing and fit_to_content_on_show=True; a
+                                                          # restored geometry instead gets a min/max re-sync so stale
+                                                          # dead space snaps off while a hand-expanded height survives
+8. _ensure_on_screen()                                    # clamp to monitor (after fit, so it sees the final height)
 9. on_show signal
 10. is_initialized = True
 ```
 
-Subsequent shows skip steps 2-6 and 8.
+Steps 2-8 run before the native window maps. Subsequent shows skip steps 2-4 and 6-8.
 
 ### Cross-UI state sync
 

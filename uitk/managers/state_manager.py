@@ -114,6 +114,17 @@ class StateManager(ptk.LoggingMixin):
         now = renames.get(name, name)
         return None if now is None else f"{prefix}{now}/{rest}"
 
+    @staticmethod
+    def _default_signal(widget: QtWidgets.QWidget) -> Optional[str]:
+        """The value signal a registered widget's slot is wired to, else ``None``.
+
+        A widget registered with a Switchboard carries ``derived_type`` and
+        ``default_signals``; one given only a default (:meth:`set_default`)
+        carries neither, and is read and written through ``ValueManager``'s
+        generic accessors.
+        """
+        return getattr(widget, "derived_type", None) and widget.default_signals()
+
     def _get_state_key(
         self, widget: QtWidgets.QWidget, prefix: str = ""
     ) -> Optional[str]:
@@ -121,7 +132,7 @@ class StateManager(ptk.LoggingMixin):
         if not getattr(widget, "restore_state", False):
             return None
         name = widget.objectName()
-        signal_name = getattr(widget, "derived_type", None) and widget.default_signals()
+        signal_name = self._default_signal(widget)
         if not name or not signal_name:
             self.logger.debug(f"Invalid state key: name={name}, signal={signal_name}")
             return None
@@ -147,7 +158,7 @@ class StateManager(ptk.LoggingMixin):
             return ValueManager.combo_value(widget, "text")
         if mode == "data" and hasattr(widget, "currentData"):
             return ValueManager.combo_value(widget, "data")
-        signal_name = widget.derived_type and widget.default_signals()
+        signal_name = self._default_signal(widget)
         if signal_name:
             # Use signal-based approach for compatibility
             return ValueManager.get_value_by_signal(widget, signal_name)
@@ -191,7 +202,7 @@ class StateManager(ptk.LoggingMixin):
         if mode != "index" and hasattr(widget, "setCurrentIndex"):
             return self._apply_combo_identity(widget, value, mode)
 
-        signal_name = widget.derived_type and widget.default_signals()
+        signal_name = self._default_signal(widget)
 
         if signal_name == self._INDEX_SIGNAL and value == self._NO_SELECTION:
             # "No selection" is a transient never stored (see _write_value),
@@ -791,6 +802,19 @@ class StateManager(ptk.LoggingMixin):
     def has_default(self, widget: QtWidgets.QWidget) -> bool:
         """Check if a widget has a stored default value."""
         return widget in self._defaults
+
+    def is_at_default(self, widget: QtWidgets.QWidget) -> bool:
+        """Whether *widget* holds the value a reset puts it at.
+
+        Compared in the stored form (a combo's index, text or data, per its
+        ``restore_by``), so it answers for any widget a reset reaches.
+
+        Returns:
+            ``False`` when *widget* has no default (see :meth:`default_for`).
+        """
+        if widget not in self._defaults:
+            return False
+        return self._get_current_value(widget) == self.default_for(widget)
 
     # ---- saved defaults ---------------------------------------------------
     # A widget's FACTORY default is ``_defaults`` (captured from the UI before

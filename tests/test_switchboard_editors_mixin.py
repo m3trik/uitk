@@ -74,7 +74,7 @@ class EditorsProperty(_Base):
                 "style_editor",
                 "icon_editor",
                 "shortcut_editor",
-                "global_shortcuts",
+                "marking_menu_shortcuts",
                 "ui_browser",
                 "preset_editor",
             },
@@ -105,30 +105,37 @@ class EditorsGet(_Base):
         self.assertIsInstance(editor, ShortcutEditor)
         self.assertIsNone(editor._focus)  # full editor, not focused
 
-    def test_get_global_shortcuts_is_focused_commands_editor(self):
+    def test_get_marking_menu_shortcuts_is_focused_commands_editor(self):
         # Same ShortcutEditor class, built with the focused-commands flag and
         # cached separately from the full "shortcut_editor" editor.
         from uitk.widgets.editors.shortcut_editor.registry_editor import ShortcutEditor
 
-        editor = self.sb.editors.get("global_shortcuts")
+        editor = self.sb.editors.get("marking_menu_shortcuts")
         self.assertIsInstance(editor, ShortcutEditor)
         self.assertEqual(editor._focus, "commands")
         self.assertIsNot(editor, self.sb.editors.get("shortcut_editor"))
 
-    def test_global_shortcuts_combo_stripped_to_commands(self):
+    def test_the_old_global_shortcuts_name_still_opens_it(self):
+        # Renamed 2026-12-14: a shelf button or script naming the old editor
+        # keeps working through the deprecation window, and is told the new name.
+        editor = self.sb.editors.get("marking_menu_shortcuts")
+        with self.assertWarns(DeprecationWarning):
+            self.assertIs(self.sb.editors.get("global_shortcuts"), editor)
+
+    def test_marking_menu_shortcuts_combo_stripped_to_commands(self):
         # Focused mode strips the UI combo to the single locked ⌘ Commands entry
         # (no other UIs, no show-all toggle overlay to orphan) rather than hiding
         # the combo.
-        editor = self.sb.editors.get("global_shortcuts")
+        editor = self.sb.editors.get("marking_menu_shortcuts")
         editor.refresh_ui_list()
         self.assertEqual(editor.cmb_ui.count(), 1)
         self.assertEqual(editor.cmb_ui.itemText(0), editor._COMMANDS_LABEL)
 
-    def test_global_shortcuts_hides_scope_description_ui_columns(self):
+    def test_marking_menu_shortcuts_hides_scope_description_ui_columns(self):
         # The focused launcher drops Scope, Description, and UI — leaving just
         # Action + Shortcut (+ Reset). refresh_ui_list runs the Commands populate,
         # which must NOT re-reveal the UI column in focused mode.
-        editor = self.sb.editors.get("global_shortcuts")
+        editor = self.sb.editors.get("marking_menu_shortcuts")
         editor.refresh_ui_list()
         for col in (editor.COL_SCOPE, editor.COL_DESCRIPTION, editor.COL_UI):
             self.assertTrue(editor.table.isColumnHidden(col), col)

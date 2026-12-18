@@ -254,6 +254,7 @@ class OptionBoxManager(_OptionBoxMenuMixin, _OptionBoxWrapMixin, ptk.LoggingMixi
         settings_key=None,
         replace: bool = True,
         on_toggled=None,
+        name: Optional[str] = None,
     ):
         """Add a persisted binary toggle button (fluent interface).
 
@@ -265,7 +266,7 @@ class OptionBoxManager(_OptionBoxMenuMixin, _OptionBoxWrapMixin, ptk.LoggingMixi
             tooltip_off: Tooltip while off.
             initial: Starting state. Overridden by any persisted value.
             disabled_color: Hex tint for the off state. ``None`` uses the
-                project's default error red (``Palette.status()["error"]``).
+                theme's off color (``ICON_OFF``), the look every switch shares.
             active_color: Hex tint for the on state. ``None`` uses the auto
                 theme color.
             gated_widgets: Optional widgets to disable while the toggle is
@@ -283,10 +284,14 @@ class OptionBoxManager(_OptionBoxMenuMixin, _OptionBoxWrapMixin, ptk.LoggingMixi
                 ToggleOption first. Pass ``False`` to stack multiple toggles.
             on_toggled: Optional callable connected to the toggle's
                 ``toggled(bool)`` signal as a convenience.
+            name: The toggle's ``objectName``. A named toggle belongs to the
+                presets that cover its field, stored under this name (a
+                checkbox it replaces keeps its presets by keeping its name);
+                unnamed, it stays out of them.
 
         Returns:
             self: For fluent chaining. Access the option via
-            ``find_option(ToggleOption)``.
+            ``find_option(ToggleOption)``, by *name* where a field has several.
         """
         from uitk.widgets.optionBox.options.toggle import ToggleOption
 
@@ -312,6 +317,8 @@ class OptionBoxManager(_OptionBoxMenuMixin, _OptionBoxWrapMixin, ptk.LoggingMixi
         if active_color is not None:
             kwargs["active_color"] = active_color
         toggle = ToggleOption(**kwargs)
+        if name:
+            toggle.setObjectName(name)
         if on_toggled is not None:
             toggle.toggled.connect(on_toggled)
         self.add_option(toggle)
@@ -449,7 +456,8 @@ class OptionBoxManager(_OptionBoxMenuMixin, _OptionBoxWrapMixin, ptk.LoggingMixi
 
         Toggles the wrapped widget's enabled state while keeping the button
         itself clickable, so it can always be re-enabled. The icon (default the
-        ``ban`` glyph) tints to the project error color while disabled. This is
+        ``ban`` glyph) looks as every switch, engaged while the field is off:
+        the theme's check color while disabled, its off color while enabled. This is
         the centralized primitive for "disable this widget" across the codebase
         — prefer it over a bare ``setEnabled(False)`` paired with a sibling
         toggle (which traps itself; see :class:`DisableOption`).
@@ -468,9 +476,10 @@ class OptionBoxManager(_OptionBoxMenuMixin, _OptionBoxWrapMixin, ptk.LoggingMixi
             suppress_value: Hold the wrapped text field's value aside and empty
                 it while disabled (default ``True``), so every reader sees an
                 unset field. Text hosts only; a no-op elsewhere.
-            disabled_color: Hex tint while disabled (``None`` = project error
-                red).
-            active_color: Hex tint while enabled (``None`` = auto theme color).
+            disabled_color: Hex tint while disabled (``None`` = the theme's
+                check color).
+            active_color: Hex tint while enabled (``None`` = the theme's off
+                color).
             settings_key: Persistence namespace. ``str`` explicit, ``None``
                 auto-derive from the wrapped widget's objectName, ``False`` to
                 opt out.
@@ -855,24 +864,22 @@ class OptionBoxManager(_OptionBoxMenuMixin, _OptionBoxWrapMixin, ptk.LoggingMixi
                 self.logger.debug(f"{method} failed on {option!r}: {e}")
         return done
 
-    def find_option(self, option_type):
+    def find_option(self, option_type, name: Optional[str] = None):
         """Find the first option of the given type.
 
         Searches both pending and live options.
 
         Args:
             option_type: The class (or tuple of classes) to match.
+            name: Match only the option of this ``objectName`` (see
+                :meth:`set_toggle`), where a field has several of the type.
 
         Returns:
             The first matching option instance, or None.
         """
-        for opt in self._pending_options:
-            if isinstance(opt, option_type):
+        for opt in self.get_options():
+            if isinstance(opt, option_type) and name in (None, opt.objectName()):
                 return opt
-        if self._option_box:
-            for opt in self._option_box.get_options():
-                if isinstance(opt, option_type):
-                    return opt
         return None
 
     def set_order(self, order):

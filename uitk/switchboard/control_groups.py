@@ -1,17 +1,9 @@
 # !/usr/bin/python
 # coding=utf-8
 import re
-from typing import List
+from typing import List, Optional
 from qtpy import QtWidgets, QtCore
 import pythontk as ptk
-
-# Lock-toggle tints used by :meth:`Switchboard.link_spinboxes`, taken
-# from the channel-box lock column so every lock in the ecosystem reads the
-# same: desaturated blue while locked, dim gray while unlocked. Unlocked is a
-# perfectly normal state, so it must NOT use ToggleOption's error-red default
-# (which is there to flag the control that stopped something working).
-_LOCK_ACTIVE_COLOR = "#8A9BB0"
-_LOCK_INACTIVE_COLOR = "#555555"
 
 
 class _ControlGroups:
@@ -270,8 +262,8 @@ class _ControlGroups:
         tooltip_on: str = "Linked. Changing this shifts the other linked fields by the same amount. Click to unlink.",
         tooltip_off: str = "Unlinked. Click to link this field so it moves with the others.",
         initial: bool = False,
-        active_color: str = _LOCK_ACTIVE_COLOR,
-        disabled_color: str = _LOCK_INACTIVE_COLOR,
+        active_color: Optional[str] = None,
+        disabled_color: Optional[str] = None,
         **set_toggle_kwargs,
     ):
         from uitk.widgets.optionBox.options.toggle import ToggleOption

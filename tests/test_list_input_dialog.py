@@ -21,6 +21,7 @@ from qtpy import QtWidgets
 
 from uitk.switchboard import Switchboard
 from uitk.managers.cursor_manager import CursorManager
+from uitk.themes.style_sheet import StyleSheet
 
 
 def _accept(dlg):
@@ -94,14 +95,14 @@ class TestListInputDialog(QtBaseTestCase):
         result, _ = self._show(self.MATERIALS, selected=["not_in_scene"])
         self.assertEqual(result, [])
 
-    def test_inherits_the_parent_stylesheet(self):
+    def test_wears_the_theme_of_its_parent(self):
         """A dialog that ignores the host theme is the reason this helper exists."""
         parent = QtWidgets.QWidget()
-        parent.setStyleSheet("QDialog { color: #abcdef; }")
+        StyleSheet(parent).set(theme="light")
 
         _, dialog = self._show(self.MATERIALS, parent=parent)
 
-        self.assertEqual(dialog.styleSheet(), "QDialog { color: #abcdef; }")
+        self.assertEqual(StyleSheet.theme_of(dialog, default=""), "light")
         self.assertIs(dialog.parent(), parent)
         parent.deleteLater()
 

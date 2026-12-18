@@ -125,6 +125,7 @@ class FormPanel(WindowPanel):
         (QtWidgets.QCheckBox, "toggled"),
         (QtWidgets.QComboBox, "currentIndexChanged"),
         (QtWidgets.QLineEdit, "textChanged"),
+        (QtWidgets.QDoubleSpinBox, "valueChanged"),
     )
 
     def __init__(
@@ -347,13 +348,15 @@ class FormPanel(WindowPanel):
         - ``kind`` — ``"text"`` (default), ``"dir"`` / ``"file"`` (line edit
           carrying its own inline browse button), ``"choice"`` (combo over
           ``items``), ``"check"`` (checkbox whose ``label`` is its own
-          text).
+          text), ``"number"`` (spin box).
         - ``value`` — initial value; for ``"choice"``, the selected entry.
         - ``placeholder`` — grayed text shown in an empty ``"text"``/``"dir"``/
           ``"file"`` editor. What LEAVING IT EMPTY does, said where the empty
           field is: an answer the form accepts is not a gap to be explained
           in a tooltip nobody hovers.
         - ``items`` — entries for ``"choice"``.
+        - ``min`` / ``max`` / ``decimals`` — a ``"number"``'s range (±1e6)
+          and places (2).
         - ``hint`` — what this row will DO. Shown on hover, over the label
           AND the editor, so it is reachable from wherever the pointer is.
         - ``tooltip`` — pre-formatted rich text, used verbatim in place of
@@ -466,6 +469,11 @@ class FormPanel(WindowPanel):
                 index = widget.findText(str(spec["value"]))
                 if index >= 0:
                     widget.setCurrentIndex(index)
+        elif kind == "number":
+            widget = self._build_widget("DoubleSpinBox")
+            widget.setDecimals(int(spec.get("decimals", 2)))
+            widget.setRange(spec.get("min", -1e6), spec.get("max", 1e6))
+            widget.setValue(float(spec.get("value") or 0))
         else:
             widget = self._build_widget("LineEdit")
             widget.setText(str(spec.get("value") or ""))
@@ -609,6 +617,8 @@ class FormPanel(WindowPanel):
                 out[name] = editor.isChecked()
             elif isinstance(editor, QtWidgets.QComboBox):
                 out[name] = ValueManager.combo_value(editor, "text")
+            elif isinstance(editor, QtWidgets.QDoubleSpinBox):
+                out[name] = editor.value()
             else:
                 out[name] = editor.text().strip()
         return out
@@ -625,6 +635,8 @@ class FormPanel(WindowPanel):
                 index = editor.findText(str(value))
                 if index >= 0:
                     editor.setCurrentIndex(index)
+            elif isinstance(editor, QtWidgets.QDoubleSpinBox):
+                editor.setValue(float(value or 0))
             else:
                 editor.setText(str(value or ""))
 
@@ -852,8 +864,23 @@ class FormPanel(WindowPanel):
         # I-beam and the buttons an arrow instead of the busy hourglass.
         with CursorManager.suspend():
             self.present()
+            self._focus_first_field()
             loop.exec_()
         return self._accepted
+
+    def _focus_first_field(self) -> None:
+        """Put the keys in the first field to type into, its value marked.
+
+        Left to Qt, the focus goes by the platform's style: to the first field
+        in one host, to a button in another.
+        """
+        for editor in self._editors.values():
+            if editor.isEnabled() and isinstance(
+                editor, (QtWidgets.QLineEdit, QtWidgets.QAbstractSpinBox)
+            ):
+                editor.setFocus(QtCore.Qt.TabFocusReason)
+                editor.selectAll()
+                return
 
     def _finish_modal(self) -> None:
         """Release :meth:`exec_panel`'s event loop, if one is running."""

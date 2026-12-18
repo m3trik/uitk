@@ -316,7 +316,7 @@ QPushButton[class~="IconButton"]:disabled:!checked {
     border: none;
 }
 QPushButton:default {
-    border-color: navy;
+    border-color: {BORDER_HOVER};
 }
 QToolButton[popupMode="1"] {
     padding-right: 2px;
@@ -389,6 +389,30 @@ QPushButton[class~="RecentButton"]:checked {
 QPushButton[class~="PinButton"]:checked:hover,
 QPushButton[class~="RecentButton"]:checked:hover {
     background-color: {BUTTON_HOVER_TINT};
+}
+
+/* A value popup row's tools (pin, rename, remove): flat glyphs on the row's
+   own block, so a row is one block with one hover highlight; the hovered
+   tool alone takes the highlight's tint (it sits on the hovered row), and a
+   grayed row keeps no plate behind them. */
+QPushButton[class~="ValueRowTool"],
+QPushButton[class~="ValueRowTool"]:disabled {
+    background-color: transparent;
+    border: none;
+    padding: 0;
+    margin: 0;
+}
+QPushButton[class~="ValueRowTool"]:hover {
+    background-color: {BUTTON_HOVER_TINT};
+}
+
+/* A value popup with no rows says so as a note, never on a button's plate:
+   nothing there to click. (TEXT_DISABLED read 1.6:1 on the menu's fill.) */
+QLabel#recentValuesEmptyLabel {
+    background-color: transparent;
+    border: none;
+    color: {TEXT_COLOR};
+    font-style: italic;
 }
 
 /* Within the option box container, suppress any menu indicators on buttons */
@@ -1328,13 +1352,16 @@ Header > QPushButton#hdr_pin[pinHides="true"]:hover {
     background-color: red;
     border: none;
 }
-/* Footer widgets — transparent when footerWidget="true", normal otherwise */
+/* Footer widgets — transparent when footerWidget="true", normal otherwise.
+   Hovered, the ground is the panel's tint: the window's own fill was lost on
+   the band, and in high contrast black on black. The glyph brightens with it
+   (IconManager.light_on_hover). */
 [footerWidget="true"] {
     background-color: transparent;
     border: none;
 }
 [footerWidget="true"]:hover:!checked {
-    background-color: {WINDOW_FILL};
+    background-color: {PANEL_BACKGROUND_TINT};
     border: none;
 }
 [footerWidget="true"]:checked {
@@ -1348,6 +1375,20 @@ Header > QPushButton#hdr_pin[pinHides="true"]:hover {
 [footerWidget="true"]:pressed {
     background-color: {BUTTON_HOVER};
     border: none;
+}
+/* The rule between two groups of a footer's buttons (Footer.add_divider). */
+QFrame[class~="footerDivider"] {
+    background-color: {TEXT_DISABLED};
+    border: none;
+}
+/* An option box on a footer's icon button: its buttons are footer icons too,
+   never a field's filled ones. */
+Footer QWidget#optionBoxContainer QPushButton[class~="ActionButton"] {
+    background-color: transparent;
+    border: none;
+}
+Footer QWidget#optionBoxContainer QPushButton[class~="ActionButton"]:hover {
+    background-color: {PANEL_BACKGROUND_TINT};
 }
 /* Footer widgets are slightly rounded by default; opt out with footerRounded="false".
    Selectors include the parent type to beat QAbstractButton (border-radius: RADIUS). */
@@ -1520,30 +1561,98 @@ Separator > QLabel {
 Separator[checkable="true"] > QLabel {
     color: {TEXT_COLOR};
 }
+/* A ToolBox's tab is a rule header (toolBox.py ToolBoxHeader): muted while
+   its page is closed, lit while it is open or under the pointer. Its rule and
+   chevron take the caption's color. */
+ToolBoxHeader[checkable="true"] > QLabel {
+    color: {TEXT_DISABLED};
+}
+ToolBoxHeader[checkable="true"][lit="true"] > QLabel {
+    color: {TEXT_HOVER};
+}
 
-/* -- MessageBox (transient HUD popup, frameless + translucent host) --
-   The host QMessageBox is WA_TranslucentBackground so its chrome is
-   invisible; the visible chrome lives on the inner ``qt_msgbox_label``
-   instead. Anything that wants per-call background opacity (e.g.
-   ``Slots.message_box(background=0.5)``) sets it as an inline
-   stylesheet on the label itself, which composes with these defaults
-   without replacing the host-level QSS. */
-.MessageBox {
+/* -- Dialog cards (DialogCardMixin: MessageBox, InputDialog) --
+   One rounded card over the host: its words, its field and its buttons share
+   one ground, the menus' opaque one (a popup composites over the desktop, so an
+   alpha here reads as see-through). `background=` on a message replaces
+   MENU_BACKGROUND for that box alone. */
+[class~="DialogCard"] {
+    background-color: {MENU_BACKGROUND};
+    border: 1px solid {DIALOG_BORDER};
+    border-radius: {DIALOG_RADIUS};
+}
+[class~="DialogCard"] QLabel {
     background-color: transparent;
-}
-.MessageBox QLabel#qt_msgbox_label {
-    background-color: {PANEL_BACKGROUND};
+    border: none;
     color: {TEXT_COLOR};
-    border: {BORDER_W} solid {BORDER_COLOR};
-    border-radius: {RADIUS};
-    padding: 8px;
+    padding: 0px;
 }
-/* The Ok / action buttons in the popup's button box. The base QAbstractButton
-   rule pads them to almost nothing (0px 1px), which looks cramped in a modal —
-   give them generous breathing room on all sides. Hover / pressed states are
-   inherited from the QAbstractButton rules above. */
-.MessageBox QPushButton {
-    padding: 10px 28px;
-    min-width: 72px;
-    margin: 6px;
+[class~="DialogCard"] QLabel#dialogTitle {
+    color: {TEXT_HOVER};
+    font-weight: bold;
+}
+[class~="DialogCard"] QLabel#dialogError {
+    color: {ACTION_INVALID_FG};
+}
+[class~="DialogCard"] QLineEdit,
+[class~="DialogCard"] QAbstractSpinBox,
+[class~="DialogCard"] QListWidget {
+    border: 1px solid {DIALOG_BORDER};
+    border-radius: 3px;
+    padding: 3px 5px;
+    selection-background-color: {BUTTON_HOVER};
+    selection-color: {TEXT_COLOR};
+}
+/* A spin box is a frame around a line edit: one edge, the frame's, and less
+   room inside it, for the line edit brings some. */
+[class~="DialogCard"] QAbstractSpinBox {
+    padding: 1px 5px 2px 5px;
+}
+[class~="DialogCard"] QAbstractSpinBox QLineEdit {
+    border: none;
+    padding: 0px;
+}
+[class~="DialogCard"] QListWidget {
+    padding: 2px;
+}
+/* No border of its own: it would push a chosen row's text out of line. */
+[class~="DialogCard"] QListWidget::item:selected,
+[class~="DialogCard"] QListWidget::item:selected:hover {
+    border: none;
+}
+[class~="DialogCard"] QLineEdit:focus,
+[class~="DialogCard"] QAbstractSpinBox:focus {
+    border-color: {BUTTON_HOVER};
+}
+[class~="DialogCard"] QLineEdit[actionState="invalid"]:focus {
+    border-color: {ACTION_INVALID_FG};
+}
+[class~="DialogCard"] QPushButton {
+    background-color: {WIDGET_BACKGROUND_HOVER};
+    border-radius: 3px;
+    padding: 4px 14px;
+    min-width: 44px;
+}
+[class~="DialogCard"] QPushButton:hover {
+    background-color: {WIDGET_BACKGROUND_HOVER_TINT};
+}
+/* The button Enter answers is the filled one, in a card and in a form's
+   footer alike; the fill follows the keyboard's focus, as Enter does. */
+[class~="DialogCard"] QPushButton:default,
+FormPanel QDialogButtonBox QPushButton:default {
+    background-color: {BUTTON_HOVER};
+    border-color: {BORDER_COLOR};
+    color: {TEXT_HOVER};
+}
+[class~="DialogCard"] QPushButton:default:hover,
+FormPanel QDialogButtonBox QPushButton:default:hover {
+    background-color: {BUTTON_HOVER_TINT};
+}
+[class~="DialogCard"] QPushButton:pressed {
+    background-color: {WIDGET_BACKGROUND};
+}
+[class~="DialogCard"] QPushButton:disabled,
+FormPanel QDialogButtonBox QPushButton:default:disabled {
+    background-color: {DISABLED_BACKGROUND};
+    color: {TEXT_DISABLED};
 }

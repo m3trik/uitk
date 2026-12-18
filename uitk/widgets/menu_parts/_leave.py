@@ -306,7 +306,7 @@ class _MenuLeave:
         # rather than a bitwise `& TabFocus` so it's safe across PySide2 and
         # PySide6's stricter enums (Maya 2025 ships 6.5.3).
         no_autofocus = (QtCore.Qt.NoFocus, QtCore.Qt.ClickFocus)
-        for item in self._menu.get_items():
+        for item in self._menu.get_fields():
             try:
                 if (
                     isinstance(item, self.EDIT_FOCUS_TYPES)

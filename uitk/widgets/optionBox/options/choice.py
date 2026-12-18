@@ -89,8 +89,8 @@ class ChoiceOption(ButtonOption):
     changed = QtCore.Signal(object)
 
     #: The narrowed tint: the status palette's informational blue. Not the
-    #: error red a gating toggle shows while OFF -- a narrowed list is a
-    #: choice in effect, not a control switched off.
+    #: check color a toggle shows while on -- a narrowed list is a choice in
+    #: effect, not a switch.
     ACTIVE_COLOR: str = ptk.Palette.status()["info"][0]
 
     #: Side of the check mark on a picked row (and the blank that keeps the

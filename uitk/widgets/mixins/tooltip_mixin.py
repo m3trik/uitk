@@ -9,10 +9,11 @@ The string DSL they all carry (``fmt`` / ``kbd`` / ``hl`` / ``wrap`` /
 lives below Qt where a headless engine surface can build its tooltips with it.
 """
 
+import time
 import weakref
 
 import pythontk as ptk
-from qtpy import QtCore, QtWidgets
+from qtpy import QtCore, QtGui, QtWidgets
 
 
 class _TooltipFilter(QtCore.QObject):
@@ -34,6 +35,95 @@ class _TooltipFilter(QtCore.QObject):
         if event.type() != self._TOOLTIP:
             return False
         return TooltipPresenter._on_tooltip(obj, event, self.provider)
+
+
+class _TipKeeper(QtCore.QObject):
+    """Keeps Qt's tooltip window up until the pointer has left what it describes.
+
+    Qt starts a 300 ms hide on the Leave of any widget, and neither the pointer's
+    return nor a second show of the same tip stops it: a pointer that slipped off an
+    icon button for an instant lost its tip a moment later, at rest on the button,
+    and nothing showed it again until it moved. So a hide that comes due goes ahead
+    only when the pointer has been gone that long.
+
+    A child and event filter of the tip, so it lives as long. It answers only for
+    the tip it was told to :meth:`hold`; one that Qt has since reused is Qt's.
+    """
+
+    NAME = "uitk_tip_keeper"
+    #: Qt's own display time, the least a tip without one of its own gets.
+    QT_DISPLAY_MS = 10000
+    #: How often the pointer is looked for while a tip is held.
+    LOOK_MS = 20
+    #: How long the pointer must be gone for a hide to go ahead: Qt's 300 ms, less
+    #: the play in its timers and in the looks.
+    GONE_MS = 250
+
+    _TIMER = QtCore.QEvent.Type.Timer
+
+    def __init__(self, tip: "QtWidgets.QWidget"):
+        super().__init__(tip)
+        self.setObjectName(self.NAME)
+        self._about = None  # (widget, rect, the tip's text)
+        self._until = 0.0  # when its display time is up (time.monotonic)
+        self._seen = 0.0  # when the pointer was last there
+        self._looks = QtCore.QTimer(self)
+        self._looks.setInterval(self.LOOK_MS)
+        self._looks.timeout.connect(self._look)
+        tip.installEventFilter(self)
+
+    @classmethod
+    def of(cls, tip) -> "_TipKeeper":
+        """*tip*'s keeper, made on first use."""
+        found = tip.findChild(
+            QtCore.QObject, cls.NAME, QtCore.Qt.FindDirectChildrenOnly
+        )
+        return found if found is not None else cls(tip)
+
+    def hold(self, widget, rect, duration: int) -> None:
+        """Keep the tip, as it now reads, while the pointer is in *rect* of *widget*
+        (the whole widget when empty), for *duration* ms at most."""
+        about = (widget, rect, self.parent().text())
+        if about != self._about:  # the same tip again: Qt restarts no display time
+            self._about = about
+            # Qt's timers may run 5% early, and an early one put off starts over.
+            shown = duration if duration > 0 else self.QT_DISPLAY_MS
+            self._until = time.monotonic() + 0.9 * shown / 1000
+        self._look()
+        self._looks.start()
+
+    def let_go(self) -> None:
+        """Leave the tip to Qt's timers."""
+        self._looks.stop()
+
+    def eventFilter(self, tip, event) -> bool:
+        if event.type() != self._TIMER or not self._looks.isActive():
+            return False
+        self._look()
+        now = time.monotonic()
+        return (
+            now < self._until
+            and (now - self._seen) * 1000 < self.GONE_MS
+            and tip.text() == self._about[2]
+        )
+
+    def _look(self) -> None:
+        """Note the time when the pointer is on what the tip describes, with nothing
+        but the tip over it: read from the cursor, not from Qt's hover state, which a
+        stray Leave ends."""
+        widget, rect, _ = self._about
+        pos = QtGui.QCursor.pos()
+        try:
+            area = rect if not rect.isEmpty() else widget.rect()
+            if not area.contains(widget.mapFromGlobal(pos)):
+                return
+            under = QtWidgets.QApplication.widgetAt(pos)
+            if under is not None and (
+                under in (widget, self.parent()) or widget.isAncestorOf(under)
+            ):
+                self._seen = time.monotonic()
+        except RuntimeError:  # the widget is gone
+            self.let_go()
 
 
 class TooltipPresenter:
@@ -67,6 +157,11 @@ class TooltipPresenter:
     #: (:meth:`TooltipFormat.display_ms`). ``False`` hands the timing back to
     #: Qt. A widget's own ``setToolTipDuration`` wins either way.
     DYNAMIC_DURATION = True
+
+    #: How near, in px, a tip may come to the pointer over something too tall to
+    #: be kept clear whole (:meth:`_keep_clear`). Below the pointer it is Qt's own
+    #: distance; above it Qt leaves half that.
+    REACH_PX = 16
 
     #: Dynamic property holding a widget's filter. Kept on the WIDGET, so every
     #: entry point finds the same one: a widget keeps one filter for life, and a
@@ -104,8 +199,10 @@ class TooltipPresenter:
     def show_text(cls, pos, text: str, widget=None, rect=None, duration=None) -> None:
         """Show *text* as a tooltip the way every managed tooltip is shown.
 
-        The drop-in for ``QToolTip.showText``: wrapped at a readable width and
-        up for its dynamic display time. Empty *text* hides the current tip.
+        The drop-in for ``QToolTip.showText``: wrapped at a readable width, up
+        for its dynamic display time, clear of what it describes
+        (:meth:`_keep_clear`) and up while the pointer is on it
+        (:class:`_TipKeeper`). Empty *text* hides the current tip.
 
         Parameters:
             pos: Global position (``QPoint``).
@@ -116,18 +213,83 @@ class TooltipPresenter:
                 ``toolTipDuration`` when set, else the dynamic time.
         """
         if not text:
+            cls._let_go()
             QtWidgets.QToolTip.hideText()
             return
         rich = ptk.TooltipFormat.is_rich(text)
         if duration is None:
             duration = cls._duration_for(text, widget, rich)
-        QtWidgets.QToolTip.showText(
-            pos,
-            ptk.TooltipFormat.wrap(text, rich=rich),
-            widget,
-            rect if rect is not None else QtCore.QRect(),
-            duration,
-        )
+        rect = rect if rect is not None else QtCore.QRect()
+        tip = cls._tip()
+        before = tip.geometry() if tip is not None else None
+        # Qt's roll-in is drawn by a window of its own, where Qt put the tip: a
+        # tip that may be moved shows at once, the effects back on after.
+        app, effects = QtWidgets.QApplication, QtCore.Qt.UI_General
+        animated = app.isEffectEnabled(effects)
+        if animated:
+            app.setEffectEnabled(effects, False)
+        try:
+            QtWidgets.QToolTip.showText(
+                pos, ptk.TooltipFormat.wrap(text, rich=rich), widget, rect, duration
+            )
+        finally:
+            if animated:
+                app.setEffectEnabled(effects, True)
+        tip = cls._tip()
+        if tip is None or widget is None:
+            return
+        # Unmoved, it is the tip already up, which Qt leaves where it is.
+        if tip.geometry() != before:
+            cls._keep_clear(tip, pos, widget, rect)
+        _TipKeeper.of(tip).hold(widget, rect, duration)
+
+    @staticmethod
+    def _tip():
+        """Qt's tooltip window while one is up, else ``None``."""
+        for widget in QtWidgets.QApplication.topLevelWidgets():
+            if widget.objectName() == "qtooltip_label" and widget.isVisible():
+                return widget
+        return None
+
+    @classmethod
+    def _let_go(cls) -> None:
+        """Let the tip that is up, if any, hide when Qt says so."""
+        tip = cls._tip()
+        if tip is not None:
+            _TipKeeper.of(tip).let_go()
+
+    @classmethod
+    def _keep_clear(cls, tip, pos, widget, rect) -> None:
+        """Move *tip* off what it describes, where the pointer would run into it.
+
+        Qt puts a tip under the pointer, and near the bottom of the screen turns it
+        up to a few pixels above it: over an icon button that is on the button. The
+        next small move put the pointer on the tip, which Qt takes for leaving the
+        button, so the tip hid, showed at the next rest and hid again.
+
+        The tip goes below *rect* (the widget, when empty) and the cursor drawn at
+        *pos*, or above *rect* where the screen ends. Over something taller than a
+        row the pointer's surroundings are kept clear instead (:attr:`REACH_PX` each
+        way). With room on neither side it stays where Qt put it.
+        """
+        area = rect if not rect.isEmpty() else widget.rect()
+        area = QtCore.QRect(widget.mapToGlobal(area.topLeft()), area.size())
+        place = tip.geometry()
+        if not area.contains(pos):  # shown away from the pointer, where asked
+            return
+        reach = cls.REACH_PX
+        if area.height() > 2 * reach:
+            area.setTop(max(area.top(), pos.y() - reach))
+            area.setBottom(min(area.bottom(), pos.y() + reach - 1))
+        if not place.intersects(area):
+            return
+        area.setBottom(max(area.bottom(), pos.y() + reach - 1))  # the cursor's own
+        screen = tip.screen().geometry()
+        if area.bottom() + place.height() <= screen.bottom():
+            place.moveTop(area.bottom() + 1)
+        elif area.top() - place.height() >= screen.top():
+            place.moveBottom(area.top() - 1)
+        tip.setGeometry(place)
 
     @classmethod
     def _duration_for(cls, text: str, widget, rich: bool) -> int:
@@ -234,6 +396,7 @@ class TooltipPresenter:
         if not isinstance(text, str) or not text:
             # Nothing here: Qt's own path hides a stale tip and hands the event
             # on -- to the view, or up to the parent.
+            cls._let_go()
             return False
         cls.show_text(event.globalPos(), text, obj, rect)
         event.accept()

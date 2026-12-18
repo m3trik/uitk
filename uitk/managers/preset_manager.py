@@ -76,6 +76,12 @@ class PresetManager(_PresetWidgetScope, _PresetRootMigration, ptk.LoggingMixin):
             "myComboBox": 2
         }
 
+    A preset may hold only some of the panel's settings: loading it sets
+    those and leaves the rest. One that leaves them on purpose (a shipped
+    detail level that leaves a file's up axis alone) says so with
+    ``"_meta": {"version": 1, "partial": true}``, so its load does not warn
+    of the settings it leaves.
+
     Attributes:
         parent: The root widget (typically MainWindow) whose children are managed.
         state: The StateManager instance used for value get/set operations.
@@ -83,6 +89,10 @@ class PresetManager(_PresetWidgetScope, _PresetRootMigration, ptk.LoggingMixin):
     """
 
     PRESET_VERSION = 1
+
+    #: The ``_meta`` key of a preset that sets only its own keys on purpose:
+    #: a setting it leaves is not reported as one it predates.
+    PARTIAL_KEY = "partial"
 
     #: What writing a stored value that no longer fits its widget raises: a
     #: wrong type (the setting changed kind), an index past a shrunk list, an
@@ -301,7 +311,7 @@ class PresetManager(_PresetWidgetScope, _PresetRootMigration, ptk.LoggingMixin):
         which widgets or directory to use.
 
         When *widgets* is omitted and the manager's parent has a
-        ``get_items()`` method (e.g. a ``Menu``), widgets are
+        ``get_items()`` method (e.g. a ``Menu``), its fields are
         auto-discovered at save/load time — no explicit list needed.
 
         When the parent is a ``Menu``, a ``ComboBox`` is automatically
@@ -774,8 +784,12 @@ class PresetManager(_PresetWidgetScope, _PresetRootMigration, ptk.LoggingMixin):
         # not ``widget_map``: with a ``value_provider`` configured the stored
         # keys are the provider's, and widget objectNames would all read as
         # uncovered.
+        #
+        # A preset whose ``_meta`` says ``partial`` sets only its keys on
+        # purpose (a shipped detail level that leaves a file's up axis alone):
+        # what it leaves is no drift, so it is not counted.
         uncovered = sorted(set(self._capture_values(scope)) - set(data))
-        if uncovered:
+        if uncovered and not meta.get(self.PARTIAL_KEY):
             self.logger.warning(
                 f"Preset '{name}' doesn't cover {len(uncovered)} new panel "
                 f"settings. {self._update_hint(name)}"

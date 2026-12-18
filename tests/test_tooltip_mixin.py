@@ -565,6 +565,272 @@ class TestPresenter(unittest.TestCase):
         self.assertEqual(QtWidgets.QToolTip.text(), TooltipFormat.wrap(self.LONG))
 
 
+class _TipOnScreen(unittest.TestCase):
+    """A small window, its buttons, and the tip Qt has up."""
+
+    TIP = "Remove every reference.\nThe files stay.\nThe scene is not saved."
+
+    @classmethod
+    def setUpClass(cls):
+        cls.app = setup_qt_application()
+
+    def _panel(self, size, inset):
+        """A bare window *size* big, its bottom edge *inset* px off the screen's."""
+        from qtpy import QtCore
+
+        panel = QtWidgets.QWidget(None, QtCore.Qt.Tool | QtCore.Qt.FramelessWindowHint)
+        panel.resize(*size)
+        screen = self.app.primaryScreen().geometry()
+        panel.move(screen.center().x(), screen.bottom() + 1 - size[1] - inset)
+        self.addCleanup(panel.deleteLater)
+        self.addCleanup(panel.close)
+        self.addCleanup(self._drop_tip)
+        return panel
+
+    @staticmethod
+    def _tip():
+        return next(
+            (
+                w
+                for w in QtWidgets.QApplication.topLevelWidgets()
+                if w.objectName() == "qtooltip_label" and w.isVisible()
+            ),
+            None,
+        )
+
+    @classmethod
+    def _drop_tip(cls):
+        tip = cls._tip()
+        if tip is not None:
+            tip.hide()  # at once: hideText() waits 300 ms
+
+    def _hover(self, widget, pos, fresh=True):
+        """Hover *widget* at *pos*; the tip's place, and the pointer's, on screen."""
+        if fresh:
+            self._drop_tip()
+        TestPresenter._hover(widget, pos)
+        tip = self._tip()
+        self.assertIsNotNone(tip, "no tip was shown")
+        return tip.geometry(), widget.mapToGlobal(pos)
+
+    def _button(self, inset):
+        from uitk.widgets.mixins.tooltip_mixin import TooltipPresenter
+
+        panel = self._panel((200, 100), inset)
+        button = QtWidgets.QPushButton(panel)
+        button.setGeometry(90, 81, 19, 19)
+        button.setToolTip(self.TIP)
+        TooltipPresenter.manage(button)
+        panel.show()
+        self.app.processEvents()
+        return button
+
+
+class TestATipKeepsClearOfThePointer(_TipOnScreen):
+    """A tip never lies on what it describes, where the pointer would run into it.
+
+    Near the bottom of the screen Qt turns a tip up over the pointer, a few pixels
+    off it: over a 19 px icon button the tip lay on the button itself, so a small
+    move put the pointer on the tip, Qt took that for leaving the button and hid it,
+    and the next move showed it again.
+    """
+
+    def _assert_the_button_stays_clear(self, button):
+        from qtpy import QtCore
+
+        place = QtCore.QRect(button.mapToGlobal(QtCore.QPoint(0, 0)), button.size())
+        screen = self.app.primaryScreen().geometry()
+        for y in range(button.height()):
+            with self.subTest(y=y):
+                tip, pointer = self._hover(button, QtCore.QPoint(9, y))
+                self.assertFalse(tip.intersects(place), f"{tip} covers {place}")
+                if tip.top() > pointer.y():  # below: under the arrow drawn there
+                    self.assertGreaterEqual(tip.top() - pointer.y(), 16)
+                self.assertTrue(screen.contains(tip), f"{tip} leaves the screen")
+
+    def test_a_tip_turned_up_at_the_screens_edge_stays_off_its_button(self):
+        self._assert_the_button_stays_clear(self._button(inset=10))
+
+    def test_a_tip_below_stays_off_its_button(self):
+        self._assert_the_button_stays_clear(self._button(inset=300))
+
+    def test_a_tip_stays_off_the_row_it_describes(self):
+        from qtpy import QtCore
+        from uitk.widgets.mixins.tooltip_mixin import TooltipPresenter
+
+        panel = self._panel((200, 100), 10)
+        table = QtWidgets.QTableWidget(5, 1, panel)
+        table.horizontalHeader().hide()
+        table.verticalHeader().hide()
+        table.setGeometry(0, 0, 200, 100)
+        for row in range(5):
+            table.setRowHeight(row, 19)
+            item = QtWidgets.QTableWidgetItem("row")
+            item.setToolTip(self.TIP)
+            table.setItem(row, 0, item)
+        TooltipPresenter.manage(table)
+        panel.show()
+        self.app.processEvents()
+        view = table.viewport()
+        cell = table.visualRect(table.model().index(4, 0))
+        tip, _ = self._hover(view, cell.center())
+        place = QtCore.QRect(view.mapToGlobal(cell.topLeft()), cell.size())
+        self.assertFalse(tip.intersects(place), f"{tip} covers {place}")
+
+    def test_over_a_tall_widget_a_tip_turned_up_leaves_room_to_move(self):
+        """The whole of a tall widget cannot be kept clear: the pointer's reach is."""
+        from qtpy import QtCore
+        from uitk.widgets.mixins.tooltip_mixin import TooltipPresenter
+
+        panel = self._panel((200, 200), 10)
+        area = QtWidgets.QFrame(panel)
+        area.setGeometry(0, 0, 200, 200)
+        area.setToolTip(self.TIP)
+        TooltipPresenter.manage(area)
+        panel.show()
+        self.app.processEvents()
+        tip, pointer = self._hover(area, QtCore.QPoint(60, 190))
+        self.assertGreaterEqual(pointer.y() - tip.bottom(), 16)
+
+    def test_an_animated_tip_is_placed_too_and_the_setting_stays(self):
+        """Qt rolls a tip in through a window of its own, placed before the tip is."""
+        from qtpy import QtCore
+
+        effects = (QtCore.Qt.UI_General, QtCore.Qt.UI_AnimateTooltip)
+        for effect in effects:
+            on = self.app.isEffectEnabled(effect)
+            self.addCleanup(self.app.setEffectEnabled, effect, on)
+            self.app.setEffectEnabled(effect, True)
+        button = self._button(inset=10)
+        tip, _ = self._hover(button, QtCore.QPoint(9, 15))
+        place = QtCore.QRect(button.mapToGlobal(QtCore.QPoint(0, 0)), button.size())
+        self.assertFalse(tip.intersects(place), f"{tip} covers {place}")
+        self.assertTrue(all(map(self.app.isEffectEnabled, effects)))
+
+    def test_a_tip_that_is_up_is_left_where_it_is(self):
+        """Qt leaves a tip in place as the pointer rests again on one widget."""
+        from qtpy import QtCore
+
+        button = self._button(inset=10)
+        first, _ = self._hover(button, QtCore.QPoint(9, 15))
+        again, _ = self._hover(button, QtCore.QPoint(3, 4), fresh=False)
+        self.assertEqual(first, again)
+
+
+class TestATipStaysWhileThePointerIsThere(_TipOnScreen):
+    """A tip hides once the pointer has left what it describes, and not before.
+
+    Qt starts a 300 ms hide on any Leave, and showing the same tip again does not
+    stop it: a pointer that slipped off a 19 px button for a moment and came back
+    lost its tip a moment later, resting on the button.
+    """
+
+    def setUp(self):
+        from qtpy import QtCore, QtGui
+        from uitk.widgets.mixins.tooltip_mixin import TooltipPresenter
+
+        self.presenter = TooltipPresenter
+        self.button = self._button(inset=300)
+        self.on = self.button.mapToGlobal(QtCore.QPoint(9, 9))
+        self.off = self.on - QtCore.QPoint(0, 15)  # the panel, just above it
+        self.point = QtGui.QCursor.setPos
+        self.addCleanup(self.point, self.button.window().pos() - QtCore.QPoint(50, 50))
+        self.point(self.off)
+        self._wait(20)
+        self.point(self.on)
+        self._wait(20)
+
+    @staticmethod
+    def _wait(ms):
+        from qtpy.QtTest import QTest
+
+        QTest.qWait(ms)
+
+    def _show(self, widget=None):
+        from qtpy import QtCore
+
+        self._hover(widget or self.button, QtCore.QPoint(9, 9))
+
+    def _slip(self, ms=60):
+        self.point(self.off)
+        self._wait(ms)
+        self.point(self.on)
+
+    def test_a_slip_off_the_button_and_back_leaves_it_up(self):
+        self._show()
+        self._slip()
+        self._wait(450)
+        self.assertIsNotNone(self._tip(), "the tip hid under a resting pointer")
+
+    def test_every_later_slip_leaves_it_up_too(self):
+        self._show()
+        self._slip()
+        for _ in range(8):  # Qt's hide now comes due every 300 ms: meet it
+            self._wait(40)
+            self._slip(90)
+            self.assertIsNotNone(self._tip(), "a short slip hid the tip")
+
+    def test_a_leave_sent_by_another_widget_leaves_it_up(self):
+        from qtpy import QtCore
+
+        self._show()
+        other = QtWidgets.QWidget(self.button.window())
+        self.app.sendEvent(other, QtCore.QEvent(QtCore.QEvent.Type.Leave))
+        self._wait(450)
+        self.assertIsNotNone(self._tip(), "another widget's Leave hid the tip")
+
+    def test_it_hides_once_the_pointer_is_gone(self):
+        self._show()
+        self.point(self.off)
+        self._wait(450)
+        self.assertIsNone(self._tip(), "the tip outstayed the pointer")
+
+    def test_it_hides_once_the_pointer_is_gone_after_a_slip(self):
+        self._show()
+        self._slip()
+        self._wait(450)
+        self.point(self.off)
+        self._wait(750)
+        self.assertIsNone(self._tip(), "the tip outstayed the pointer")
+
+    def test_its_display_time_still_ends_it(self):
+        self.button.setToolTipDuration(500)
+        self._show()
+        self._slip()
+        self._wait(400)
+        self.assertIsNotNone(self._tip())
+        self._wait(250)  # and before Qt wakes the next one, 700 ms on
+        self.assertIsNone(self._tip(), "the tip outlived its display time")
+
+    def test_hiding_it_by_hand_hides_it(self):
+        self._show()
+        self.presenter.show_text(self.on, "", self.button)
+        self._wait(450)
+        self.assertIsNone(self._tip(), "an empty text left the tip up")
+
+    def test_what_has_no_tip_of_its_own_ends_it(self):
+        """A drawn item's tip goes as the pointer moves off the item, in the view."""
+        from qtpy import QtCore
+
+        scene = QtWidgets.QGraphicsScene(0, 0, 200, 60)
+        self.addCleanup(scene.deleteLater)
+        scene.addRect(0, 0, 40, 40).setToolTip(self.TIP)
+        view = QtWidgets.QGraphicsView(scene, self.button.window())
+        view.setGeometry(0, 0, 200, 60)
+        view.setAlignment(QtCore.Qt.AlignLeft | QtCore.Qt.AlignTop)
+        view.show()
+        self.presenter.manage(view)
+        port = view.viewport()
+        self.point(port.mapToGlobal(QtCore.QPoint(9, 9)))
+        self._wait(20)
+        self._show(port)
+        bare = QtCore.QPoint(150, 30)
+        self.point(port.mapToGlobal(bare))
+        TestPresenter._hover(port, bare)
+        self._wait(450)
+        self.assertIsNone(self._tip(), "an item's tip stayed over the bare view")
+
+
 class TestCompositesJoinThePresenter(unittest.TestCase):
     """What uitk builds in code is never registered, so each composite hands
     its tooltip-bearing parts to the presenter where it builds them."""

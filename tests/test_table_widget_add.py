@@ -65,6 +65,33 @@ class TestTableAddEmptyDict(QtBaseTestCase):
         self.assertEqual(table.columnCount(), 0)
 
 
+class TestTableAddEmptyWithHeaders(QtBaseTestCase):
+    """add(<no rows>, headers=[...]) must lay out the given headers.
+
+    Regression: empty data counted as one column, so headers of any other
+    length were dropped -- a caller styling its header items by column (an
+    empty scene's material list) got None from horizontalHeaderItem.
+    """
+
+    def test_empty_list_keeps_headers(self):
+        from uitk.widgets.tableWidget import TableWidget
+
+        table = self.track_widget(TableWidget())
+        table.add([], headers=["Name", "Type", ""])
+        self.assertEqual(table.rowCount(), 0)
+        self.assertEqual(table.columnCount(), 3)
+        self.assertEqual(table.horizontalHeaderItem(1).text(), "Type")
+        self.assertIsNotNone(table.horizontalHeaderItem(2))
+
+    def test_empty_dict_keeps_headers(self):
+        from uitk.widgets.tableWidget import TableWidget
+
+        table = self.track_widget(TableWidget())
+        table.add({}, headers=["Name", "Type"])
+        self.assertEqual(table.columnCount(), 2)
+        self.assertEqual(table.horizontalHeaderItem(0).text(), "Name")
+
+
 class TestHeaderFormatterColumnRef(QtBaseTestCase):
     """set_header_formatter must key by resolved header text.
 

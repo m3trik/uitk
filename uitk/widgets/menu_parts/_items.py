@@ -330,7 +330,7 @@ class _MenuItems:
             any_shown = show(item, all(w in said for w in wanted)) or any_shown
         if heading is not None:
             show(heading, not wanted or any_shown)
-        self._menu.adjustSize()
+        self._menu.fit_height_to_content()
 
     def click_first_shown(self) -> None:
         """Click the first button the search shows (a checkbox ticks)."""
@@ -382,6 +382,13 @@ class _MenuItems:
             ]
 
         return items
+
+    def get_fields(self):
+        fields = []
+        for item in self.get_items():
+            row = getattr(item, "_row_fields", None)
+            fields.extend([_LayoutItems.unwrap(item)] if row is None else row)
+        return fields
 
     def get_item(self, identifier):
         menu = self._menu
@@ -782,6 +789,7 @@ class _MenuItems:
         # One grid cell, full width: the grid stays single-column so no sibling
         # row is reflowed. A bare QWidget isn't height-constrained, so the row
         # keeps the natural height of its checkboxes.
+        container._row_fields = widgets  # what get_fields reads the row as
         menu.add(container)
         return widgets
 

@@ -278,11 +278,10 @@ class WindowHeight:
 
         The form for a caller that holds a widget rather than a window -- a
         registry of rows it has just shown or hidden, say. A host that states
-        its own ``fit_height_to_content`` (any :class:`MainWindow`, and
-        anything that overrides it) is asked in its own terms, so a panel
-        that fits differently keeps doing so; anything else has its layouts
-        settled and is asked to ``adjustSize``, which is how a popup menu
-        re-measures. Resolved at
+        its own ``fit_height_to_content`` (any :class:`MainWindow` or
+        :class:`Menu`, and anything that overrides it) is asked in its own
+        terms, so a panel that fits differently keeps doing so; anything else
+        has its layouts settled and is asked to ``adjustSize``. Resolved at
         call time rather than bound once, because the window a widget is in
         is not necessarily the one it was built in.
 

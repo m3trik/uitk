@@ -17,6 +17,7 @@ from qtpy import QtCore, QtGui, QtWidgets
 
 from conftest import QtBaseTestCase
 from uitk.handlers.ui_handler import UiHandler
+from uitk.managers.settings_manager import SettingsManager
 from uitk.managers.shortcut_manager import ShortcutManager
 from uitk.widgets.marking_menu._marking_menu import MarkingMenu
 from uitk.widgets.marking_menu.marking_menu_host import (
@@ -88,6 +89,12 @@ class _HostCase(QtBaseTestCase):
         super().tearDown()
 
     def _make_mm(self, context_tag, **kwargs):
+        # Each test starts from "the user never chose a key": a rebind records
+        # it for the context, and the next menu built there applies it.
+        store = SettingsManager(namespace="switchboard").branch("configurable")
+        tags = {context_tag}
+        store.clear(MarkingMenu._user_key_store_key(tags))
+        store.clear(MarkingMenu._binding_store_key(tags))
         mm = MarkingMenu(
             bindings=dict(self.BINDINGS), context_tags={context_tag}, **kwargs
         )
@@ -167,7 +174,7 @@ class TestNoHost(_HostCase):
 
 class TestStartMenuNames(_HostCase):
     def test_a_start_menu_built_in_code_is_a_binding_target(self):
-        """``register_ui`` registers like a ``.ui`` file, so the Menu Bindings
+        """``register_ui`` registers like a ``.ui`` file, so the chord rows'
         pick list (``start_menu_names``) lists it as it lists a file."""
         mm = self._make_mm("t_host_startmenus")
         mm.sb.register_ui("codebuilt#startmenu", QtWidgets.QWidget)

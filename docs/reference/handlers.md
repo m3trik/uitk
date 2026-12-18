@@ -54,7 +54,7 @@ A header no panel configured takes the mode's whole set of buttons. A header a p
 
 ## EditorHandler: the bundled editors
 
-Every Switchboard registers one as `sb.handlers.editor`, listing the windows `sb.editors` opens (`style_editor`, `icon_editor`, `shortcut_editor`, `global_shortcuts`, `ui_browser`, `preset_editor`) as launcher rows, so the UI Browser finds itself. `Switchboard(handlers={"editor": None})` leaves it out.
+Every Switchboard registers one as `sb.handlers.editor`, listing the windows `sb.editors` opens (`style_editor`, `icon_editor`, `shortcut_editor`, `marking_menu_shortcuts`, `ui_browser`, `preset_editor`) as launcher rows, so the UI Browser finds itself. `Switchboard(handlers={"editor": None})` leaves it out.
 
 ## ExternalAppHandler: apps from other packages
 

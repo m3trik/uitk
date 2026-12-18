@@ -54,31 +54,10 @@ class CenteredIconActionDelegate(RowSelectionBorderDelegate):
     ``DecorationRole`` / ``BackgroundRole`` (set by the caller), so a state
     change is a plain ``setIcon`` / ``setBackground`` — no widget churn.
 
-    :meth:`fill_cell_background` and :meth:`paint_centered_icon` are the
-    shared painting primitives (also used by
+    :meth:`fill_cell_background` (from :class:`RowSelectionBorderDelegate`) and
+    :meth:`paint_centered_icon` are the shared painting primitives (also used by
     :class:`uitk.widgets.table_actions._CenteredIconDelegate`).
     """
-
-    @staticmethod
-    def fill_cell_background(painter, rect, index):
-        """Paint an item's ``BackgroundRole`` tint into *rect*; ``True`` if it did.
-
-        A delegate that paints its own content (a centered icon) and lets the style
-        draw the cell chrome must fill the item brush itself: the stylesheet style's
-        ``CE_ItemViewItem`` drops the item's ``BackgroundRole`` in favor of the QSS
-        ``::item`` rules, so a per-state tint (a ``TableActions`` ``background``
-        state, a "modified" cue) silently vanishes otherwise. Call this *before*
-        ``drawControl`` (and clear ``opt.backgroundBrush`` so the style doesn't
-        double-fill); the style still layers hover / selection over the tint.
-        """
-        brush = index.data(QtCore.Qt.BackgroundRole)
-        if isinstance(brush, QtGui.QBrush) and brush.style() != QtCore.Qt.NoBrush:
-            painter.fillRect(rect, brush)
-            return True
-        if isinstance(brush, QtGui.QColor) and brush.alpha() > 0:
-            painter.fillRect(rect, brush)
-            return True
-        return False
 
     @staticmethod
     def suppress_hover_if_noninteractive(opt, index):

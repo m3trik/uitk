@@ -2,6 +2,7 @@
 # coding=utf-8
 from __future__ import annotations
 
+import html
 from typing import Any, Callable, Mapping, Optional
 
 import pythontk as ptk
@@ -31,6 +32,9 @@ class Footer(QtWidgets.QWidget, AttributesMixin, SizeGripMixin):
     cancels, and a double-click on the text says so (:attr:`status_double_clicked`)
     -- what a panel offering an inline rename in its footer listens for.
 
+    Hovering the status text shows what the line could not: the whole of a
+    message cut to fit, and the *detail* given with it (:meth:`setStatusText`).
+
     Attributes:
         progress_bar (ProgressBar): The embedded progress bar widget
         status_label (QLabel): The status text label
@@ -58,6 +62,11 @@ class Footer(QtWidgets.QWidget, AttributesMixin, SizeGripMixin):
     #: Total gap before the size grip. Its spacer supplies what the layout
     #: spacing doesn't (see _setup_size_grip).
     GRIP_GAP = 6
+
+    #: What fills the footer's height, however it is added (see _fit_controls).
+    CONTROLS = (QtWidgets.QAbstractButton, QtWidgets.QComboBox)
+    #: Padding subtracted from the footer's height to size a button's icon.
+    ICON_MARGIN = 6
 
     #: Busy indicator: a uitk icon rotated through BUSY_FRAMES steps, one
     #: step per BUSY_FRAME_MS while the event loop is free and one per
@@ -96,6 +105,8 @@ class Footer(QtWidgets.QWidget, AttributesMixin, SizeGripMixin):
         self._default_status_text = ""
         self._status_level = None
         self._status_color = None
+        self._status_detail = ""  # what a hover adds to the message
+        self._status_cut = False  # the label shows less than the message
         self._size_grip = None
         self._center_spacer_added = False
         # The in-place status editor (:meth:`edit_status`), built on first use,
@@ -151,12 +162,17 @@ class Footer(QtWidgets.QWidget, AttributesMixin, SizeGripMixin):
         content_layout.addLayout(text_row)
         # Watched for the double-click that asks for an in-place edit.
         self._status_label.installEventFilter(self)
+        TooltipPresenter._bind(self._status_label, self._status_tooltip)
 
         self._busy_frames: list = []
         self._busy_frame = 0
         self._busy_timer = QtCore.QTimer(self)
         self._busy_timer.setInterval(self.BUSY_FRAME_MS)
         self._busy_timer.timeout.connect(self._advance_busy)
+        # Hides a finished task's bar a moment later; the next task stops it.
+        self._finish_timer = QtCore.QTimer(self)
+        self._finish_timer.setSingleShot(True)
+        self._finish_timer.timeout.connect(self._on_progress_finished)
 
         self._progress_bar = ProgressBar(auto_hide=True)
         self._progress_bar.setTextVisible(False)
@@ -300,6 +316,32 @@ class Footer(QtWidgets.QWidget, AttributesMixin, SizeGripMixin):
 
     # ── Action buttons ───────────────────────────────────────────
 
+    def _fit_controls(self) -> None:
+        """Give every button and combo box added to the footer its full height,
+        an icon-only action button as a square, a divider a part of it.
+
+        Run on each add and whenever the footer's height changes, so one sized
+        for a footer that a taller control then grew still fills it. The height
+        is fixed on the control: an option box beside it squares itself to that.
+        """
+        height = self.height()
+        for widget in self.findChildren(QtWidgets.QWidget):
+            fit = widget.property("footerFit")
+            if fit == "square":
+                widget.setFixedSize(height, height)
+            elif fit == "height":
+                widget.setFixedHeight(height)
+            elif fit == "divider":
+                widget.setFixedSize(1, round(height * 0.6))
+
+    @staticmethod
+    def _light_on_hover(widget: QtWidgets.QWidget) -> None:
+        """Brighten the glyph of a control, and of its option box's buttons,
+        under the pointer (the stylesheet lifts its ground)."""
+        from uitk.managers.icon_manager import IconManager
+
+        IconManager.light_on_hover(widget)
+
     def add_widget(
         self,
         widget: QtWidgets.QWidget,
@@ -321,6 +363,11 @@ class Footer(QtWidgets.QWidget, AttributesMixin, SizeGripMixin):
         ``rounded=True`` (default) gives the widget slightly rounded
         corners via the ``footerRounded`` style property; set ``False``
         for hard square edges.
+
+        A button or combo box (:attr:`CONTROLS`) fills the footer's height,
+        whatever height it came with; any other widget keeps its own. One
+        taller than the footer grows it. A button's icon brightens under the
+        pointer.
         """
         if side not in ("left", "right", "center"):
             raise ValueError(f"side must be 'left', 'right' or 'center', got {side!r}")
@@ -350,6 +397,10 @@ class Footer(QtWidgets.QWidget, AttributesMixin, SizeGripMixin):
             needed = 0
         if needed and needed > self.height():
             self.setFixedHeight(needed)
+        if isinstance(widget, self.CONTROLS):
+            widget.setProperty("footerFit", "height")
+            self._fit_controls()
+            self._light_on_hover(widget)
         return widget
 
     def add_action_button(
@@ -393,21 +444,20 @@ class Footer(QtWidgets.QWidget, AttributesMixin, SizeGripMixin):
         btn.setProperty("footerRounded", bool(rounded))
         self._refresh_style(btn)
         self._apply_rounded_style(btn, rounded)
-        h = self.height()
-        btn_h = max(h - 2, 1)  # 1px clearance top and bottom
         initial_icon = icon_name or (states[0].get("icon") if states else None)
-        if initial_icon and not text:
-            btn.setFixedSize(btn_h, btn_h)  # square for icon-only
-        else:
-            btn.setFixedHeight(btn_h)  # flexible width for text
+        # Square for icon-only, flexible width for text (see _fit_controls).
+        icon_only = bool(initial_icon and not text)
+        btn.setProperty("footerFit", "square" if icon_only else "height")
+        self._fit_controls()
         btn.setCursor(QtGui.QCursor(QtCore.Qt.ArrowCursor))
+        self._light_on_hover(btn)
 
         if initial_icon:
             from uitk.managers.icon_manager import IconManager
 
-            # Margin 6 keeps the historical h*0.7 sizing (13 px on a 19 px
-            # footer) while delegating the math to IconManager.
-            IconManager.fit_icon(btn, initial_icon, h, margin=6)
+            IconManager.fit_icon(
+                btn, initial_icon, self.height(), margin=self.ICON_MARGIN
+            )
 
         if tooltip:
             btn.setToolTip(tooltip)
@@ -426,6 +476,16 @@ class Footer(QtWidgets.QWidget, AttributesMixin, SizeGripMixin):
 
         self._insert_right(btn)
         return btn
+
+    def add_divider(self) -> QtWidgets.QFrame:
+        """Add a short vertical rule to the right side, after what is there:
+        it sets one group of buttons apart from the next."""
+        rule = QtWidgets.QFrame(self)
+        rule.setProperty("class", "footerDivider")
+        rule.setProperty("footerFit", "divider")
+        self._insert_right(rule)
+        self._fit_controls()
+        return rule
 
     def _insert_right(self, widget: QtWidgets.QWidget) -> None:
         """Place *widget* rightmost, just before the size grip if there is one,
@@ -465,7 +525,11 @@ class Footer(QtWidgets.QWidget, AttributesMixin, SizeGripMixin):
         self._size_grip = value
 
     def setText(
-        self, text: str, level: Optional[str] = None, color: Optional[str] = None
+        self,
+        text: str,
+        level: Optional[str] = None,
+        color: Optional[str] = None,
+        detail: Optional[str] = None,
     ) -> None:
         """Set the status text (convenience method matching QLabel API).
 
@@ -476,8 +540,9 @@ class Footer(QtWidgets.QWidget, AttributesMixin, SizeGripMixin):
                 ``None`` leaves the theme default color.
             color (str, optional): An explicit foreground color (any CSS
                 color), outranking *level*'s. ``None`` uses *level*'s.
+            detail (str, optional): What hovering the text adds to it.
         """
-        self.setStatusText(text, level, color)
+        self.setStatusText(text, level, color, detail)
 
     def text(self) -> str:
         """Get the current displayed text (convenience method matching QLabel API).
@@ -492,11 +557,14 @@ class Footer(QtWidgets.QWidget, AttributesMixin, SizeGripMixin):
         text: str | None = None,
         level: Optional[str] = None,
         color: Optional[str] = None,
+        detail: Optional[str] = None,
     ) -> None:
         """Set the status text of the footer.
 
         Parameters:
-            text (str): The new status text.
+            text (str): The new status text, plain or rich (a ``<b>`` or a
+                colored ``<span>`` on the word that matters). One too wide is
+                cut in the middle, its formats kept, and shows whole on hover.
             level (str, optional): Severity for color coding — one of
                 ``LEVEL_COLORS`` (``info``/``success``/``warning``/``error``).
                 ``None`` (default) restores the theme default color, so
@@ -504,8 +572,13 @@ class Footer(QtWidgets.QWidget, AttributesMixin, SizeGripMixin):
             color (str, optional): An explicit foreground color (any CSS
                 color) for a host's own palette, outranking *level*'s.
                 ``None`` (default) uses *level*'s.
+            detail (str, optional): What hovering the text adds to it, plain
+                or rich (:meth:`pythontk.TooltipFormat.fmt`): the reasons, the
+                names, the paths a line has no room for. It goes with its
+                message: the next one starts with none.
         """
         self._status_text = text or ""
+        self._status_detail = detail or ""
         self._apply_status_level(level, color)
         self._elide_status_text()
 
@@ -530,6 +603,19 @@ class Footer(QtWidgets.QWidget, AttributesMixin, SizeGripMixin):
         color = color or self.LEVEL_COLORS.get(level)
         base = "background: transparent; border: none;"
         self._status_label.setStyleSheet(base + (f" color: {color};" if color else ""))
+
+    def _status_tooltip(self) -> str:
+        """The status label's tooltip: the whole message where the label cuts
+        it, then its detail; empty where the line already says it all."""
+        whole = self._status_text or self._default_status_text
+        parts = [p for p in (whole if self._status_cut else "", self._status_detail) if p]
+        rich = [ptk.TooltipFormat.is_rich(part) for part in parts]
+        if len(parts) < 2 or not any(rich):
+            return "\n\n".join(parts)
+        return "<br><br>".join(
+            part if is_rich else html.escape(part, quote=False).replace("\n", "<br>")
+            for part, is_rich in zip(parts, rich)
+        )
 
     def setDefaultStatusText(self, text: str | None = None) -> None:
         """Set fallback text shown when no explicit status is provided."""
@@ -722,6 +808,9 @@ class Footer(QtWidgets.QWidget, AttributesMixin, SizeGripMixin):
             update()           # synchronous work.
             footer.finish_progress()
         """
+        # A task that just finished hides its bar a moment later: not this one's.
+        self._finish_timer.stop()
+        self._status_before_hold = None
         if text:
             self.setStatusText(text)
         # text="" keeps the label off the thin bar (the footer's status label
@@ -786,7 +875,7 @@ class Footer(QtWidgets.QWidget, AttributesMixin, SizeGripMixin):
         self._stop_busy()
         if text:
             self.setStatusText(text)
-        QtCore.QTimer.singleShot(delay_ms, self._on_progress_finished)
+        self._finish_timer.start(delay_ms)
 
     def cancel_progress(self):
         """Cancel the current progress operation."""
@@ -815,6 +904,11 @@ class Footer(QtWidgets.QWidget, AttributesMixin, SizeGripMixin):
         :meth:`update_progress`. *busy* is :meth:`start_progress`'s: the
         spinner beside the text, on by default for indeterminate work.
 
+        On exit the status says how the task ended: ``Complete``,
+        ``Canceled`` (Esc, or a ``ptk.OperationCancelled``) or ``Failed``
+        (any other error, which propagates). A caller with more to say sets
+        the status after the block.
+
         Example (determinate)::
 
             with footer.progress(total=len(files), text="Copying") as update:
@@ -835,6 +929,10 @@ class Footer(QtWidgets.QWidget, AttributesMixin, SizeGripMixin):
 
     def _on_progress_finished(self):
         """Hide and reset the bar when the task completes."""
+        self._finish_timer.stop()
+        # The bar stops listening for Esc here, so the release that ends a hold
+        # is never heard: its held status must not outlive the task.
+        self._status_before_hold = None
         self._stop_busy()
         self._progress_bar.hide()
         self._progress_bar.reset()
@@ -966,6 +1064,8 @@ class Footer(QtWidgets.QWidget, AttributesMixin, SizeGripMixin):
         """Debounce resize: restart timer on each event so we only
         recalculate font + elision once the user finishes resizing."""
         self._resize_timer.start()
+        if event.oldSize().height() != event.size().height():
+            self._fit_controls()
         super().resizeEvent(event)
 
     def showEvent(self, event):
@@ -991,13 +1091,15 @@ class Footer(QtWidgets.QWidget, AttributesMixin, SizeGripMixin):
         """Elide the displayed status text to fit available label width.
 
         Rich text shows whole while it fits, measured as it renders (bold is
-        wider than the plain metrics say). Past that it is elided as PLAIN
-        text: eliding the markup itself counted the tags as text and could
-        leave half a tag on screen.
+        wider than the plain metrics say). Past that its characters are cut,
+        never its markup, so what is left keeps its formats
+        (:meth:`_elide_rich_text`). What was cut shows on hover
+        (:meth:`_status_tooltip`).
         """
         label = self._status_label
         text = self._status_text or self._default_status_text
         rich = bool(text) and QtGui.Qt.mightBeRichText(text)
+        self._status_cut = False
         label.setTextFormat(QtCore.Qt.RichText if rich else QtCore.Qt.PlainText)
         if not text:
             label.setText("")
@@ -1022,12 +1124,40 @@ class Footer(QtWidgets.QWidget, AttributesMixin, SizeGripMixin):
             doc.setDefaultFont(label.font())
             doc.setDocumentMargin(0)
             doc.setHtml(text)
-            if doc.idealWidth() <= available:
-                label.setText(text)
-                return
-            label.setTextFormat(QtCore.Qt.PlainText)
-            text = doc.toPlainText()
-        label.setText(fm.elidedText(text, QtCore.Qt.ElideMiddle, available))
+            if doc.idealWidth() > available:
+                self._status_cut = True
+                text = self._elide_rich_text(doc, available)
+        else:
+            elided = fm.elidedText(text, QtCore.Qt.ElideMiddle, available)
+            self._status_cut = elided != text
+            text = elided
+        label.setText(text)
+
+    @staticmethod
+    def _elide_rich_text(doc: QtGui.QTextDocument, available: int) -> str:
+        """*doc* as HTML *available* px wide: an ellipsis for as few of its
+        middle characters as that takes, every other one in its own format."""
+        length = doc.characterCount() - 1  # less the final block's own
+
+        def cut(keep: int) -> QtGui.QTextDocument:
+            part = doc.clone()
+            cursor = QtGui.QTextCursor(part)
+            head = (keep + 1) // 2
+            cursor.setPosition(head)
+            cursor.setPosition(
+                length - (keep - head), QtGui.QTextCursor.KeepAnchor
+            )
+            cursor.insertText("…")
+            return part
+
+        low, high = 0, max(length - 1, 0)  # the most characters kept that fit
+        while low < high:
+            middle = (low + high + 1) // 2
+            if cut(middle).idealWidth() <= available:
+                low = middle
+            else:
+                high = middle - 1
+        return cut(low).toHtml()
 
     def _apply_transparent_style(self):
         """Style children to blend seamlessly with the footer.
@@ -1115,11 +1245,19 @@ class FooterProgressContext:
         return self._footer.start_progress(self._total, self._text, self._busy)
 
     def __exit__(self, exc_type, exc_val, exc_tb):
-        """Finish progress."""
-        if exc_type is None and not self._footer.progress_bar.is_cancelled:
+        """Finish progress, the status saying how it ended: a step's text left
+        there reads as work still running."""
+        cancelled = self._footer.progress_bar.is_cancelled or (
+            exc_type is not None and issubclass(exc_type, ptk.OperationCancelled)
+        )
+        if exc_type is None and not cancelled:
             self._footer.finish_progress("Complete", delay_ms=500)
+            return False
+        self._footer._on_progress_finished()
+        if cancelled:
+            self._footer.setStatusText("Canceled", level="warning")
         else:
-            self._footer._on_progress_finished()
+            self._footer.setStatusText("Failed", level="error")
         return False
 
 
@@ -1161,9 +1299,10 @@ class FooterStatusController:
     def update(self) -> None:
         if not self._footer:
             return
-        value = self._resolver() if self._resolver else ""
-        value = self._truncate_value(value)
-        self._footer.setStatusText(value)
+        whole = self._resolver() if self._resolver else ""
+        value = self._truncate_value(whole)
+        # What the truncation took shows on hover.
+        self._footer.setStatusText(value, detail=whole if value != whole else None)
 
     def _truncate_value(self, value: str) -> str:
         """Truncate ``value`` per the configured ``StrUtils.truncate`` kwargs."""

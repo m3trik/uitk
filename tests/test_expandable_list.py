@@ -243,6 +243,35 @@ class TestExpandableList(QtBaseTestCase):
         # And its content-driven hint is free to exceed the root's 30px cap.
         self.assertGreater(sublist.sizeHint().width(), 30)
 
+    def test_a_hidden_row_takes_no_room(self):
+        """A row a host does not serve is hidden, not removed.
+
+        Bug: ``sizeHint`` counted it, so the flyout opened a row too tall and the
+        layout spread the surplus between the rows it showed: one list's rows stood
+        2 px apart beside another's that touched (live: the Scene menu's Import,
+        Export and Tools lists). A hidden row wider than the rest widened it too.
+        Fixed: 2026-12-17
+        """
+        lw = ExpandableList(self.window, fixed_item_height=18)
+        self.track_widget(lw)
+        rows = ["One", "Two", "Three", "Four", "Five"]
+        with_hidden, without = lw.add("A").sublist, lw.add("B").sublist
+        shown = [with_hidden.add(row) for row in rows]
+        with_hidden.add("A row only another host serves, and the widest").hide()
+        without.add(rows)
+        self.assertEqual(with_hidden.sizeHint(), without.sizeHint())
+        self.assertEqual(with_hidden.sizeHint().height(), 18 * len(rows))
+
+        self.window.setCentralWidget(lw)
+        self.window.resize(300, 300)
+        self.window.show()
+        lw._handle_widget_enter_event(lw.get_items()[0])
+        QtWidgets.QApplication.processEvents()
+        tops = [row.y() for row in shown]
+        self.assertEqual(
+            [b - a for a, b in zip(tops, tops[1:])], [18] * 4, "rows stand apart"
+        )
+
     def test_overlay_first_sublist_covers_starting_list_width(self):
         """Covering presets are the exception to content-sizing: the first
         sublist sits on top of the starting list, so it must be at least as wide

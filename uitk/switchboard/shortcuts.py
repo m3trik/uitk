@@ -20,7 +20,7 @@ Public surface re-exported from :mod:`uitk.switchboard`:
 
 import inspect
 import re
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 from qtpy import QtCore, QtGui, QtWidgets
 
 from uitk.managers.shortcut_manager import (
@@ -584,7 +584,6 @@ class _Shortcuts:
                     "doc": inspect.cleandoc(doc).split("\n")[0] if doc else "",
                     "hidden": hidden,
                     "editable": editable,
-                    "clearable": bool(meta.get("clearable", True)),
                 }
             )
 
@@ -807,6 +806,11 @@ class _Shortcuts:
     #: and write keys can't drift.
     _COMMAND_NS = "Commands"
 
+    #: How a protected binding answers a change that would break it: ``refuse``
+    #: leaves it unchanged and says why; ``warn`` says why and lets the person
+    #: go ahead (the editor asks; an API caller passes ``force=True``).
+    PROTECT_MODES = ("refuse", "warn")
+
     def command_settings(self):
         """The store holding command overrides (``shortcuts.Commands.*``)."""
         return self._sb.settings.branch("commands")
@@ -828,10 +832,17 @@ class _Shortcuts:
         hidden: bool = False,
         editable: bool = True,
         bind: bool = True,
-        clearable: bool = True,
         on_rebind: Optional[Callable[[str, str], None]] = None,
         value_getter: Optional[Callable[[], str]] = None,
+        protect: Optional[str] = None,
+        guard: Optional[Callable[[str], Optional[str]]] = None,
+        choices: Optional[Sequence[Tuple[str, str]]] = None,
+        trigger: Optional[str] = None,
     ) -> str:
+        if protect is not None and protect not in self.PROTECT_MODES:
+            raise ValueError(
+                f"protect={protect!r}: expected one of {self.PROTECT_MODES} or None"
+            )
         spec = {
             "name": name,
             "callback": callback,
@@ -841,7 +852,12 @@ class _Shortcuts:
             "doc": doc or ((callback.__doc__ if callback else "") or ""),
             "hidden": hidden,
             "editable": editable,
-            "clearable": clearable,
+            "protect": protect,
+            "guard": guard,
+            # A value picked from a list (``(value, label)`` pairs) behind a fixed
+            # trigger, rather than a captured key: e.g. the menu a chord opens.
+            "choices": [tuple(c) for c in choices] if choices else None,
+            "trigger": trigger,
             # Externally-owned / display-only binding support (see the docstring):
             # ``bind=False`` skips the register-created QShortcut; ``value_getter``
             # supplies the live current value; ``on_rebind`` receives editor edits.
@@ -879,7 +895,6 @@ class _Shortcuts:
             "doc": spec["doc"],
             "hidden": spec.get("hidden", False),
             "editable": spec.get("editable", True),
-            "clearable": spec.get("clearable", True),
         }
         carrier.__doc__ = spec["doc"]
         return carrier
@@ -896,6 +911,11 @@ class _Shortcuts:
         )
         for entry in entries:
             entry["command"] = True
+            spec = commands.get(entry["method"], {})
+            entry["protect"] = spec.get("protect")
+            if spec.get("choices"):
+                entry["choices"] = list(spec["choices"])
+                entry["trigger"] = spec.get("trigger") or ""
             # An externally-owned binding (bind=False) reads its live current
             # value from the owner, not command settings (never written for it),
             # so the editor shows + colors the real state (e.g. the marking
@@ -911,22 +931,59 @@ class _Shortcuts:
                     )
         return entries
 
+    def command_change_blocker(
+        self, name: str, value: str
+    ) -> Optional[Tuple[str, str]]:
+        """Why setting command *name* to *value* would break a protection.
+
+        Returns ``(mode, reason)`` -- *mode* one of :attr:`PROTECT_MODES` -- or
+        ``None`` when the change is free. A protected command refuses an empty
+        value (it must keep working); its ``guard`` vets any other value. A
+        guard alone (no ``protect``) refuses.
+
+        A protected binding's key taken by ANOTHER binding is the editor's
+        conflict check (it sees every binding); this answers for the binding
+        being changed.
+        """
+        spec = self.commands.get(name)
+        if spec is None:
+            return None
+        mode = spec.get("protect") or "refuse"
+        if spec.get("protect") and not value:
+            return (
+                mode,
+                f"{spec['label']} must keep a value: without it, it stops working.",
+            )
+        guard = spec.get("guard")
+        if guard is not None:
+            reason = guard(value)
+            if reason:
+                return mode, reason
+        return None
+
     def set_command_shortcut(
-        self, name: str, sequence: str, scope: Optional[str] = None
-    ) -> None:
+        self,
+        name: str,
+        sequence: str,
+        scope: Optional[str] = None,
+        force: bool = False,
+    ) -> bool:
         if name not in self.commands:
-            return
+            return False
+        if not force and self.command_change_blocker(name, sequence) is not None:
+            return False
         spec = self.commands[name]
         on_rebind = spec.get("on_rebind")
         if on_rebind is not None:
             on_rebind(sequence, scope or spec.get("scope", "application"))
-            return
+            return True
         store = self.command_settings()
         key = self.command_key(name)
         store.setValue(key, sequence)
         if scope:
             store.setValue(f"{key}.scope", scope)
         self.bind_command(name)
+        return True
 
     def _set_command_flag(self, name: str, flag: str, value: bool) -> None:
         """Persist + live-apply a command's ``hidden``/``editable`` flag override.

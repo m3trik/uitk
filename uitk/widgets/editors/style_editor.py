@@ -54,6 +54,7 @@ BASIC_TOKENS = frozenset(
 # small widgets above that); row-height tokens need a taller ceiling.
 LENGTH_TOKENS = {
     "RADIUS": (0, 8),
+    "DIALOG_RADIUS": (0, 16),
     "BORDER_W": (0, 8),
     "COMBOBOX_ITEM_HEIGHT": (0, 64),
     "TEXT_INSET": (0, 16),

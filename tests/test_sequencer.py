@@ -6929,44 +6929,57 @@ class TestPlayheadFrameEntry(BaseTestCase):
         self.assertTrue(self.tl._playhead_hit(QtCore.QPoint(int(x), 5)))
         self.assertFalse(self.tl._playhead_hit(QtCore.QPoint(int(x) + 200, 5)))
 
-    def test_the_prompt_moves_the_playhead_and_emits(self):
-        from qtpy import QtWidgets
+    @staticmethod
+    def _answering(value):
+        """The card a prompt opens, answered *value* (``None``: canceled)."""
+        from unittest import mock
+        from uitk.widgets.input_dialog import InputDialog
 
+        return mock.patch.object(InputDialog, "ask", new=lambda dialog: value)
+
+    def test_the_prompt_moves_the_playhead_and_emits(self):
         moved = []
         self.w.playhead_moved.connect(moved.append)
-        original = QtWidgets.QInputDialog.getDouble
-        QtWidgets.QInputDialog.getDouble = staticmethod(lambda *a, **k: (77.0, True))
-        try:
+        with self._answering(77.0):
             self.tl._prompt_playhead_time()
-        finally:
-            QtWidgets.QInputDialog.getDouble = original
         self.assertAlmostEqual(self.tl._scene.playhead.time, 77.0)
         self.assertEqual(moved, [77.0])
 
-    def test_a_cancelled_prompt_changes_nothing(self):
-        from qtpy import QtWidgets
+    def test_frame_zero_is_an_answer(self):
+        self.w.set_playhead(10.0)
+        with self._answering(0.0):
+            self.tl._prompt_playhead_time()
+        self.assertAlmostEqual(self.tl._scene.playhead.time, 0.0)
 
+    def test_a_marker_is_added_with_or_without_a_note(self):
+        add = next(
+            e["callback"]
+            for e in self.tl.default_context_entries(5.0)
+            if e and e["key"] == "add_marker"
+        )
+        for note, added in (("fix", 1), ("", 1), (None, 0)):
+            with self.subTest(note=note):
+                before = len(self.w.markers())
+                with self._answering(note):
+                    add()
+                self.assertEqual(len(self.w.markers()) - before, added)
+
+    def test_a_cancelled_prompt_changes_nothing(self):
         self.w.set_playhead(10.0)
         moved = []
         self.w.playhead_moved.connect(moved.append)
-        original = QtWidgets.QInputDialog.getDouble
-        QtWidgets.QInputDialog.getDouble = staticmethod(lambda *a, **k: (99.0, False))
-        try:
+        with self._answering(None):
             self.tl._prompt_playhead_time()
-        finally:
-            QtWidgets.QInputDialog.getDouble = original
         self.assertAlmostEqual(self.tl._scene.playhead.time, 10.0)
         self.assertEqual(moved, [])
 
     def test_double_click_on_the_playhead_prompts_instead_of_marking(self):
-        from qtpy import QtCore, QtGui, QtWidgets
+        from qtpy import QtCore, QtGui
 
         self.w.set_playhead(40.0)
         x = self._badge_x()
         before = len(self.w.markers())
-        original = QtWidgets.QInputDialog.getDouble
-        QtWidgets.QInputDialog.getDouble = staticmethod(lambda *a, **k: (12.0, True))
-        try:
+        with self._answering(12.0):
             self.tl.mouseDoubleClickEvent(
                 QtGui.QMouseEvent(
                     QtCore.QEvent.MouseButtonDblClick,
@@ -6976,8 +6989,6 @@ class TestPlayheadFrameEntry(BaseTestCase):
                     QtCore.Qt.NoModifier,
                 )
             )
-        finally:
-            QtWidgets.QInputDialog.getDouble = original
         self.assertEqual(len(self.w.markers()), before, "no marker may be added")
         self.assertAlmostEqual(self.tl._scene.playhead.time, 12.0)
 

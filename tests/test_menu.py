@@ -485,6 +485,51 @@ class TestMenuHideOnLeave(QtBaseTestCase):
             "spin-box option menu must hide on leave (passive editor focus must not block it)",
         )
 
+    def test_an_editor_in_an_option_box_or_a_row_is_demoted_too(self):
+        """The same wedge by another route: an option box stands its container
+        in for the field in the grid (and ``add_row`` one widget for several),
+        so the demotion, which read the grid, missed the editor inside."""
+        from uitk.widgets.optionBox.option_box_manager import OptionBoxManager
+
+        OptionBoxManager.patch_common_widgets()
+        menu = self.track_widget(Menu(hide_on_leave=True))
+        boxed = menu.add("QLineEdit", setObjectName="txt_boxed")
+        boxed.option_box.set_toggle(settings_key=False)
+        (in_row,) = menu.add_row([("QLineEdit", {"setObjectName": "txt_row"})])
+        menu.show()
+        self.assertIsNot(boxed.parentWidget(), menu, "wrapped")
+        for editor in (boxed, in_row):
+            self.assertEqual(
+                editor.focusPolicy(), QtCore.Qt.ClickFocus, editor.objectName()
+            )
+
+    def test_the_menus_fields_are_seen_through_what_holds_them(self):
+        from uitk.widgets.optionBox.option_box_manager import OptionBoxManager
+
+        OptionBoxManager.patch_common_widgets()
+        menu = self.track_widget(Menu())
+        plain = menu.add("QCheckBox", setObjectName="chk_plain")
+        boxed = menu.add("QLineEdit", setObjectName="txt_boxed")
+        boxed.option_box.set_toggle(settings_key=False)
+        row = menu.add_row(["QCheckBox", "QCheckBox"])
+        self.assertEqual(menu.get_fields(), [plain, boxed, *row])
+        menu.show()
+        self.assertEqual(menu.get_fields(), [plain, boxed, *row], "and once wrapped")
+
+    def test_a_menu_of_option_boxed_fields_offers_restore_defaults(self):
+        from uitk.widgets.optionBox.option_box_manager import OptionBoxManager
+
+        OptionBoxManager.patch_common_widgets()
+        menu = self.track_widget(Menu(add_defaults_button=True))
+        boxed = menu.add("QLineEdit", setObjectName="txt_boxed")
+        boxed.option_box.set_toggle(settings_key=False)
+        for _ in range(2):  # the wrap can land after the first show
+            menu.show()
+            QtWidgets.QApplication.processEvents()
+            button = menu._button_manager.get_button("defaults")
+            self.assertTrue(button is not None and button.isVisible())
+            menu.hide()
+
     def test_actively_focused_editor_still_blocks_hide_on_leave(self):
         """The demotion drops only *passive* auto-focus: once the user clicks
         into an editor (active editing), hide_on_leave is still suppressed so the
@@ -1343,6 +1388,57 @@ class TestMenuShowAsPopup(QtBaseTestCase):
         # Just test that it shows without error
         menu.show_as_popup(position="cursorPos")
         self.assertTrue(menu.isVisible())
+
+
+class TestMenuFollowsItsContent(QtBaseTestCase):
+    """An open menu whose items are shown or hidden is as tall as what is left."""
+
+    def setUp(self):
+        super().setUp()
+        self.anchor = self.track_widget(QtWidgets.QPushButton("Anchor"))
+        self.anchor.resize(400, 20)
+        self.anchor.show()
+        self.menu = self.track_widget(Menu(parent=self.anchor))
+        self.rows = [self.menu.add("QCheckBox", setText=f"Row {i}") for i in range(8)]
+
+    def _fit(self, shown):
+        for row in self.rows[1:]:
+            row.setVisible(shown)
+        self.menu.fit_height_to_content()
+        return self.menu.height()
+
+    def test_it_closes_up_and_opens_again_at_its_width(self):
+        self.menu.show_as_popup(anchor_widget=self.anchor, position="bottom")
+        full = self.menu.size()
+        self.assertLess(self._fit(False), full.height() - 5 * 18)
+        self.assertEqual(self._fit(True), full.height())
+        self.assertEqual(self.menu.width(), full.width())
+
+    def test_a_search_leaves_no_gap_under_what_it_found(self):
+        menu = self.track_widget(Menu(parent=self.anchor))
+        field = menu.add_filter()
+        for i in range(8):
+            menu.add("QPushButton", setText=f"Row {i}")
+        menu.show_as_popup(anchor_widget=self.anchor, position="bottom")
+        field.setText("row 3")
+        self.assertEqual(menu.height(), menu.sizeHint().height())
+
+    def test_an_open_menu_follows_a_row_hidden_by_anyone(self):
+        self.menu.show_as_popup(anchor_widget=self.anchor, position="bottom")
+        full = self.menu.height()
+        self.rows[3].hide()
+        QtWait.until(lambda: self.menu.height() < full, "the gap stayed")
+        self.rows[3].show()
+        QtWait.until(lambda: self.menu.height() == full, "the row was cut off")
+
+    def test_one_that_grows_stays_on_screen(self):
+        for row in self.rows[1:]:
+            row.hide()
+        self.menu.show_as_popup(anchor_widget=self.anchor, position="bottom")
+        screen = self.menu.screen().availableGeometry()
+        self.menu.move(screen.left() + 50, screen.bottom() - self.menu.height())
+        self._fit(True)
+        self.assertLessEqual(self.menu.geometry().bottom(), screen.bottom())
 
 
 class TestMenuCentralWidget(QtBaseTestCase):

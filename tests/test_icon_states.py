@@ -288,6 +288,52 @@ class TestIconStates(IconTestCase):
         self.assertEqual(log, ["fallback"])
         self.assertEqual(cycle.current_state, 1)
 
+    def test_a_switch_built_from_states_looks_as_every_toggle(self):
+        """A state marked ``checked`` (True or False) takes a switch's look:
+        the theme's check color and the highlight frame, or its off color and
+        none, repainted on a theme change, where a hex color would stay."""
+        from uitk.themes.style_sheet import StyleSheet
+        from uitk.widgets.mixins.switch_look import SwitchLook
+
+        host = self.track_widget(QtWidgets.QWidget())
+        btn = QtWidgets.QPushButton(host)
+        btn.setIconSize(QtCore.QSize(15, 15))
+        cycle = IconStates(
+            [
+                {"icon": "target", "checked": False},
+                {"icon": "target", "checked": True},
+            ],
+            widget=btn,
+        )
+
+        def theme_color(token):
+            return IconManager._normalize_color(
+                StyleSheet.resolve_variable(token, btn)
+            )
+
+        for theme in ("dark", "light"):
+            StyleSheet().set(host, theme=theme)
+            cycle.set_current_state(0)
+            self.assertEqual(
+                _icon_image(btn),
+                _reference_image("target", btn, theme_color("ICON_OFF")),
+                f"{theme}: the off state is the theme's off color",
+            )
+            self.assertFalse(SwitchLook.is_checked(btn))
+            cycle.set_current_state(1)
+            self.assertEqual(
+                _icon_image(btn),
+                _reference_image("target", btn, theme_color("ICON_CHECKED")),
+                f"{theme}: the on state is the theme's check color",
+            )
+            self.assertTrue(SwitchLook.is_checked(btn))
+        StyleSheet().set(host, theme="dark")
+        self.assertEqual(
+            _icon_image(btn),
+            _reference_image("target", btn, theme_color("ICON_CHECKED")),
+            "a theme change repaints the state's color",
+        )
+
 
 class TestStatefulActionSurvivesThemeSweep(IconTestCase):
     """End-to-end regression: an ActionOption's state color must survive the

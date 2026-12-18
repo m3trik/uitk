@@ -62,6 +62,46 @@ class TheNamesAskedForExist(unittest.TestCase):
         self.assertEqual(len(logged.output), 1, logged.output)
         self.assertIn("no_such_icon_name", logged.output[0])
 
+
+class AGlyphFitsAtEveryScale(unittest.TestCase):
+    """An icon draws whole on a screen scaled above 100%, as at 100%."""
+
+    def test_a_scaled_pixmap_holds_the_whole_glyph(self):
+        """Bug (2026-12-14): the pixmap for a screen scaled above 100% drew the
+        SVG at its physical size on a painter the pixel ratio already scales,
+        so the glyph came out that much larger and cropped (Blender and the
+        standalone apps scale with the monitor; Maya draws at 1)."""
+        from unittest import mock
+
+        svg = (ICON_DIR / "pin.svg").read_text(encoding="utf-8")
+
+        def ink(ratio):
+            """The glyph's ink box at *ratio*, in logical pixels."""
+            with mock.patch.object(
+                IconManager,
+                "_get_device_pixel_ratio",
+                new=classmethod(lambda cls: ratio),
+            ):
+                icon = IconManager._create_icon_from_svg(svg, (16, 16), False)
+            image = icon.pixmap(QtCore.QSize(16, 16), ratio).toImage()
+            points = [
+                (x, y)
+                for y in range(image.height())
+                for x in range(image.width())
+                if image.pixelColor(x, y).alpha() > 40
+            ]
+            xs, ys = [p[0] for p in points], [p[1] for p in points]
+            return [v / ratio for v in (min(xs), min(ys), max(xs) + 1, max(ys) + 1)]
+
+        at_one = ink(1.0)
+        for ratio in (1.5, 2.0):
+            edges = zip("left top right bottom".split(), ink(ratio), at_one)
+            for edge, scaled, plain in edges:
+                self.assertAlmostEqual(
+                    scaled, plain, delta=1, msg=f"{edge} at {ratio}x"
+                )
+
+
 PLACEHOLDER = "#888888"
 #: The second tone: the one opacity an icon's context draws at.
 SECOND_TONE = "0.45"

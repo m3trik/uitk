@@ -3,10 +3,13 @@
 """The unified shortcut editor: every binding in a Switchboard's registry.
 
 :class:`ShortcutEditor` lists, filters and edits the bindings (UI slots and
-UI-less commands) with presets and import/export. Two parts of the class live
-beside it: ``_action_cells`` (the Scope / Reset icon cells and the scope
-vocabulary) and ``_collision_checks`` (the checker registry and the conflict
-prompt).
+UI-less commands) with presets and import/export. A binding registered
+``protect=`` / ``guard=`` is vetted on every change (an edit, a reset, Reset to
+Defaults, a preset): refused with the reason, or warned and confirmed. A
+binding registered with ``choices`` (the menu a marking-menu chord opens) is
+picked from a dropdown on its action. Two parts of the class live beside it:
+``_action_cells`` (the Scope / Reset icon cells and the scope vocabulary) and
+``_collision_checks`` (the checker registry and the conflict prompt).
 """
 
 import html
@@ -16,12 +19,17 @@ import pythontk as ptk
 from qtpy import QtCore, QtGui, QtWidgets
 
 from uitk.managers.shortcut_manager import ShortcutManager
+from uitk.themes.style_sheet import StyleSheet
 from uitk.widgets.comboBox import ComboBox
 from uitk.widgets.delegates.centered_icon import CenteredIconActionDelegate
+from uitk.widgets.delegates.choice_capture import BorderedChoiceCaptureDelegate
 from uitk.widgets.delegates.row_selection import RowSelectionBorderDelegate
 from uitk.widgets.delegates.shortcut_capture import ShortcutCaptureDelegate
 from uitk.widgets.editors.editor_panel import EditorPanel
+from uitk.widgets.messageBox import MessageBox
 from uitk.widgets.optionBox.options.filter import FilterOption, NEGATE_PREFIX
+from uitk.widgets.optionBox.options.toggle import ToggleOption
+from uitk.widgets.pushButton import PushButton
 from uitk.widgets.separator import Separator
 from ._action_cells import _ActionCellsMixin
 from ._collision_checks import _CollisionChecksMixin
@@ -90,6 +98,18 @@ class ShortcutEditor(_ActionCellsMixin, _CollisionChecksMixin, EditorPanel):
     # centered, color-coded icons via :class:`CenteredIconActionDelegate`.
     _SCOPE_ROLE = QtCore.Qt.UserRole + 1
     _ACTION_ROLE = QtCore.Qt.UserRole + 2
+    # A choice row's ``[(value, label), ...]``, on its Action item.
+    _CHOICES_ROLE = QtCore.Qt.UserRole + 3
+    # The row's method name, on its Action item (its tooltip is for people).
+    _METHOD_ROLE = QtCore.Qt.UserRole + 4
+    # A choice row's current value, on its Action item: the list writes a pick
+    # into the cell's text before the editor applies it, so the text is no
+    # record of what the binding holds.
+    _VALUE_ROLE = QtCore.Qt.UserRole + 5
+    # Behind a cell a double-click edits: a slightly darker well, as an input
+    # field is drawn, on any theme; a fixed cell keeps the table's color, and
+    # both keep full-contrast text (grayed text read as disabled).
+    _EDITABLE_SHADE = QtGui.QColor(0, 0, 0, 45)
 
     # Single source for the table row height. The icon-only Scope/Reset columns
     # are sized to this same value and their icons are painted centered, so the
@@ -109,10 +129,19 @@ class ShortcutEditor(_ActionCellsMixin, _CollisionChecksMixin, EditorPanel):
     # the meaning, and a text title would only crowd the narrow fixed columns.
     _COLUMN_LABELS = ("Action", "Shortcut", "", "", "Description", "UI")
     #: A focused launch's window title, by ``focus`` -- the name the launcher
-    #: lists it under (``sb.editors``' ``"global_shortcuts"``).
-    _TITLES = {"commands": "Global Shortcuts"}
+    #: lists it under (``sb.editors``' ``"marking_menu_shortcuts"``): the
+    #: commands view holds the marking menu's key and chords and the
+    #: navigation commands.
+    _TITLES = {"commands": "Marking Menu Shortcuts"}
+    #: Columns a focused launch hides while showing its focus: the commands
+    #: are application-scoped, their description rides the hover card, and
+    #: none has a UI.
+    _FOCUS_HIDDEN_COLUMNS = {"commands": (COL_SCOPE, COL_DESCRIPTION, COL_UI)}
+    #: What Reset to Defaults covers: the rows shown (the filter applies) or
+    #: the whole view.
+    RESET_SCOPES = ("shown", "view")
 
-    def __init__(self, switchboard, parent=None, focus=None):
+    def __init__(self, switchboard, parent=None, focus=None, show_all_toggle=True):
         # A facade launch may re-brand the window (e.g. the Macro Manager) via
         # plain attributes; a real Switchboard carries neither, so the defaults
         # keep that path byte-for-byte unchanged.
@@ -129,9 +158,10 @@ class ShortcutEditor(_ActionCellsMixin, _CollisionChecksMixin, EditorPanel):
             self.setWindowTitle(facade_title)
         self.sb = switchboard
         self.resize(600, 600)
-        # Focused launch (e.g. ``focus="commands"`` → a single-purpose global-
-        # shortcuts panel): pin a view + hide the UI selector, applied in
-        # ``refresh_ui_list`` / the column config below.
+        # Focused launch (e.g. ``focus="commands"`` → the marking-menu
+        # shortcuts): pin a view + hide the UI selector, applied in
+        # ``refresh_ui_list`` / the column config below. Its show-all toggle
+        # (``show_all_toggle``, on by default) lists every shortcut instead.
         self._focus = focus
         # Manager mode: the editor is rendering a standalone
         # ``ShortcutManager`` (via :class:`ManagerSwitchboardFacade`) rather than
@@ -145,6 +175,8 @@ class ShortcutEditor(_ActionCellsMixin, _CollisionChecksMixin, EditorPanel):
         # column is managed separately by the show-all toggle and is not tracked
         # here.
         self._hidden_columns: set = set()
+        # What the last preset import left unchanged, and why ("" for nothing).
+        self._import_kept = ""
 
         # Session settings for the filter row (text / enabled). Branch so keys
         # don't collide with other editors sharing the store.
@@ -166,7 +198,9 @@ class ShortcutEditor(_ActionCellsMixin, _CollisionChecksMixin, EditorPanel):
             )
         )
         if self._focus:
-            self._show_all = False  # a focused launch pins one view, never "all UIs"
+            # A focused launch opens on its focus every time: its show-all toggle
+            # is a look around, never the full editor's saved preference.
+            self._show_all = False
         # Hidden bindings (registered ``hidden=True`` or hidden post-hoc via
         # ``set_binding_hidden``) are omitted from every view unless this is on.
         # They remain in the registry — collision detection always sees them.
@@ -196,11 +230,11 @@ class ShortcutEditor(_ActionCellsMixin, _CollisionChecksMixin, EditorPanel):
             combo_prefix = "Target UI:  "
         self.cmb_ui.current_text_prefix = "" if self._focus else combo_prefix
         self.cmb_ui.currentTextChanged.connect(self.populate)
-        # Option-box toggle: switch between filtering by the selected UI and
-        # listing every UI's slots at once (see _add_show_all_toggle). Skipped in
-        # a focused launch — the combo is a single locked entry there, so a
-        # show-all toggle (and its option-box overlay) would have nothing to do.
-        if not self._focus:
+        # Option-box toggle: switch between filtering by the selected UI (or a
+        # focused launch's focus) and listing every shortcut at once (see
+        # _add_show_all_toggle). A caller may leave it out.
+        self._show_all_toggle = None
+        if show_all_toggle:
             self._add_show_all_toggle()
         self.cmb_ui.setEnabled(not self._show_all)
         self.body_layout.addWidget(self.cmb_ui)
@@ -323,17 +357,20 @@ class ShortcutEditor(_ActionCellsMixin, _CollisionChecksMixin, EditorPanel):
             lambda row, _col, seq: self._apply_shortcut(row, seq),
             bordered=True,
         )
+        # A choice row (the menu a chord opens) is edited on its action: a
+        # double-click anywhere on it opens a dropdown of its choices there.
+        self._choice_delegate = BorderedChoiceCaptureDelegate(
+            self.table, editable=False
+        )
+        self.table.setItemDelegateForColumn(self.COL_ACTION, self._choice_delegate)
+        self._choice_delegate.captured.connect(
+            lambda row, _col, label: self._apply_choice(row, label)
+        )
+        self.table.cellDoubleClicked.connect(self._open_choice)
         self.body_layout.addWidget(self.table, 1)
-        # A focused 'commands' launch drops the columns that don't apply to the
-        # global triggers: Scope (commands are always app-scoped), Description
-        # (folded into the Action label), and UI (they're UI-less). The combo is
-        # already stripped to the single Commands view.
-        if self._focus == "commands":
-            self._hidden_columns.update(
-                {self.COL_SCOPE, self.COL_DESCRIPTION, self.COL_UI}
-            )
-        # Per-launch column customization (e.g. a focused manager view hides
-        # Description) is applied last so it overrides the defaults above.
+        # A focused launch drops the columns that don't apply to its focus while
+        # it shows it (_FOCUS_HIDDEN_COLUMNS); per-launch customization (e.g. a
+        # focused manager view hides Description) rides on top.
         self._apply_hidden_columns()
 
         # Header menu: titled View / Presets sections (presets at the bottom).
@@ -383,9 +420,15 @@ class ShortcutEditor(_ActionCellsMixin, _CollisionChecksMixin, EditorPanel):
         cfg = self._facade_preset_config()
         if cfg:
             cfg["value_applier"](data)
-        else:
-            self.import_shortcuts(data)
+            self.populate()
+            return
+        self.import_shortcuts(data)
         self.populate()
+        # Said after populate(), which resets the footer to the row count.
+        if self._import_kept:
+            self.footer.setStatusText(
+                f"Preset applied. {self._import_kept}", level="warning"
+            )
 
     # ------------------------------------------------------------------
     # Shortcut export / import
@@ -453,16 +496,19 @@ class ShortcutEditor(_ActionCellsMixin, _CollisionChecksMixin, EditorPanel):
                 where ``binding`` is either a string (legacy) or
                 ``{"seq": str, "scope": str}`` (current).
 
+        A binding a protection blocks is skipped (it may be retried after the
+        others, whose values it can depend on); a ``warn`` one is asked about
+        once. What was skipped, and why, is left on ``_import_kept``.
+
         Returns:
             Number of shortcuts updated.
         """
-        applied = 0
+        changes = []
         for ui_name, bindings in data.items():
             if not isinstance(bindings, dict):
                 continue
             is_command = ui_name == self._COMMAND_UI
-            target_ui = None if is_command else self.sb.get_ui(ui_name)
-            if not is_command and not target_ui:
+            if not is_command and not self.sb.get_ui(ui_name):
                 continue
             for method_name, binding in bindings.items():
                 if isinstance(binding, dict):
@@ -471,19 +517,35 @@ class ShortcutEditor(_ActionCellsMixin, _CollisionChecksMixin, EditorPanel):
                 else:
                     sequence = binding or ""
                     scope = None  # legacy: preserve decorator default scope
-                if is_command:
-                    self.sb.set_command_shortcut(method_name, sequence, scope)
-                else:
-                    self.sb.set_user_shortcut(target_ui, method_name, sequence, scope)
-                applied += 1
-        return applied
+                changes.append(
+                    (
+                        ui_name,
+                        method_name,
+                        sequence,
+                        scope,
+                        self._binding_label(ui_name, method_name),
+                    )
+                )
+        kept, self._import_kept = self._settle_blocked(
+            self._apply_in_passes(changes)
+        )
+        return len(changes) - kept
 
     # ------------------------------------------------------------------
     # Show / refresh
     # ------------------------------------------------------------------
 
     def showEvent(self, event):
-        """Refresh data each time the editor is shown."""
+        """Refresh data each time the editor is shown; a focused launch reopens
+        on its focus (restoring a minimized window keeps the view)."""
+        if (
+            self._focus
+            and self._show_all
+            and not event.spontaneous()
+            and self._show_all_toggle is not None
+        ):
+            self._show_all_toggle.set_on(True, emit=False)
+            self._set_show_all(False, refresh=False)
         super().showEvent(event)
         # Re-measure the Shortcut column against the now-themed font.
         self._size_shortcut_column()
@@ -677,6 +739,7 @@ class ShortcutEditor(_ActionCellsMixin, _CollisionChecksMixin, EditorPanel):
         force-instantiating every registered UI at once (which is why
         ``refresh_ui_list`` does not).
         """
+        self._refresh_reset_label()
         if self._show_all:
             self._populate_all()
             return
@@ -862,8 +925,11 @@ class ShortcutEditor(_ActionCellsMixin, _CollisionChecksMixin, EditorPanel):
         # Composed tooltip: action name + description + the bound sequence.
         # Surfaced on the Shortcut and Description cells (both can elide/narrow)
         # so the full context is reachable on hover. The Action cell keeps its
-        # "Method: …" tooltip — handlers and a test parse that.
-        row_tooltip = self._binding_tooltip(entry["name"], entry["doc"], current_seq)
+        # "Method: …" tooltip (handlers read the method off _METHOD_ROLE), but an
+        # editable choice row's says how to edit it.
+        # A choice row's shortcut is its trigger; its value is no key.
+        trigger = entry.get("trigger", "") if entry.get("choices") else current_seq
+        row_tooltip = self._binding_tooltip(entry["name"], entry["doc"], trigger)
         current_scope = entry.get("current_scope", "window")
         default_scope = entry.get("default_scope", "window")
         # A command entry carries no UI; its rows store the _COMMAND_UI sentinel
@@ -876,24 +942,56 @@ class ShortcutEditor(_ActionCellsMixin, _CollisionChecksMixin, EditorPanel):
         # controls so the row is read-only.
         editable = bool(entry.get("editable", True))
 
+        # A choice row's value is picked on its action (the menu a chord
+        # opens); its Shortcut cell shows the fixed trigger.
+        choices = entry.get("choices")
+        modified = current_seq != default_seq
+
         # Action name — carries the row's UI (or command sentinel) for handlers.
-        item_name = QtWidgets.QTableWidgetItem(entry["name"])
+        # A choice row names the choice it holds, read from its value (its
+        # registered name is only as fresh as its last registration).
+        name = dict(map(tuple, choices)).get(current_seq) if choices else None
+        item_name = QtWidgets.QTableWidgetItem(name or entry["name"])
         item_name.setToolTip(f"Method: {method_name}")
         item_name.setData(QtCore.Qt.UserRole, row_ui)
-        item_name.setFlags(QtCore.Qt.ItemIsEnabled | QtCore.Qt.ItemIsSelectable)
+        item_name.setData(self._METHOD_ROLE, method_name)
+        name_flags = QtCore.Qt.ItemIsEnabled | QtCore.Qt.ItemIsSelectable
+        if choices:
+            item_name.setData(self._CHOICES_ROLE, [tuple(c) for c in choices])
+            item_name.setData(self._VALUE_ROLE, current_seq)
+            if editable:
+                name_flags |= QtCore.Qt.ItemIsEditable
+                # A double-click on the action or the trigger opens the list.
+                choice_tooltip = self._binding_tooltip(
+                    entry["name"],
+                    entry["doc"],
+                    trigger,
+                    hint="Double-click to choose another.",
+                )
+                item_name.setToolTip(choice_tooltip)
+                item_name.setBackground(self._EDITABLE_SHADE)
+            if modified:
+                item_name.setForeground(QtGui.QBrush(QtGui.QColor("#4CAF50")))
+        item_name.setFlags(name_flags)
         self.table.setItem(i, self.COL_ACTION, item_name)
 
         # Shortcut (edited in-cell via the capture delegate)
-        item_seq = QtWidgets.QTableWidgetItem(current_seq)
+        item_seq = QtWidgets.QTableWidgetItem(
+            entry.get("trigger", "") if choices else current_seq
+        )
         item_seq.setTextAlignment(QtCore.Qt.AlignCenter)
         seq_flags = QtCore.Qt.ItemIsEnabled | QtCore.Qt.ItemIsSelectable
-        if editable:
+        if choices:
+            item_seq.setToolTip(choice_tooltip if editable else row_tooltip)
+        elif editable:
             seq_flags |= QtCore.Qt.ItemIsEditable
             item_seq.setToolTip(row_tooltip)
         else:
             item_seq.setToolTip("Fixed key: not user-rebindable.")
         item_seq.setFlags(seq_flags)
-        if current_seq != default_seq:
+        if seq_flags & QtCore.Qt.ItemIsEditable:
+            item_seq.setBackground(self._EDITABLE_SHADE)
+        if modified and not choices:
             item_seq.setForeground(QtGui.QBrush(QtGui.QColor("#4CAF50")))  # modified
         self.table.setItem(i, self.COL_SHORTCUT, item_seq)
 
@@ -909,7 +1007,7 @@ class ShortcutEditor(_ActionCellsMixin, _CollisionChecksMixin, EditorPanel):
             default_scope,
             has_sequence=bool(current_seq),
             editable=editable,
-            scope_editable=bool(entry.get("scope_editable", True)),
+            scope_editable=bool(entry.get("scope_editable", True)) and not choices,
             is_command=is_command,
         )
 
@@ -917,7 +1015,11 @@ class ShortcutEditor(_ActionCellsMixin, _CollisionChecksMixin, EditorPanel):
         # and inert when the binding is already at its default or not editable.
         at_default = current_seq == default_seq and current_scope == default_scope
         self._set_reset_cell(
-            i, default_seq, default_scope, enabled=editable and not at_default
+            i,
+            default_seq,
+            default_scope,
+            enabled=editable and not at_default,
+            default_label=dict(choices).get(default_seq) if choices else None,
         )
 
         # Description
@@ -1007,10 +1109,11 @@ class ShortcutEditor(_ActionCellsMixin, _CollisionChecksMixin, EditorPanel):
         return editor.present()
 
     @staticmethod
-    def _binding_tooltip(name: str, doc: str, seq: str) -> str:
+    def _binding_tooltip(name: str, doc: str, seq: str, hint: str = "") -> str:
         """Rich-text hover card for a row: bold action name, muted description,
         then the bound key set off on its own line — color-coded, monospaced
-        and spaced so it reads at a glance.
+        and spaced so it reads at a glance — and *hint* (how to edit the cell)
+        last, in italics.
 
         Keeps the full description reachable when the Description cell elides and
         the assigned sequence reachable beside the narrow Shortcut cell. Returned
@@ -1029,10 +1132,16 @@ class ShortcutEditor(_ActionCellsMixin, _CollisionChecksMixin, EditorPanel):
         else:
             key = f"<i style='color:{_TT_MUTED};'>Unassigned</i>"
 
+        tail = (
+            f"<div style='margin-top:5px; color:{_TT_MUTED};'>"
+            f"<i>{html.escape(hint)}</i></div>"
+            if hint
+            else ""
+        )
         return (
             f"<div>{'<br>'.join(head)}"
             f"<div style='margin-top:5px; color:{_TT_MUTED};'>"
-            f"Shortcut&nbsp;&nbsp;{key}</div></div>"
+            f"Shortcut&nbsp;&nbsp;{key}</div>{tail}</div>"
         )
 
     def _show_message_row(self, message: str, status: str) -> None:
@@ -1065,40 +1174,57 @@ class ShortcutEditor(_ActionCellsMixin, _CollisionChecksMixin, EditorPanel):
         return name or self.cmb_ui.currentText()
 
     def _add_show_all_toggle(self) -> None:
-        """Add the 'show all UIs' toggle to the Target-UI combobox's option box.
+        """Add the 'show all' toggle to the Target-UI combobox's option box.
 
         When on, the table lists every registered UI's slots at once and the
         combobox is disabled — there's nothing to filter by. The combo being
         disabled would normally cascade-disable its option buttons too (see
         ``OptionBoxContainer._sync_option_buttons_enabled``); the toggle opts out
         via ``keep_enabled_when_wrapped_disabled`` so it stays clickable and the
-        user can re-enable the combo.
+        user can re-enable the combo. In a focused launch it un-focuses: every
+        shortcut, every column.
 
         The toggle's ``is_on`` means *"filtering by the selected UI"* (the combo
-        is enabled) — the inverse of ``show_all`` — so the icon goes error-red in
-        the off / show-all state, matching the disabled combo (red == disabled).
+        is enabled) — the inverse of ``show_all`` — so the icon is in the off
+        color in the show-all state, beside the disabled combo.
         """
-        from uitk.widgets.optionBox.options.toggle import ToggleOption
-
+        if self._focus:
+            title = self._TITLES.get(self._focus, "focused shortcuts").lower()
+            tips = (
+                f"Showing the {title}. Click to show every shortcut.",
+                f"Showing every shortcut. Click to show only the {title}.",
+            )
+        else:
+            tips = (
+                "Filtering by the selected UI. Click to show all UIs.",
+                "Showing all UIs (combo disabled). Click to filter by the selected UI.",
+            )
         toggle = ToggleOption(
             wrapped_widget=self.cmb_ui,
             icon="asterisk",
-            tooltip_on="Filtering by the selected UI. Click to show all UIs.",
-            tooltip_off="Showing all UIs (combo disabled). Click to filter by the selected UI.",
+            tooltip_on=tips[0],
+            tooltip_off=tips[1],
             initial=not self._show_all,
             keep_enabled_when_wrapped_disabled=True,
             settings_key=False,
         )
         toggle.toggled.connect(lambda filtering: self._set_show_all(not filtering))
         self.cmb_ui.option_box.add_option(toggle)
+        self._show_all_toggle = toggle
 
-    def _set_show_all(self, show_all: bool) -> None:
-        """Switch between the single-UI and all-UIs views."""
+    def _set_show_all(self, show_all: bool, refresh: bool = True) -> None:
+        """Switch between the single-UI (or focused) and every-shortcut views.
+
+        A focused launch's switch is a look around, so only the full editor
+        persists it."""
         self._show_all = bool(show_all)
-        self._settings.setValue("show_all", self._show_all)
+        if not self._focus:
+            self._settings.setValue("show_all", self._show_all)
         self.cmb_ui.setEnabled(not self._show_all)
         self.table.setColumnHidden(self.COL_UI, not self._show_all)
-        self.populate()
+        self._apply_hidden_columns()
+        if refresh:
+            self.populate()
 
     def _build_header_menu(self) -> None:
         """Populate the header menu with titled sections.
@@ -1150,6 +1276,10 @@ class ShortcutEditor(_ActionCellsMixin, _CollisionChecksMixin, EditorPanel):
             cb.toggled.connect(self._set_hide_empty_uis)
             menu.add(cb)
             self._hide_empty_uis_checkbox = cb
+
+        # Defaults section: one button resetting the rows in its scope.
+        menu.add(Separator(title="Defaults"))
+        self._build_reset_all_button(menu)
 
         # Presets section, pinned to the bottom of the menu. For a real
         # Switchboard the presets are the editor's own shortcut snapshots (the
@@ -1238,13 +1368,24 @@ class ShortcutEditor(_ActionCellsMixin, _CollisionChecksMixin, EditorPanel):
         self._apply_hidden_columns()
 
     def _apply_hidden_columns(self) -> None:
-        """Apply the configured hidden columns to the table."""
+        """Apply the configured hidden columns to the table.
+
+        A focused launch showing its focus also hides its focus columns
+        (:attr:`_FOCUS_HIDDEN_COLUMNS`); showing every shortcut, it shows them.
+        """
+        focus_columns = (
+            set(self._FOCUS_HIDDEN_COLUMNS.get(self._focus, ()))
+            if self._focus and not self._show_all
+            else set()
+        )
         for col in range(self.COLUMN_COUNT):
-            # The UI column is normally owned by the show-all toggle — except in a
-            # focused launch (no toggle), where it's part of the hidden config.
-            if col == self.COL_UI and not self._focus:
+            # The UI column is owned by the view (show-all / populate), except
+            # where a focused launch's focus hides it.
+            if col == self.COL_UI and col not in focus_columns:
                 continue
-            self.table.setColumnHidden(col, col in self._hidden_columns)
+            self.table.setColumnHidden(
+                col, col in self._hidden_columns or col in focus_columns
+            )
 
     # ------------------------------------------------------------------
     # Filtering
@@ -1334,7 +1475,7 @@ class ShortcutEditor(_ActionCellsMixin, _CollisionChecksMixin, EditorPanel):
         item_name = self.table.item(row, self.COL_ACTION)
         if item_name is None:
             return  # row rebuilt out from under us
-        method_name = item_name.toolTip().replace("Method: ", "")
+        method_name = self._row_method(row)
         seq_item = self.table.item(row, self.COL_SHORTCUT)
         current_seq = seq_item.text() if seq_item is not None else ""
         if new_seq == current_seq:
@@ -1353,6 +1494,10 @@ class ShortcutEditor(_ActionCellsMixin, _CollisionChecksMixin, EditorPanel):
         ui_name = self._row_ui_name(row)
         current_scope = self.scope_at(row) or "window"
 
+        force = self._clearance(ui_name, method_name, new_seq, current_scope)
+        if force is None:
+            return  # a protection refused it, or the person declined the warning
+
         if not self._resolve_collisions(ui_name, method_name, new_seq, current_scope):
             # The user declined the conflict prompt (or it was otherwise
             # blocked). Make the cancel visible: an eye-catching colored footer
@@ -1370,14 +1515,8 @@ class ShortcutEditor(_ActionCellsMixin, _CollisionChecksMixin, EditorPanel):
             self.sb.logger.warning(f"[shortcut_editor] {msg}")
             return
 
-        if ui_name == self._COMMAND_UI:
-            self.sb.set_command_shortcut(method_name, new_seq, current_scope)
-        else:
-            target_ui = self.sb.get_ui(ui_name)
-            if target_ui is None:  # statically-listed UI that fails to build
-                self.footer.setStatusText(f"Could not load '{ui_name}'.", level="error")
-                return
-            self.sb.set_user_shortcut(target_ui, method_name, new_seq, current_scope)
+        if not self._set_binding(ui_name, method_name, new_seq, current_scope, force):
+            return
 
         # Capture the label before populate() — it rebuilds the table and
         # deletes this row's items, leaving item_name a dangling C++ object.
@@ -1396,16 +1535,343 @@ class ShortcutEditor(_ActionCellsMixin, _CollisionChecksMixin, EditorPanel):
 
         ``ui`` may be a UI object/name (resolved + instantiated on demand via
         ``get_ui``, so a 'show all' row whose UI isn't loaded is built only when
-        reset) or the ``_COMMAND_UI`` sentinel for a UI-less command.
+        reset) or the ``_COMMAND_UI`` sentinel for a UI-less command. A reset is
+        vetted like an edit: a protection may refuse it, or warn.
         """
-        if ui == self._COMMAND_UI:
-            self.sb.set_command_shortcut(method_name, default_seq, default_scope)
-        else:
-            target_ui = self.sb.get_ui(ui)
-            if target_ui is None:
-                return  # UI failed to build on demand; nothing to reset
-            self.sb.set_user_shortcut(
-                target_ui, method_name, default_seq, default_scope
-            )
+        ui_name = ui if isinstance(ui, str) else ui.objectName()
+        force = self._clearance(ui_name, method_name, default_seq, default_scope)
+        if force is None:
+            return
+        self._set_binding(ui_name, method_name, default_seq, default_scope, force)
         self._refresh_preset_state()
         self.populate()
+
+    def _binding_label(self, ui_name, method_name) -> str:
+        """A binding's display name: a command's label, else its method name."""
+        if ui_name == self._COMMAND_UI:
+            for entry in self._command_entries():
+                if entry["method"] == method_name:
+                    return entry["name"]
+        return method_name
+
+    def _set_binding(self, ui_name, method_name, value, scope, force=False) -> bool:
+        """Write one binding (a command or a UI slot): the one write path an
+        edit, a reset, Reset to Defaults and a preset share. ``False`` when it
+        was not written (its UI failed to build, or a protection blocked it)."""
+        if ui_name == self._COMMAND_UI:
+            return bool(
+                self.sb.set_command_shortcut(method_name, value, scope, force=force)
+            )
+        target_ui = self.sb.get_ui(ui_name)
+        if target_ui is None:  # statically-listed UI that fails to build
+            self.footer.setStatusText(f"Could not load '{ui_name}'.", level="error")
+            return False
+        self.sb.set_user_shortcut(target_ui, method_name, value, scope)
+        return True
+
+    # ------------------------------------------------------------------
+    # Protection: refuse or warn, on every change path
+    # ------------------------------------------------------------------
+
+    def _verdicts(self, ui_name, method_name, value, scope) -> List[tuple]:
+        """``[(mode, reason), ...]``: why setting the binding to *value* would
+        break a protection. Its own (a protected command cleared, its guard),
+        and any protected command whose key *value* would take. Empty: free."""
+        verdicts = []
+        if ui_name == self._COMMAND_UI:
+            blocker = getattr(self.sb, "command_change_blocker", None)
+            verdict = blocker(method_name, value) if callable(blocker) else None
+            if verdict:
+                verdicts.append(tuple(verdict))
+            if any(
+                e["method"] == method_name and e.get("choices")
+                for e in self._command_entries()
+            ):
+                return verdicts  # its value is a menu, not a key
+        if not value:
+            return verdicts
+        for entry in self._command_entries():
+            mode = entry.get("protect")
+            if not mode or entry.get("choices") or entry.get("current") != value:
+                continue
+            if ui_name == self._COMMAND_UI and entry["method"] == method_name:
+                continue  # the binding itself
+            if not self._scopes_overlap(
+                scope,
+                entry.get("current_scope", "application"),
+                same_context=ui_name == self._COMMAND_UI,
+            ):
+                continue
+            verdicts.append(
+                (
+                    mode,
+                    f"{value} is the key of {entry['name']}, which must stay "
+                    "working: pick another key.",
+                )
+            )
+        return verdicts
+
+    @staticmethod
+    def _reasons(verdicts) -> str:
+        """The verdicts' reasons as one line, each once."""
+        return " ".join(dict.fromkeys(reason for _mode, reason in verdicts))
+
+    def _clearance(self, ui_name, method_name, value, scope) -> Optional[bool]:
+        """Vet one change. ``None``: blocked (a refusal, or a declined warning;
+        the footer says why). Otherwise whether to force it past a warning the
+        person accepted."""
+        verdicts = self._verdicts(ui_name, method_name, value, scope)
+        if not verdicts:
+            return False
+        reasons = self._reasons(verdicts)
+        if any(mode == "refuse" for mode, _reason in verdicts):
+            self._report_blocked(reasons)
+            return None
+        if not self._confirm("Protected Shortcut", f"{reasons}\n\nChange it anyway?"):
+            self._report_blocked(reasons)
+            return None
+        return True
+
+    def _report_blocked(self, reasons: str) -> None:
+        """Say in the footer (and the log) why a change was not made."""
+        self.footer.setStatusText(f"Left unchanged. {reasons}", level="warning")
+        self.sb.logger.warning(f"[shortcut_editor] left unchanged: {reasons}")
+
+    def _confirm(self, title: str, text: str) -> bool:
+        """Ask a yes/no question in plain text (No is the default); ``True``
+        for Yes. The editor's own box, as its collision prompt's: an editor on a
+        registry facade has no Switchboard to ask through."""
+        menu = getattr(self.header, "menu", None)
+        if menu is not None and menu.isVisible():
+            menu.hide()  # a header-menu action asks over the editor, not the popup
+        box = MessageBox(self, theme=StyleSheet.theme_of(self))
+        box.setStandardButtons("Yes", "No")
+        box.set_default_button("No")
+        box.setText(f"<b>{html.escape(title)}</b><br>{html.escape(text)}")
+        answer = box.exec_()
+        box.deleteLater()  # parented to the editor: a hidden child per question otherwise
+        return answer == "Yes"
+
+    def _apply_in_passes(self, changes) -> List[tuple]:
+        """Write *changes* ``[(ui_name, method, value, scope, label), ...]``,
+        each only when its protections allow it. One blocked while others were
+        still pending is tried again after them (a guard may depend on them: a
+        chord is freed once another holds the menu it guards).
+
+        Returns:
+            What was not written: ``[(change, verdicts), ...]``, the blocked
+            ones and any whose write failed (its UI would not build).
+        """
+        pending, failed = list(changes), []
+        while pending:
+            blocked = []
+            for change in pending:
+                verdicts = self._verdicts(*change[:4])
+                if verdicts:
+                    blocked.append((change, verdicts))
+                elif not self._set_binding(*change[:4]):
+                    # A command row names no UI: what is missing is the command.
+                    missing = f"{change[4]} is not here" if change[0] == self._COMMAND_UI else f"Could not load {change[0]}"
+                    failed.append((change, [("refuse", f"{missing}.")]))
+            if len(blocked) == len(pending):
+                return blocked + failed
+            pending = [change for change, _verdicts in blocked]
+        return failed
+
+    def _settle_blocked(self, blocked) -> tuple:
+        """Ask once to force the changes in *blocked* that only warned.
+
+        Returns:
+            ``(count, message)``: how many changes were not made (refused, or
+            the warning declined), and which and why, for the footer (``""``
+            when every change was made).
+        """
+        warned = [b for b in blocked if all(m == "warn" for m, _r in b[1])]
+        kept = [b for b in blocked if not all(m == "warn" for m, _r in b[1])]
+        if warned:
+            reasons = self._reasons(v for _c, verdicts in warned for v in verdicts)
+            if self._confirm("Protected Shortcut", f"{reasons}\n\nChange anyway?"):
+                for change, verdicts in warned:
+                    if not self._set_binding(*change[:4], force=True):
+                        kept.append((change, verdicts))
+            else:
+                kept += warned
+        if not kept:
+            return 0, ""
+        names = ", ".join(dict.fromkeys(change[4] for change, _v in kept))
+        reasons = self._reasons(v for _c, verdicts in kept for v in verdicts)
+        return len(kept), f"Kept: {names}. {reasons}"
+
+    # ------------------------------------------------------------------
+    # Choice rows: the value is picked from a list, on the action
+    # ------------------------------------------------------------------
+
+    def _open_choice(self, row: int, col: int) -> None:
+        """Double-click on a choice row: its dropdown opens on the action cell."""
+        if col not in (self.COL_ACTION, self.COL_SHORTCUT):
+            return
+        item = self.table.item(row, self.COL_ACTION)
+        choices = item.data(self._CHOICES_ROLE) if item is not None else None
+        if not choices or not item.flags() & QtCore.Qt.ItemIsEditable:
+            return
+        self._choice_delegate.set_choices(label for _value, label in choices)
+        self.table.editItem(item)
+
+    def _apply_choice(self, row: int, label: str) -> None:
+        """Apply the choice labeled *label* to the binding on ``row``, vetted
+        like any change.
+
+        The list has already written *label* into the cell, so the row's value
+        (``_VALUE_ROLE``) says what the binding holds, and a pick not applied
+        puts the row back."""
+        item = self.table.item(row, self.COL_ACTION)
+        choices = item.data(self._CHOICES_ROLE) if item is not None else None
+        if not choices:
+            return
+        value = {lbl: val for val, lbl in choices}.get(label)
+        if value is None or value == item.data(self._VALUE_ROLE):
+            self.populate()  # nothing to apply: the row shows what it holds
+            return
+        ui_name = self._row_ui_name(row)
+        method_name = self._row_method(row)
+        trigger_item = self.table.item(row, self.COL_SHORTCUT)
+        trigger = trigger_item.text() if trigger_item is not None else ""
+        scope = self.scope_at(row) or "application"
+        self.footer.setStatusText("")  # what follows says why, if anything does
+        force = self._clearance(ui_name, method_name, value, scope)
+        written = force is not None and self._set_binding(
+            ui_name, method_name, value, scope, force
+        )
+        if not written:
+            why = self.footer.statusText()  # what said why; populate resets it
+            self.populate()  # put the row back as it is
+            self.footer.setStatusText(why or "Left unchanged.", level="warning")
+            return
+        self._refresh_preset_state()
+        self.populate()
+        self.footer.setStatusText(f"{trigger} opens the {label}.", level="success")
+
+    # ------------------------------------------------------------------
+    # Reset to Defaults: the rows in scope
+    # ------------------------------------------------------------------
+
+    def _build_reset_all_button(self, menu) -> None:
+        """The header menu's Reset to Defaults button and its scope toggle.
+
+        Not a ``ResetGesture``: a shortcut has no saved defaults to make or
+        forget (a preset is that), and this reset asks first, so the gesture's
+        modifier rows and its "Defaults Restored" flash would both mislead. The
+        footer reports what was reset.
+        """
+        scope = self._settings.value("reset_scope", "shown")
+        self._reset_scope = scope if scope in self.RESET_SCOPES else "shown"
+        button = PushButton()
+        button.setObjectName("btn_reset_all")
+        button.setFixedHeight(self.HEADER_WIDGET_HEIGHT)
+        button.setToolTip(
+            "Reset the customized shortcuts in scope to their defaults (asks "
+            "first). Protected shortcuts stay working."
+        )
+        button.clicked.connect(lambda *_: self.reset_all_to_defaults())
+        toggle = ToggleOption(
+            wrapped_widget=button,
+            icon="filter",
+            icon_off="list",
+            tooltip_on="Scope: the rows shown (the filter applies). "
+            "Click for the whole view.",
+            tooltip_off="Scope: the whole view (the filter is ignored). "
+            "Click for the rows shown.",
+            initial=self._reset_scope == "shown",
+            settings_key=False,
+        )
+        toggle.toggled.connect(
+            lambda shown: self._set_reset_scope("shown" if shown else "view")
+        )
+        button.option_box.add_option(toggle)
+        menu.add(button)
+        self._btn_reset_all = button
+        self._reset_scope_toggle = toggle
+        self._refresh_reset_label()
+
+    def _set_reset_scope(self, scope: str) -> None:
+        """Reset to Defaults covers *scope*: ``"shown"`` or ``"view"``."""
+        if scope not in self.RESET_SCOPES:
+            raise ValueError(f"reset scope {scope!r}: expected {self.RESET_SCOPES}")
+        self._reset_scope = scope
+        self._settings.setValue("reset_scope", scope)
+        self._reset_scope_toggle.set_on(scope == "shown", emit=False)
+        self._refresh_reset_label()
+
+    def _view_label(self) -> str:
+        """What the table lists, as the reset button names it."""
+        if self._show_all:
+            return "All Shortcuts"
+        return self.cmb_ui.currentText() or "This View"
+
+    def _refresh_reset_label(self) -> None:
+        """Name the reset button's scope in its text."""
+        button = getattr(self, "_btn_reset_all", None)
+        if button is None:
+            return
+        button.setText(
+            "Reset Shown Rows to Defaults"
+            if self._reset_scope == "shown"
+            else f"Reset {self._view_label()} to Defaults"
+        )
+
+    def _rows_to_reset(self) -> List[tuple]:
+        """``(ui_name, method, default, default_scope, label)`` for each row in
+        the reset scope whose Reset cell is live (editable, not at default)."""
+        if self.table.columnSpan(0, 0) > 1:
+            return []  # a message row: nothing listed
+        rows = []
+        for row in range(self.table.rowCount()):
+            if self._reset_scope == "shown" and self.table.isRowHidden(row):
+                continue
+            item = self.table.item(row, self.COL_RESET)
+            action = item.data(self._ACTION_ROLE) if item is not None else None
+            if not action or action.get("kind") != "reset":
+                continue
+            rows.append(
+                (
+                    self._row_ui_name(row),
+                    self._row_method(row),
+                    action["default_seq"],
+                    action["default_scope"],
+                    self.table.item(row, self.COL_ACTION).text(),
+                )
+            )
+        return rows
+
+    def reset_all_to_defaults(self) -> int:
+        """Reset every customized binding in the reset scope, after asking.
+
+        The scope is the button's (:meth:`_set_reset_scope`): the rows shown,
+        or the whole view. Each reset is vetted like an edit; one a guard
+        refuses until another is reset is tried again after it.
+
+        Returns:
+            How many bindings were reset.
+        """
+        rows = self._rows_to_reset()
+        where = "the rows shown" if self._reset_scope == "shown" else self._view_label()
+        if not rows:
+            self.footer.setStatusText(
+                f"Nothing to reset in {where}: all at their defaults.", level="info"
+            )
+            return 0
+        noun = "shortcut" if len(rows) == 1 else "shortcuts"
+        if not self._confirm(
+            "Reset Shortcuts",
+            f"Reset {len(rows)} customized {noun} in {where} to their defaults?",
+        ):
+            return 0
+        kept, why = self._settle_blocked(self._apply_in_passes(rows))
+        self._refresh_preset_state()
+        self.populate()
+        done = len(rows) - kept
+        message = f"Reset {done} of {len(rows)} {noun} in {where}."
+        if why:
+            message += f" {why}"
+        self.footer.setStatusText(message, level="warning" if why else "success")
+        return done

@@ -151,6 +151,7 @@ DEFAULT_INCLUDE = {
     "widgets.menu": "Menu",
     "widgets.menuButton": "MenuButton",
     "widgets.messageBox": "MessageBox",
+    "widgets.input_dialog": "InputDialog",
     "widgets.overflow_indicator": "OverflowIndicator",
     "widgets.optionBox._optionBox": [
         "OptionBox",
@@ -255,6 +256,7 @@ DEFAULT_INCLUDE = {
     "managers.registry_manager": ["FileRegistry", "RegistryManager"],
     "managers.settings_manager": "SettingsManager",
     "managers.shortcut_manager": "ShortcutManager",
+    "managers.tool_offer": "ToolOffer",
     "managers.state_manager": "StateManager",
     "managers.reset_gesture": "ResetGesture",
     "managers.value_manager": "ValueManager",
@@ -393,6 +395,10 @@ MOVED_NAMES = {
     # ``preload`` option dropped in 2023. It loaded every file unregistered,
     # with no Slots; ``get_ui`` takes a list of names and adds each one.
     "Switchboard.load_all_ui": ("uitk.Switchboard.get_ui", "1.14.0"),
+    # Qt overrides gone (2026-12-14): the name answers as Qt's own, the hover
+    # kept live by the cursor manager (CursorManager.keep_hover_live).
+    "Header.event": ("QtWidgets.QWidget.event (Qt's own)", "1.15.0"),
+    "CornerSizeGrip.event": ("QtWidgets.QWidget.event (Qt's own)", "1.15.0"),
 }
 
 bootstrap_package(

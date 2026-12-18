@@ -6,7 +6,8 @@ by ``logging``.
 - **Inputs**: ``CheckBox``, ``ComboBox``, ``LineEdit``, ``SpinBox``, ``DoubleSpinBox``, ``Slider``, ``GradientSlider``,
   ``TextEdit``, ``ColorSwatch``, ``PushButton``, ``MenuButton``; :mod:`.optionBox` puts action buttons beside any of them.
 - **Windows and panels**: ``MainWindow``, ``WindowPanel``, ``FormPanel``, ``FormRows``, ``Header``, ``Footer``,
-  ``Region``, ``CollapsableGroup``, ``ToolBox``, ``MessageBox``, ``TextViewBox``.
+  ``Region``, ``CollapsableGroup``, ``ToolBox``, ``MessageBox``, ``InputDialog``,
+  ``TextViewBox``.
 - **Menus**: ``Menu``, ``ContextMenu``, ``EmbeddedMenuWidget``, ``AttributeWindow``; :mod:`.marking_menu`.
 - **Views**: ``TreeWidget``, ``TableWidget`` (``TableActions``, ``ColumnConfig``, ``RowTags``,
   ``OverflowIndicator``), ``ExpandableList``, ``WidgetComboBox``, ``ImageView``, ``CompareView``; :mod:`.sequencer`.
