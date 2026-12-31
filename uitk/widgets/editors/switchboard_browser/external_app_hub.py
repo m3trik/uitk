@@ -53,7 +53,9 @@ class _QuitWhenAllHidden(QtCore.QObject):
         self._timer.timeout.connect(self._quit_if_nothing_shows)
         self._switchboard = switchboard
         self._windows = []
-        switchboard.on_handler_entry_changed.connect(self._schedule)
+        self._entry_connection = switchboard.on_handler_entry_changed.connect(
+            self._schedule
+        )
 
     def watch(self, window: QtWidgets.QWidget) -> None:
         window.installEventFilter(self)
@@ -69,10 +71,8 @@ class _QuitWhenAllHidden(QtCore.QObject):
             except RuntimeError:  # the window's C++ side is already gone
                 pass
         self._windows.clear()
-        try:
-            self._switchboard.on_handler_entry_changed.disconnect(self._schedule)
-        except (RuntimeError, TypeError):
-            pass
+        # By handle: by method, Maya's Qt (PySide 6.5) often refuses.
+        QtCore.QObject.disconnect(self._entry_connection)
         self.setParent(None)  # freed with the run's last reference
 
     def eventFilter(self, obj, event):

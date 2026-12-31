@@ -31,6 +31,7 @@ from qtpy import QtWidgets, QtGui, QtCore
 from uitk.themes.style_sheet import StyleSheet
 import pythontk as ptk
 
+from uitk.widgets._monospace_font import _MonospaceFont
 from uitk.widgets.mixins.shortcut_guard import ShortcutGuardMixin
 
 # What QTextCursor.insertText turns into a new paragraph — i.e. what actually splits a
@@ -157,21 +158,6 @@ class ScriptHighlighter(QtGui.QSyntaxHighlighter):
 
     # -- static construction helpers & defaults ------------------------------
     @staticmethod
-    def _monospace_font(point_size: int = 9) -> QtGui.QFont:
-        """A monospace ``QFont`` that resolves across platforms (Consolas → Courier
-        New → generic Monospace), so the console reads the same on Windows (Maya)
-        and Linux (Blender)."""
-        for family in ("Consolas", "Courier New", "Monospace"):
-            font = QtGui.QFont(family, point_size)
-            font.setStyleHint(QtGui.QFont.Monospace)
-            if font.exactMatch() or family == "Monospace":
-                return font
-        fallback = QtGui.QFont()
-        fallback.setPointSize(point_size)
-        fallback.setStyleHint(QtGui.QFont.Monospace)
-        return fallback
-
-    @staticmethod
     def _char_format(
         color: Tuple[int, int, int],
         bg_color: Optional[Tuple[int, int, int]] = None,
@@ -188,7 +174,7 @@ class ScriptHighlighter(QtGui.QSyntaxHighlighter):
         rule_font = (
             QtGui.QFont(font)
             if font is not None
-            else ScriptHighlighter._monospace_font()
+            else _MonospaceFont.get(9)
         )
         rule_font.setBold(bold)
         rule_font.setItalic(italic)
@@ -420,7 +406,7 @@ class ScriptOutput(ShortcutGuardMixin, QtWidgets.QTextEdit):
         self.focus_on_hover = focus_on_hover
 
         self.setReadOnly(True)
-        self.setFont(ScriptHighlighter._monospace_font(point_size))
+        self.setFont(_MonospaceFont.get(point_size))
         if max_blocks:
             self.document().setMaximumBlockCount(int(max_blocks))
 

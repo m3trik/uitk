@@ -2690,6 +2690,24 @@ class TestGraphEditor(BaseTestCase):
         self.assertFalse(self.g.focus_objects(["nothing"]), "unknown ids")
         self.assertEqual(self.g.displayed_curve_ids(), ["tz"], "display kept")
 
+    def test_a_curve_two_objects_share_comes_up_with_either(self):
+        """Bug: it counted as the last listed object's alone, so focusing the
+        other left the display as it was.
+        Fixed: 2026-12-26"""
+        shared = {"curve_id": "tx", "label": "translateX"}
+        outline = list(self.g._outline)
+        self.g.set_outline(outline + [{"id": "twin", "children": [shared]}])
+        every = [("cube", "tx"), ("cube", "ty"), ("twin", "tx")]
+        self.assertEqual(self.g.displayed_rows(), every, "no row selected")
+        self.assertTrue(self.g.focus_objects(["twin"]))
+        self.assertEqual(self.g.displayed_curve_ids(), ["tx"])
+        self.assertEqual(self.g.displayed_rows(), every[2:], "whose it is")
+        self.assertTrue(self.g.focus_objects(["cube"]))
+        self.assertEqual(self.g.displayed_curve_ids(), ["tx", "ty"])
+        self.g.set_outline([{"id": "twin", "children": [shared]}] + outline)
+        self.assertTrue(self.g.focus_objects(["twin"]))
+        self.assertEqual(self.g.displayed_curve_ids(), ["tx"])
+
     def test_focusing_the_shown_object_keeps_an_isolated_curve(self):
         self.g._page.select_curves(["ty"])
         self.assertEqual(self.g.displayed_curve_ids(), ["ty"])
@@ -7139,6 +7157,118 @@ class TestSelectionSuppressedOnRebuild(BaseTestCase):
         self.assertEqual(seen, [[cid]])
 
 
+class TestSelectionKeptOverARebuild(BaseTestCase):
+    """``selection_kept``: a rebuild from outside a gesture retires every item,
+    and the clips and keys the user had selected are selected again on the new
+    ones, unreported.
+    Bug: a refresh that came due after an edit dropped the key clicked since,
+    so its tangent handles went and a drag on one drew a marquee.
+    Fixed: 2026-12-29
+    """
+
+    PREVIEW = {
+        "keys": [(0.0, 0.0), (10.0, 1.0), (20.0, 0.0)],
+        "segments": [
+            {
+                "t0": t,
+                "v0": 0.0,
+                "t1": t + 10.0,
+                "v1": 1.0,
+                "out_type": "spline",
+                "cp1": (t + 3.0, 0.3),
+                "cp2": (t + 7.0, 0.7),
+            }
+            for t in (0.0, 10.0)
+        ],
+        "val_min": 0.0,
+        "val_max": 1.0,
+    }
+
+    def setUp(self):
+        self.w = SequencerWidget()
+
+    def tearDown(self):
+        self.w.close()
+        self.w.deleteLater()
+
+    def _build(self, names=("A", "B"), start=0.0):
+        """Every track has a bar and an expanded channel row with three keys."""
+        self.w.clear()
+        self.rows = []
+        for name in names:
+            tid = self.w.add_track(name)
+            bar = self.w.add_clip(tid, start, 20.0)
+            row = self.w.add_clip(
+                tid,
+                0.0,
+                20.0,
+                sub_row="tx",
+                curve_preview=copy.deepcopy(self.PREVIEW),
+            )
+            self.rows.append((self.w._clip_items[bar], self.w._clip_items[row]))
+
+    def _listen(self):
+        heard = []
+        self.w.selection_changed.connect(heard.append)
+        self.w.key_selection_changed.connect(heard.append)
+        return heard
+
+    def test_a_key_is_selected_again_with_its_handles(self):
+        self._build()
+        self.rows[1][1]._keyframe_items[1].setSelected(True)
+        self.assertTrue(self.rows[1][1]._tangent_handle_items, "the fixture")
+        heard = self._listen()
+        with self.w.selection_kept():
+            self._build()
+        row = self.rows[1][1]
+        self.assertEqual(
+            self.w.selected_keys(), [{"clip_id": row._data.clip_id, "times": [10.0]}]
+        )
+        self.assertTrue(row._tangent_handle_items, "its handles are back")
+        self.assertEqual(heard, [], "nothing was picked: nothing is reported")
+
+    def test_a_clip_is_selected_again(self):
+        self._build()
+        self.rows[0][0].setSelected(True)
+        heard = self._listen()
+        with self.w.selection_kept():
+            self._build()
+        self.assertEqual(self.w.selected_clips(), [self.rows[0][0]._data.clip_id])
+        self.assertEqual(heard, [])
+
+    def test_what_is_gone_stays_gone(self):
+        self._build()
+        self.rows[0][0].setSelected(True)
+        self.rows[1][1]._keyframe_items[2].setSelected(True)
+        with self.w.selection_kept():
+            self._build(names=("A",), start=5.0)
+        self.assertEqual(self.w.selected_clips(), [])
+        self.assertEqual(self.w.selected_keys(), [])
+
+    def test_a_selection_the_rebuild_made_stands(self):
+        self._build()
+        self.rows[0][0].setSelected(True)
+        with self.w.selection_kept():
+            self._build()
+            self.rows[1][0].setSelected(True)
+        self.assertEqual(self.w.selected_clips(), [self.rows[1][0]._data.clip_id])
+
+    def test_two_tracks_of_one_name_are_not_guessed_between(self):
+        self._build(names=("A", "A"))
+        self.rows[0][1]._keyframe_items[1].setSelected(True)
+        with self.w.selection_kept():
+            self._build(names=("A", "A"))
+        self.assertEqual(self.w.selected_keys(), [])
+
+    def test_no_rebuild_changes_nothing(self):
+        self._build()
+        key = self.rows[1][1]._keyframe_items[1]
+        key.setSelected(True)
+        with self.w.selection_kept():
+            pass
+        self.assertTrue(key.isSelected())
+
+
 # =========================================================================
 # Key-alignment guides (visual) + opt-in snap
 # =========================================================================
@@ -9026,19 +9156,6 @@ class TestBoundHandleGrammar(BaseTestCase):
         )
         self._send_mouse("release", 0, QtCore.Qt.NoButton, QtCore.Qt.NoModifier)
         self.assertEqual(self.emitted, [])
-
-    def test_the_press_time_names_warn_and_read_the_drag(self):
-        import warnings
-
-        self.w.shift_held_in_drag = True
-        with warnings.catch_warnings(record=True) as caught:
-            warnings.simplefilter("always")
-            self.assertTrue(self.w.shift_held_at_press)
-            self.w.ctrl_held_at_press = True
-        self.assertTrue(self.w.ctrl_held_in_drag)
-        self.assertEqual(
-            [issubclass(w.category, DeprecationWarning) for w in caught], [True, True]
-        )
 
 
 class TestShortcutOverlay(BaseTestCase):

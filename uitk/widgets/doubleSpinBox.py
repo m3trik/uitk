@@ -4,6 +4,7 @@ from qtpy import QtWidgets
 from uitk.widgets.mixins.attributes import AttributesMixin
 from uitk.widgets.mixins.feedback import FeedbackMixin
 from uitk.widgets.mixins.menu_mixin import MenuMixin
+from uitk.widgets.mixins.spin_box_display import CompactFieldMixin
 from uitk.widgets.mixins.spin_box_display import PrefixColumnMixin
 from uitk.widgets.mixins.spin_box_display import SpinBoxTextColorMixin
 from uitk.widgets.mixins.wheel_step import SpinBoxAdjustingMixin
@@ -16,6 +17,7 @@ class DoubleSpinBox(
     FeedbackMixin,
     SpinBoxTextColorMixin,
     PrefixColumnMixin,
+    CompactFieldMixin,
     QtWidgets.QDoubleSpinBox,
     MenuMixin,
     AttributesMixin,
@@ -28,9 +30,11 @@ class DoubleSpinBox(
     :class:`uitk.widgets.mixins.wheel_step.SpinBoxAdjustingMixin` for the
     ``adjusting`` state a debounced slot (``widget.debounce``) waits on,
     :class:`uitk.widgets.mixins.feedback.FeedbackMixin` for the transient
-    HUD popup that surfaces the step amount, and
+    HUD popup that surfaces the step amount,
     :class:`uitk.widgets.mixins.spin_box_display.PrefixColumnMixin` for the
-    label/value column that ``setPrefix`` lays out.
+    label/value column that ``setPrefix`` lays out, and
+    :class:`uitk.widgets.mixins.spin_box_display.CompactFieldMixin` for
+    ``compact``, the look of a panel's row.
     """
 
     # Qt Designer widget-box entry.

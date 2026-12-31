@@ -1856,6 +1856,26 @@ class TestOptionBoxDisabledState(QtBaseTestCase):
         for btn in buttons:
             self.assertFalse(btn.isEnabled(), "Button should be disabled")
 
+    def test_the_buttons_are_tinted_with_the_wrapped_widget(self):
+        """``set_tinted`` sets the row apart, its buttons with it: a tint from
+        before the wrap, one set or dropped later, and a button added later."""
+        widget = self.track_widget(QtWidgets.QPushButton("Export"))
+        widget.setProperty("tinted", True)
+        ob = OptionBox(options=[PinValuesOption(widget)])
+        container = self.track_widget(ob.wrap(widget))
+
+        def tints():
+            buttons = [
+                w for w in _LayoutItems.widgets(container.layout()) if w is not widget
+            ]
+            return [bool(b.property("tinted")) for b in buttons]
+
+        self.assertEqual(tints(), [True])
+        ob.add_option(BrowseOption(widget))
+        self.assertEqual(tints(), [True, True])
+        widget.setProperty("tinted", False)
+        self.assertEqual(tints(), [False, False])
+
     def test_widget_disabled_at_wrap_time(self):
         """Option buttons should be disabled if widget is already disabled before wrapping."""
         widget = self.track_widget(QtWidgets.QLineEdit())
@@ -3956,6 +3976,29 @@ class TestOptionMenuManagerWiring(QtBaseTestCase):
             o for o in mgr._option_box.get_options() if isinstance(o, ActionOption)
         ]
         self.assertEqual(len(actions), 1, "reorder must not discard the wrapped action")
+
+    def test_the_debug_log_times_each_step_and_a_higher_level_none(self):
+        import logging
+
+        from uitk.widgets.optionBox._step_timer import _StepTimer
+
+        for level, said in ((logging.DEBUG, 2), (logging.INFO, 0)):
+            logger = logging.Logger("probe", level)
+            lines = []
+            logger.debug = lines.append
+            timer = _StepTimer(logger, "call")
+            timer.step("first")
+            timer.total("done")
+            self.assertEqual(len(lines), said)
+        _widget, mgr = self._make_managed_widget()
+        self.addCleanup(mgr.logger.setLevel, mgr.logger.level)
+        mgr.logger.setLevel(logging.DEBUG)
+        with self.assertLogs(mgr.logger, logging.DEBUG) as caught:
+            mgr.enable_menu()
+            self.assertIsNotNone(mgr.container)
+        self.track_widget(mgr._menu)
+        for call in ("enable_menu", "add_option", "_perform_wrap"):
+            self.assertTrue(any(f"OptionBoxManager.{call}: TOTAL" in line for line in caught.output), call)
 
     # ── Finding 6b/6c: menu enable/disable idempotency + setter ──
     def test_disable_menu_removes_button_and_reenable_is_single(self):

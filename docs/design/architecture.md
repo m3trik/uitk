@@ -166,7 +166,7 @@ This matters because UITK is used inside DCCs (Maya, Blender) where import-time 
 
 ### Responsibilities
 
-- Store **tags**, **path**, **settings branch** — `Switchboard.add_ui` passes `sb.settings.branch("<name><host-suffix>")`, host-namespaced (`mirror` → `mirror_maya`) so DCC hosts sharing the QSettings backend don't collide; a directly-constructed `MainWindow` defaults to its own `SettingsManager(app=<name>)`.
+- Store **tags**, **path**, **settings branch** — `Switchboard.add_ui` passes `sb.ui_settings(name)`, the branch `"<name><host-suffix>"`, host-namespaced (`mirror` → `mirror_maya`) so DCC hosts sharing the QSettings backend don't collide; a directly-constructed `MainWindow` defaults to its own `SettingsManager(app=<name>)`.
 - Hold the **StateManager** for widget persistence.
 - Hold the **StyleSheet** manager for theming.
 - Track registered widgets in `self.widgets` (set).
@@ -308,7 +308,7 @@ Layered — each layer speaks to one concern.
     QSettings                    Platform-native persistent storage
 ```
 
-`MainWindow.state = StateManager(self.settings)`. `ui.settings = sb.settings.branch("<name><host-suffix>")` — each UI gets its own host-namespaced settings branch (see §5), keyed by `objectName`.
+`MainWindow.state = StateManager(self.settings)`. `ui.settings = sb.ui_settings(name)`, the branch `"<name><host-suffix>"` — each UI gets its own host-namespaced settings branch (see §5), keyed by `objectName`; another panel reads it by the same call, loaded or not.
 
 Protections in `StateManager`:
 - Skips applying `None` to text widgets (would clear valid text).
@@ -338,7 +338,7 @@ Themes are Python dicts:
 themes = {
     "dark": {
         "WIDGET_BACKGROUND": "rgb(60,60,60)",
-        "BUTTON_HOVER":      "rgba(100,130,150,225)",
+        "BUTTON_HOVER":      "rgb(100,130,150)",
         "TEXT_COLOR":        "rgb(220,220,220)",
         "ACTION_VALID_FG":   "#9CC69B",  # ptk.Palette.status("dark")["success"]
         # ...
@@ -410,7 +410,7 @@ _resolve_ui("editor")
            └── return MainWindow
 ```
 
-Source tags come from `sb.register(ui_location=..., tags={"menu"})` — tag all UIs in a directory without renaming them.
+Source tags come from `sb.register(ui_location=..., tags={"menu"})` — tag all UIs in a directory without renaming them. Given with a `slot_location`, they reach the UIs its classes build themselves.
 
 ---
 
@@ -446,7 +446,7 @@ The contract is three methods — `load(file)`, `read_ui_tags(path)`, `on_tags_w
 
 `is_compiled_fresh` accepts a `_ui.py` only if its embedded `__source_hash__` matches the SHA-256 of the current .ui bytes (`hash_ui_source`). An artifact without the uitk header (raw uic output, hand-written) is treated as stale and regenerated — uitk owns the `_ui.py` format end-to-end. There is an mtime fast path — header present *and* artifact newer than source is accepted without rehashing (the dominant cost when scanning dozens of UIs) — but whenever mtime is inconclusive the hash compare is canonical, so coarse-mtime filesystems and `touch`-style edits stay correct.
 
-`compile_ui` writes atomically (unique temp name + `os.replace`), so a background precompile racing the lazy `ensure_compiled` path converges: both produce identical content for the same source, and whichever replace lands second wins.
+`compile_ui` writes atomically (unique temp name + `ptk.FileUtils.replace_file`), so a background precompile racing the lazy `ensure_compiled` path converges: both produce identical content for the same source, and whichever replace lands second wins.
 
 ### Compile toolchain — the runtime's own uic
 

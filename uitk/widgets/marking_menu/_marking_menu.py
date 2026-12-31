@@ -213,9 +213,7 @@ class MarkingMenu(
         # there's nothing to precompile and the call would be wasted uic
         # work writing artifacts no one reads.
         if precompile and isinstance(self.sb._loader, CompiledLoader):
-            ui_paths = [
-                entry.filepath for entry in self.sb.registry.ui_registry.named_tuples
-            ]
+            ui_paths = self.sb._ui_files()
             if ui_paths:
                 UiCompiler.precompile_async(*ui_paths)
 

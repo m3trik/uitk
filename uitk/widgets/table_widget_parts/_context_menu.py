@@ -4,7 +4,7 @@
 :class:`~uitk.widgets.tableWidget.TableWidget` (see ``table_widget_parts``)."""
 
 import inspect
-from typing import TYPE_CHECKING, Any, Dict
+from typing import TYPE_CHECKING, Any, Dict, List
 
 from qtpy import QtWidgets
 
@@ -30,6 +30,7 @@ class _ContextMenu:
         table = self._table
         # Only show if menu exists and has items (avoid creating empty menu)
         if table.has_menu and table.menu.contains_items:
+            self.fit()
             table.context_menu_about_to_show.emit()
             # Set the position before showing
             global_pos = table.mapToGlobal(position)
@@ -45,6 +46,9 @@ class _ContextMenu:
         allow_empty,
         transform,
         pass_widget,
+        scope=False,
+        rows=None,
+        text=None,
     ):
         if not object_name:
             raise ValueError("object_name is required")
@@ -59,8 +63,43 @@ class _ContextMenu:
             "allow_empty": bool(allow_empty),
             "transform": transform,
             "pass_widget": bool(pass_widget),
+            "scope": bool(scope),
+            "rows": rows,
+            "text": text,
         }
         self._ensure_dispatch_hook()
+
+    def selections(self, payload: Dict[str, Any]) -> List[Any]:
+        """The rows a registered action acts on."""
+        if payload["scope"]:
+            return self._table.scope(payload["columns"])
+        return self._table._build_selection_payload(
+            payload["columns"], payload["include_current"]
+        )
+
+    def fit(self):
+        """Fit each registered item to the rows it would act on: its text and
+        whether it is enabled (:meth:`TableWidget.register_menu_action`)."""
+        for name, payload in self.registry.items():
+            if not (payload["scope"] or payload["rows"] or payload["text"]):
+                continue
+            item = self._table.menu.findChild(QtWidgets.QWidget, name)
+            if item is None:
+                continue
+            selections = self.selections(payload)
+            if payload["rows"] is not None:
+                item.setEnabled(len(selections) == payload["rows"])
+            label = payload.setdefault("label", item.text())
+            if payload["text"]:
+                item.setText(payload["text"](selections))
+            elif payload["scope"]:
+                count = len(selections)
+                marked = bool(self._table.selected_rows())
+                item.setText(
+                    f"{label} ({count} row{'' if count == 1 else 's'})"
+                    if marked
+                    else f"{label} (all {count})"
+                )
 
     def unregister(self, object_name: str):
         self.registry.pop(object_name, None)
@@ -87,9 +126,7 @@ class _ContextMenu:
         if not payload:
             return
 
-        selections = self._table._build_selection_payload(
-            payload["columns"], payload["include_current"]
-        )
+        selections = self.selections(payload)
         if not selections and not payload["allow_empty"]:
             return
 

@@ -20,7 +20,6 @@ from contextlib import contextmanager
 from typing import Any, Dict, List, Mapping, Optional, Tuple
 
 from qtpy import QtWidgets, QtGui, QtCore
-import pythontk as ptk
 from uitk.themes.style_sheet import StyleSheet
 
 from uitk.widgets.editors.color_mapping_editor import (
@@ -1461,35 +1460,6 @@ class SequencerWidget(QtWidgets.QSplitter, AttributesMixin):
     def ctrl_held_in_drag(self, value: bool) -> None:
         self._ctrl_in_drag = bool(value)
 
-    # Read once at the press, before a drag followed its chord.
-    @property
-    @ptk.Deprecation.symbol(
-        "SequencerWidget.shift_held_in_drag", remove_in="1.13.0", since="2026-11-24"
-    )
-    def shift_held_at_press(self) -> bool:
-        return self._shift_in_drag
-
-    @shift_held_at_press.setter
-    @ptk.Deprecation.symbol(
-        "SequencerWidget.shift_held_in_drag", remove_in="1.13.0", since="2026-11-24"
-    )
-    def shift_held_at_press(self, value: bool) -> None:
-        self._shift_in_drag = bool(value)
-
-    @property
-    @ptk.Deprecation.symbol(
-        "SequencerWidget.ctrl_held_in_drag", remove_in="1.13.0", since="2026-11-24"
-    )
-    def ctrl_held_at_press(self) -> bool:
-        return self._ctrl_in_drag
-
-    @ctrl_held_at_press.setter
-    @ptk.Deprecation.symbol(
-        "SequencerWidget.ctrl_held_in_drag", remove_in="1.13.0", since="2026-11-24"
-    )
-    def ctrl_held_at_press(self, value: bool) -> None:
-        self._ctrl_in_drag = bool(value)
-
     def record_press_modifiers(self, modifiers) -> None:
         """Bank the chord a press carried: the drag it starts begins under it.
 
@@ -1774,6 +1744,23 @@ class SequencerWidget(QtWidgets.QSplitter, AttributesMixin):
         One ``key_selection_changed`` for the whole batch, not one per dot.
         """
         return self._selection.select_keys(wanted, replace)
+
+    def selection_kept(self):
+        """Keep the clip and key selection over a rebuild made in this context.
+
+        For a rebuild the user did not ask for (a refresh that comes due after
+        an edit)::
+
+            with widget.selection_kept():
+                widget.clear()
+                for ...: widget.add_clip(...)
+
+        A key is found again by its track's name, its sub-row and its time; a
+        clip by its start.  What is gone, or stands on a track whose name
+        another one shares, is not selected.  A selection the rebuild made
+        itself stands.  No signal is emitted: the user picked nothing.
+        """
+        return self._selection.kept()
 
     # -- internal -----------------------------------------------------------
     def _on_scene_selection(self):

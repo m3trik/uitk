@@ -374,6 +374,21 @@ class _Dialogs:
         return dlg.ask() or []
 
     @staticmethod
+    def choice_dialog(
+        choices,
+        title: str = "Choose",
+        label: str = "",
+        parent: QtWidgets.QWidget = None,
+        current=None,
+        ok_text: str = "",
+    ):
+        from uitk import InputDialog
+
+        return InputDialog.for_choice(
+            choices, title, label, parent, current, ok_text
+        ).ask()
+
+    @staticmethod
     def form_dialog(
         fields,
         title: str = "Options",

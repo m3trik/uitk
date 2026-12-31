@@ -37,6 +37,8 @@ What a change reaches: `python m3trik/scripts/affected_tests.py <files> --run` (
 
 **Never patch a QObject subclass's attribute with a bare `MagicMock`** (`mock.patch.object(BrowseOption, "browse")`): the next bound-method `connect` on an instance makes PySide build that class's dynamic meta-object from its class dict, and it faults natively on the mock -- no Python frame, no traceback (PySide 6.10.1). Use `autospec=True` or `new=<function>`.
 
+**Drop a connection by its handle**: keep what `connect` returned and pass it to `QtCore.QObject.disconnect` (`Signals.rewire` does). Maya's Qt (PySide 6.5) often refuses `signal.disconnect(self.method)`; a lambda or other function is disconnected by itself too, or that Qt keeps it and what it closes over. The `.venv`'s newer Qt never shows either; `mayapy -m pytest tests/<module>.py` runs this suite on Maya's.
+
 **`QTest.mouseDClick` ends on a press** (PySide 6.10.1): Qt then believes the button is held and skips every later Enter / hover dispatch in the process, so a LATER test fails. Follow it with `QTest.mouseRelease`.
 
 ## Architecture

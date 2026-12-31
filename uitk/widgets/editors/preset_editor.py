@@ -1669,11 +1669,9 @@ class PresetEditor(EditorPanel):
     def _backups_dir(self) -> Path:
         return self.library.root / ".backups"
 
-    @staticmethod
-    def _open_folder(path: Path) -> None:
-        path = Path(path)
-        path.mkdir(parents=True, exist_ok=True)
-        QtGui.QDesktopServices.openUrl(QtCore.QUrl.fromLocalFile(str(path)))
+    def _open_folder(self, path: Path) -> None:
+        if not ptk.FileUtils.open_explorer(str(path), create_dir=True):
+            self._report(f"{path} could not be opened.", "warning")
 
     # ---------------------------------------------------------------- import
     def _on_import(self, backups: bool = False) -> None:

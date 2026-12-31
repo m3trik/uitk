@@ -226,12 +226,15 @@ class IconEditor(EditorPanel):
     def _ui_of(key: str) -> str:
         return key.rpartition("/")[0]
 
+    #: The calls that give a panel's button its icon.
+    _ICON_CALLS = frozenset(("set_icon", "add_slot_buttons"))
+
     def _sets_icons(self, ui_name: str) -> bool:
         """Whether the UI's Slots class sets an icon, read off its compiled code:
         what a button shows is said there, not in the ``.ui`` file."""
 
         def sets(code: CodeType) -> bool:
-            return "set_icon" in code.co_names or any(
+            return not self._ICON_CALLS.isdisjoint(code.co_names) or any(
                 sets(const) for const in code.co_consts if isinstance(const, CodeType)
             )
 

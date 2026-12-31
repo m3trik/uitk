@@ -3597,6 +3597,26 @@ class TestMenuFacade(QtBaseTestCase):
         anchor.click()  # must neither raise nor reach the deleted menu
         self.assertEqual(len(triggered), 1)
 
+    def test_an_anchor_it_has_left_no_longer_opens_it(self):
+        """Maya's Qt kept the connection to the anchor before. Added: 2026-12-30"""
+        triggered = []
+
+        class _Spy(Menu):
+            def _on_parent_triggered(self, checked=False):
+                triggered.append(checked)
+
+        first, second = (self.track_widget(QtWidgets.QPushButton()) for _ in range(2))
+        menu = _Spy(first, trigger_button="left")
+        menu.add("QLabel", setText="A")
+        menu._trigger.connect_parent_signal(second)
+        first.click()
+        self.assertEqual(triggered, [])
+        second.click()
+        self.assertEqual(len(triggered), 1)
+        menu._trigger.disconnect_parent_signal()
+        second.click()
+        self.assertEqual(len(triggered), 1)
+
     def test_kwargs_reach_the_parts_during_construction(self):
         """``Menu(**kwargs)`` sets attributes before the scaffold is built;
         every part the setters reach already exists."""

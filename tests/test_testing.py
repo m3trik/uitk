@@ -21,6 +21,27 @@ import sys
 
 from conftest import PACKAGE_ROOT, BaseTestCase
 
+#: Run first in a child that uses the stores for real: a folder stands in for the
+#: person's, and no store of theirs is opened.
+PERSON = """
+import os, sys, tempfile
+from qtpy import QtCore
+
+home = tempfile.mkdtemp()
+os.environ["UITK_PRESETS_ROOT"] = os.path.join(home, "presets")
+
+
+class Persons(QtCore.QSettings):
+    def __init__(self, *args, **kwargs):
+        if len(args) > 1 and all(isinstance(arg, str) for arg in args[:2]):
+            path = os.path.join(home, "-".join(args[:2]) + ".ini")
+            args = path, QtCore.QSettings.IniFormat
+        super().__init__(*args, **kwargs)
+
+
+QtCore.QSettings = Persons
+"""
+
 #: Run in the child first: everything the sandbox changes, captured to compare.
 PRELUDE = """
 import json, os, sys
@@ -166,3 +187,107 @@ print(json.dumps(report))
             report,
             dict.fromkeys(("redirected", "host_root", "nested_kept", "cleared"), True),
         )
+
+    def test_a_module_that_named_the_class_before_the_block(self):
+        """``from qtpy.QtCore import QSettings`` keeps the class itself: a module so
+        imported went on reading the person's store."""
+        report = self._child(
+            """
+import types
+
+named = sys.modules["named"] = types.ModuleType("named")
+exec("from qtpy.QtCore import QSettings", vars(named))
+with TestSandbox.activated() as (qsettings_dir, _presets_dir):
+    report["redirected"] = under(named.QSettings("uitk", "shared").fileName(), qsettings_dir)
+    late = sys.modules["late"] = types.ModuleType("late")
+    exec("from qtpy.QtCore import QSettings", vars(late))
+report["restored"] = named.QSettings is late.QSettings is before[0]
+print(json.dumps(report))
+"""
+        )
+        self.assertEqual(report, {"redirected": True, "restored": True})
+
+    def test_what_a_class_keeps_of_a_store(self):
+        """The theme, the icons and the names are each kept by a class once read.
+        One read before the block wrote its next change to the person's store, and
+        one read inside it was still what the person's session wore afterward."""
+        report = self._child(
+            PERSON
+            + """
+import shutil
+from uitk.managers.icon_manager import IconManager
+from uitk.themes.style_sheet import StyleSheet
+
+
+def change(color, drawing, affix):
+    StyleSheet.set_variable("ICON_COLOR", color)
+    IconManager.icon_map.set("menu", drawing)
+    ptk.NamingConvention.set("mesh", affix)
+
+
+def worn():
+    return [
+        StyleSheet.export_overrides().get("light", {}).get("ICON_COLOR"),
+        IconManager.icon_map.own().get("menu"),
+        ptk.NamingConvention.affix("mesh"),
+    ]
+
+
+def stored():
+    kept = []
+    for folder, _dirs, names in sorted(os.walk(home)):
+        for name in sorted(names):
+            with open(os.path.join(folder, name), encoding="utf-8") as f:
+                kept.append(f.read())
+    return kept
+
+
+change("#111111", "more", "_PERSON")
+for app in ("GlobalStyle", "IconMap"):
+    QtCore.QSettings("uitk", app).sync()
+person = worn(), stored()
+with TestSandbox.activated():
+    report["starts"] = worn()
+    change("#222222", "check", "_TEST")
+    report["inside"] = worn()
+report["kept"] = (worn(), stored()) == person and person[0]
+change("#333333", "save", "_NEXT")
+report["next"] = worn()
+shutil.rmtree(home)
+print(json.dumps(report))
+"""
+        )
+        self.assertEqual(
+            report,
+            {
+                "starts": [None, None, "_GEO"],
+                "inside": ["#222222", "check", "_TEST"],
+                "kept": ["#111111", "more", "_PERSON"],
+                "next": ["#333333", "save", "_NEXT"],
+            },
+        )
+
+    def test_an_import_opens_no_store(self):
+        """One a module makes as it is imported is made before any sandbox is."""
+        report = self._child(
+            PERSON
+            + """
+import gc, pkgutil, shutil
+import uitk
+from uitk.managers.settings_manager import SettingsManager
+
+for found in pkgutil.walk_packages(uitk.__path__, "uitk."):
+    if found.name != "uitk.designer.register_uitk_widgets":  # Qt Designer's to run
+        try:
+            __import__(found.name)
+        except ImportError:  # an optional library's
+            pass
+report["imported"] = len([name for name in sys.modules if name[:5] == "uitk."]) > 100
+stores = [o for o in gc.get_objects() if type(o) is SettingsManager]
+report["stores"] = [os.path.basename(store.settings.fileName()) for store in stores]
+report["files"] = os.listdir(home)
+shutil.rmtree(home)
+print(json.dumps(report))
+"""
+        )
+        self.assertEqual(report, {"imported": True, "stores": [], "files": []})

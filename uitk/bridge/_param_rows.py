@@ -22,6 +22,7 @@ from uitk.managers.field_visibility import FieldVisibility
 from uitk.managers.window_height import WindowHeight
 
 from uitk.bridge.spec import AttributeSpec, KindFactory
+from uitk.bridge._label_row import _LabelRow
 
 if TYPE_CHECKING:  # annotation only; the facade imports this module
     from uitk.bridge.slots import ParamPanelSlots
@@ -136,24 +137,12 @@ class _ParamRows(object):
         self, grp: QtWidgets.QWidget, spec: AttributeSpec, key: str, tooltip_html: str
     ) -> QtWidgets.QWidget:
         """*spec*'s row: its label in the label column, its widget beside it."""
-        panel = self._panel
-        row = QtWidgets.QWidget(grp)
-        hbox = QtWidgets.QHBoxLayout(row)
-        hbox.setContentsMargins(0, 0, 0, 0)
-        hbox.setSpacing(2)
-
-        label = QtWidgets.QLabel(spec.display_label + ":", row)
-        label.setMinimumWidth(panel.LABEL_MIN_WIDTH)
-        label.setAlignment(QtCore.Qt.AlignRight | QtCore.Qt.AlignVCenter)
-        label.setToolTip(tooltip_html)
-        self.labels[key] = label
-
-        widget = self.make_param_widget(spec, key, row, tooltip_html)
-
-        hbox.addWidget(label)
-        hbox.addWidget(widget, 1)
-        self.rows[key] = row
-        return row
+        row = _LabelRow(self._panel, spec.display_label + ":", grp)
+        row.label.setToolTip(tooltip_html)
+        self.labels[key] = row.label
+        row.add(self.make_param_widget(spec, key, row.widget, tooltip_html))
+        self.rows[key] = row.widget
+        return row.widget
 
     def add_rows(self) -> List[str]:
         """Build a row for each registry key that has none yet, where the

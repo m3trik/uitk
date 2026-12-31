@@ -493,6 +493,18 @@ class TestDeferredAppScopedSlotShortcuts(QtBaseTestCase):
                 self.sb.settings.clear(k)
             self.sb.context_tags = original
 
+    def test_a_windows_settings_are_reached_by_its_name_loaded_or_not(self):
+        original = self.sb.context_tags
+        self.sb.context_tags = {"maya"}
+        try:
+            kept = self.sb.ui_settings("a_panel_nobody_loaded")
+            self.addCleanup(kept.clear)
+            kept.setValue("machine", "desk")
+            self.assertEqual(self.sb.settings.value("a_panel_nobody_loaded_maya/machine"), "desk")
+            self.assertEqual(self.sb.ui_settings("a_panel_nobody_loaded").value("machine"), "desk")
+        finally:
+            self.sb.context_tags = original
+
     def test_scan_creates_standin_only_for_app_scoped_unbound_unbuilt(self):
         from unittest import mock
 

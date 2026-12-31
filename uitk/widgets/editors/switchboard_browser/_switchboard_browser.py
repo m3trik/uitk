@@ -901,9 +901,7 @@ class SwitchboardBrowser(_LaunchMixin, EditorPanel):
         of hash. Footer reflects progress; the button is disabled while the
         job is running.
         """
-        ui_paths = [
-            entry.filepath for entry in self.sb.registry.ui_registry.named_tuples
-        ]
+        ui_paths = self.sb._ui_files()
         if not ui_paths:
             self.footer.setStatusText("Compile all: no UIs registered.")
             return

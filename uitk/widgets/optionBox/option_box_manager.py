@@ -15,6 +15,7 @@ from ._optionBox import DEFAULT_OPTION_ORDER
 
 from ._menu_binding import _OptionBoxMenuMixin
 from ._deferred_wrap import _OptionBoxWrapMixin
+from ._step_timer import _StepTimer
 
 
 class OptionBoxManager(_OptionBoxMenuMixin, _OptionBoxWrapMixin, ptk.LoggingMixin):
@@ -921,29 +922,7 @@ class OptionBoxManager(_OptionBoxMenuMixin, _OptionBoxWrapMixin, ptk.LoggingMixi
         Returns:
             self: For fluent interface chaining
         """
-        # PERFORMANCE: Only enable timing if logger level is DEBUG (10) or lower
-        timing_enabled = self.logger.level <= 10
-
-        if timing_enabled:
-            import time
-
-            add_option_start = time.perf_counter()
-            _step_time = add_option_start
-
-            def _log_step(step_name):
-                nonlocal _step_time
-                now = time.perf_counter()
-                duration_ms = (now - _step_time) * 1000
-                total_ms = (now - add_option_start) * 1000
-                self.logger.debug(
-                    f"OptionBoxManager.add_option [{step_name}]: {duration_ms:.3f}ms (total: {total_ms:.3f}ms)"
-                )
-                _step_time = now
-
-        else:
-
-            def _log_step(step_name):
-                pass
+        timer = _StepTimer(self.logger, "OptionBoxManager.add_option")
 
         # Compatibility gate: an option type may declare it only applies to
         # certain hosts (e.g. FilterOption needs a text field). Skip + warn
@@ -965,18 +944,14 @@ class OptionBoxManager(_OptionBoxMenuMixin, _OptionBoxWrapMixin, ptk.LoggingMixi
         # If already wrapped, add option directly to option box
         if self._is_wrapped and self._option_box:
             self._option_box.add_option(option)
-            _log_step("direct_add_to_wrapped")
-            if timing_enabled:
-                total_duration = (time.perf_counter() - add_option_start) * 1000
-                self.logger.debug(
-                    f"OptionBoxManager.add_option: TOTAL (already wrapped) in {total_duration:.3f}ms"
-                )
+            timer.step("direct_add_to_wrapped")
+            timer.total("(already wrapped)")
             return self
 
         # Check for existing option box (from menu or other systems)
         if not self._option_box:
             existing_option_box = self._find_existing_option_box()
-            _log_step("find_existing")
+            timer.step("find_existing")
 
             if existing_option_box:
                 # Reuse existing option box - it's already wrapped
@@ -993,26 +968,18 @@ class OptionBoxManager(_OptionBoxMenuMixin, _OptionBoxWrapMixin, ptk.LoggingMixi
                     self._option_box.add_option(pending)
                 self._pending_options = []
                 self._option_box.add_option(option)
-                _log_step("reuse_and_add")
-                if timing_enabled:
-                    total_duration = (time.perf_counter() - add_option_start) * 1000
-                    self.logger.debug(
-                        f"OptionBoxManager.add_option: TOTAL (reused existing) in {total_duration:.3f}ms"
-                    )
+                timer.step("reuse_and_add")
+                timer.total("(reused existing)")
                 return self
 
         # LAZY LOADING: Store option for later, don't wrap yet!
         self._pending_options.append(option)
-        _log_step("store_pending")
+        timer.step("store_pending")
 
         # Ensure the widget gets wrapped once it's part of a layout
         self._schedule_wrap_if_needed()
 
-        if timing_enabled:
-            total_duration = (time.perf_counter() - add_option_start) * 1000
-            self.logger.debug(
-                f"OptionBoxManager.add_option: TOTAL (deferred wrapping) in {total_duration:.3f}ms"
-            )
+        timer.total("(deferred wrapping)")
         return self
 
     # -------------------------------------------------------------------------

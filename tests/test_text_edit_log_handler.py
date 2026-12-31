@@ -17,6 +17,8 @@ app = setup_qt_application()
 
 from qtpy import QtWidgets, QtCore
 
+from uitk.widgets._monospace_font import _MonospaceFont
+
 
 class TestTextEditLogHandlerLinkNavigation(QtBaseTestCase):
     """Regression: Clicking an action:// link must NOT clear the log panel.
@@ -441,8 +443,6 @@ class TestBoxesFitThePane(QtBaseTestCase):
         platform resolves differently. A tinted box carries ``log_box``'s own
         stack instead, which must list the handler's families in the handler's
         order, or it renders in a font the columns were not counted in."""
-        from uitk.widgets.textEditLogHandler import TextEditLogHandler
-
         pane, logger = self._pane(600)
         logger.log_box("Title", ["row"], level="SUCCESS")
         logger.log_box("Plain", ["row"])
@@ -461,7 +461,7 @@ class TestBoxesFitThePane(QtBaseTestCase):
         measured = getattr(logger.handlers[0], "_font_family", None)
         plain = {families for families in requested if len(families) == 1}
         self.assertEqual(plain, {(measured,)})
-        self.assertEqual(requested - plain, {TextEditLogHandler._MONOSPACE_FAMILIES})
+        self.assertEqual(requested - plain, {_MonospaceFont.FAMILIES})
 
 
 if __name__ == "__main__":

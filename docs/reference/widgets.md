@@ -143,18 +143,19 @@ TooltipPresenter.show_text(pos, text, widget)                   # instead of QTo
 ```
 
 ### Overflow arrows on scroll views
-`OverflowIndicator` (`uitk/widgets/overflow_indicator.py`) marks the vertical edges of a scroll view that have content past them: an arrow at the bottom while more rows lie below, one at the top while the first rows are scrolled out of view, neither once everything fits. It reads the vertical scrollbar's value and range, so hidden rows and filtered models come out right and a popup that hides its bar is served the same. `ComboBox` / `WidgetComboBox` popups, `TreeWidget` and `TableWidget` carry one by default; any other `QAbstractScrollArea` (a text log, a `QScrollArea`) opts in with one call:
+`OverflowIndicator` (`uitk/widgets/overflow_indicator.py`) marks the vertical edges of a scroll view that have content past them: an arrow at the bottom while more rows lie below, one at the top while the first rows are scrolled out of view, neither once everything fits. It reads the vertical scrollbar's value and range, so hidden rows and filtered models come out right and a popup that hides its bar is served the same. `ComboBox` / `WidgetComboBox` popups, `TreeWidget` and `TableWidget` carry one by default, and an `ExpandableList` flyout taller than its room does; any other `QAbstractScrollArea` (a text log, a `QScrollArea`), or a widget that scrolls its own children and answers `verticalScrollBar()`, opts in with one call:
 
 ```python
 OverflowIndicator.attach(text_edit)          # idempotent; returns the one indicator
 OverflowIndicator.of(view).shown_edges       # () / ("bottom",) / ("top", "bottom") / ("top",)
+OverflowIndicator.of(view).edge_at(pos)      # the arrow under a global point: "top" / "bottom" / None
 OverflowIndicator.of(view).detach()
 ```
 
 It sits above the viewport, lets the mouse through, and takes its size from the view's font and its colors from the view's palette (the band `Base`, fading over the content; the arrow `Text`).
 
 ### Window height follows content
-`WindowHeight` ([managers/window_height.py](../../uitk/managers/window_height.py)) is the one implementation of "my content changed -- follow it": `adjust_by(window, delta, baseline=)` applies a pixel delta and keeps height the user added by hand; `fit_to_content(window)` snaps to what the content needs. A caller holding a widget rather than a window uses `fit_host(widget)`, which fits the widget's window its own way (a `MainWindow`'s or a `Menu`'s `fit_height_to_content`, else `adjustSize`). `fit_host_later(widget)` is the same a turn of the event loop later -- the form for a widget that has just shown or hidden parts of itself, since a container asked while still hiding children measures the layout it is leaving; calls for one window in one turn fit it once. `FieldVisibility`, an open `Menu` (when one of its rows is shown or hidden) and the color editors use it.
+`WindowHeight` ([managers/window_height.py](../../uitk/managers/window_height.py)) is the one implementation of "my content changed -- follow it": `adjust_by(window, delta, baseline=)` applies a pixel delta and keeps height the user added by hand; `fit_to_content(window)` snaps to what the content needs, `fit_to_table(window)` to the rows of the table it holds (which a layout's hint says nothing of). A caller holding a widget rather than a window uses `fit_host(widget)`, which fits the widget's window its own way (a `MainWindow`'s or a `Menu`'s `fit_height_to_content`, else `adjustSize`). `fit_host_later(widget)` is the same a turn of the event loop later -- the form for a widget that has just shown or hidden parts of itself, since a container asked while still hiding children measures the layout it is leaving; calls for one window in one turn fit it once. `FieldVisibility`, an open `Menu` (when one of its rows is shown or hidden) and the color editors use it.
 
 A window not on screen is not fitted when asked. A `MainWindow` shown before is fitted once on its next show, since only its first show sizes it; one never shown yet is left to that first show, which fits or restores its size. Any other hidden window is left alone.
 
@@ -224,6 +225,8 @@ def cmb_preset_init(self, widget):
 
 **Methods**: `add(x, data=None, header=None, header_alignment="left", clear=True, restore_index=False, ascending=False, …)`, `add_header(text)`, `add_single(item, data, ascending)`.
 
+**Width**: with Qt's `sizeAdjustPolicy` at `AdjustToContents`, the combo asks for the width of its widest item, and in a layout or a table cell it fills the room it is given.
+
 **Renaming the current item**: `setEditable(True, commit_on_enter=True)` opens a rename session, and so do `begin_rename()` and `rename_on_double_click`. Enter commits the typed text into the current item (`on_editing_finished`) and does nothing else; Up, Down, PageUp, PageDown and the wheel never step to another item. A plain `setEditable(True)`, or the `.ui` `editable` property, keeps Qt's Enter: the typed text is appended or selected, made current and `activated`.
 
 ## LineEdit
@@ -271,7 +274,7 @@ Emits `clicked` and `released` signals (Qt's `QLabel` has neither). Default sign
 
 ## SpinBoxes
 
-`SpinBox` (`uitk/widgets/spinBox.py`) is a unified int/float spin box with custom display values (`setCustomDisplayValues`) and `.option_box`. `DoubleSpinBox` adds modifier-driven wheel stepping without the option box.
+`SpinBox` (`uitk/widgets/spinBox.py`) is a unified int/float spin box with custom display values (`setCustomDisplayValues`) and `.option_box`. At 0 decimals `value()` and `valueChanged` give an `int`. `DoubleSpinBox` adds modifier-driven wheel stepping without the option box. `TransformSpinBox` (`uitk/widgets/transform_spin_box.py`) is a `DoubleSpinBox` for one channel of a transform: its `channel` (`"Scale X"`) gives it its label, its step and the value that changes nothing. `compact` (`setCompact(True)`, or the property in a `.ui`) makes either box one row of a panel: 19 px high, with no arrows. `TransformSpinBox` is so by itself.
 
 Common pattern — coalesce rapid edits, disable mid-edit emissions:
 
@@ -359,6 +362,8 @@ def tbl_rows_init(self, widget):
 
 `headers` names the columns when it matches the row width. When the data has no rows (`[]`, `{}`), the headers alone set the columns, so an empty list still shows them.
 
+`set_columns(labels, stretch=0)` sets a table up for rows its panel writes itself: one column per label, each as wide as its contents but the one numbered *stretch*, which takes the room left.
+
 `set_action_color(item, key, row=-1, col=-1)` tints cells using the same action-color keys as `LineEdit`.
 
 See `uitk/widgets/table_actions.py` for bulk action helpers.
@@ -367,11 +372,14 @@ Host hooks:
 
 - `edit_cell_as(row, column, text, on_commit, select=None) -> bool` opens a cell's inline editor on *text* instead of the cell's own, the stem (everything before the last dot) pre-selected -- an edit of part of a cell, such as renaming a file by its name inside its path cell. Enter hands the new text to `on_commit` once the editor has closed, if it changed; the cell is never written and no `cellChanged` fires. Esc cancels. False when the cell can't be edited this way (no item, not editable, an editor already open, a delegate other than the table's own).
 - `set_sorted_cell(row, column, text, key, editable=False)` makes a cell that sorts by *key*, not its text, so `"900 KB"` sorts before `"2 MB"` (a cell with no key sorts first). Read-only unless *editable*.
-- `context_menu_about_to_show` is emitted just before the row menu opens, so a host can fit the items to the selection (relabel, hide, disable).
+- `scope(columns=None)` is what a command acts on: the marked rows, else every row shown. The row that only has the keyboard marks nothing; a hidden row or a section heading is never in it. A right-click marks the row under it (keeping the marks it is in), and one on empty space clears them.
+- `register_menu_action(name, handler, columns=None, ..., scope=False, rows=None, text=None)` wires a row-menu item to *handler*, which gets the rows. Each time the menu opens the item is fitted to them: `scope=True` acts on `scope()` and says which (`"Collect (3 rows)"`, `"Collect (all 7)"`), `rows=1` enables it for one row alone, `text(rows)` names it.
+- `context_menu_about_to_show` is emitted just before the row menu opens, after those fits, so a host can fit what they do not say (hide, disable on a fact of the rows).
 
 ```python
 widget.set_sorted_cell(row, 2, "900 KB", 900_000)
-widget.context_menu_about_to_show.connect(self._fit_row_menu)
+widget.register_menu_action("collect", lambda rows: self.collect(rows), scope=True)
+widget.register_menu_action("rename", self.rename, rows=1)
 widget.edit_cell_as(row, 1, os.path.basename(path), lambda name: self._rename(path, name))
 ```
 
@@ -606,6 +614,10 @@ loss) calls `on_commit(text)`, Escape `on_cancel()`, and the label shows again
 first; a second call cancels the edit it replaces. `footer.status_double_clicked` fires on a double-click of the text --
 the cue an inline rename listens for (`is_editing_status` says one is open).
 
+`add_slot_buttons(rows)` adds a panel's own icon buttons from one table: each row is `(slot name,
+icon, title, body)`, or `None` for a divider. A click runs the slot of that name, a reload of the
+slots adds none again, and the Icon Editor lists them before the panel has been opened.
+
 `add_action_button(states=[...])` makes a state-cycling toggle (same state
 dicts as `option_box.set_action(states=...)`: optional `icon`/`color`/
 `checked`/`tooltip`/`callback` per state; `checked` gives a state a switch's look). Visuals are applied from state 0 at
@@ -655,6 +667,20 @@ settings.add("QSpinBox", setObjectName="spn_frames")
 rows.spn_frames  # the same widget
 ```
 
+## LogPane
+
+A folding pane ([CollapsableGroup](#collapsablegroup)) over a text browser that never follows a link away from its text: the owner connects `output.anchorClicked`. `FormPanel`, the [parameter panels](bridge.md) and the forms with a log of their own use it, and Designer places it.
+
+```python
+pane = LogPane(setObjectName="output_grp")
+pane.logger.info("Exported 3 files.")   # a logger writing to the pane, colored by level
+pane.clear()
+```
+
+`output` is the text browser. Four Designer properties set it up: `outputName` gives it an objectName of its own, for a slot or a stylesheet to reach; `outputMinimumHeight` is the least height it takes while the pane is open; `outputYields` has it open at that height, the rest of the room left to a row the form stretches, such as a table; `outputScrollBar` off hides its scroll bar (the wheel still scrolls).
+
+See [uitk/widgets/log_pane.py](../../uitk/widgets/log_pane.py) (`LogPane`).
+
 ## ColorSwatch
 
 ```python
@@ -681,7 +707,7 @@ A button name Qt has a standard button for (`"Yes"`, `"YesToAll"`, case-insensit
 - **A prompt** waits for its answer and is dragged by its ground. Esc answers the button that means no (`"Cancel"`, `"No"`); where no button does, the prompt closes and the answer is `None`.
 - **`background=`** is the card's ground for one message: the theme's by default, a number from 0 to 1 for a gray of that opacity, a CSS color, or `False` for the words alone.
 
-`sb.input_dialog` and `sb.list_input_dialog` open the same card around a field or a list ([input_dialog.py](../../uitk/widgets/input_dialog.py), `InputDialog`). OK waits for a value the `validate` callable accepts, or for a row to be chosen; a refused value says why under the field, and an empty one only leaves OK disabled. Enter answers and a double-click picks a row. It opens over `parent`, or over the active window where none is given. `InputDialog.for_number(title, label, value).ask()` asks for one number. Two or more answers are a form: `sb.form_dialog`, whose fields are `"text"`, `"number"`, `"dir"`, `"file"`, `"choice"` and `"check"`.
+`sb.input_dialog`, `sb.list_input_dialog` and `sb.choice_dialog` open the same card around a field, a list or a choice ([input_dialog.py](../../uitk/widgets/input_dialog.py), `InputDialog`). OK waits for a value the `validate` callable accepts, or for a row to be chosen; a refused value says why under the field, and an empty one only leaves OK disabled. Enter answers and a double-click picks a row. It opens over `parent`, or over the active window where none is given. `InputDialog.for_number(title, label, value).ask()` asks for one number. `sb.choice_dialog(choices, title, label, current=, ok_text=)` asks for one of `(value, text, what it does)` choices in a combobox, the chosen one's words under it, OK named for the act; it answers the value, None on cancel. Two or more answers are a form: `sb.form_dialog`, whose fields are `"text"`, `"number"`, `"dir"`, `"file"`, `"choice"` and `"check"`.
 
 `sb.confirm(question, yes="Delete", no="Cancel", default="Cancel")` is the two-button prompt, answered True or False. Name each button for what it does. A program the panel needs and cannot find is neither: `sb.tool_offer("FFmpeg").settle(resolve)` asks once, downloads it with progress and goes on ([tool_offer.py](../../uitk/managers/tool_offer.py)).
 
@@ -734,6 +760,18 @@ def list000(self, item):
 **Signals**: `on_item_added(item)`, `on_item_interacted(item)`.
 
 **Presets**: `"expand_right"`, `"expand_left"`, `"expand_up"`, `"expand_down"`, `"expand_overlay"`, `"expand_overlay_left"` control cascade direction/placement.
+
+**Long lists stay on the screen.** A flyout that would open past an edge slides just far enough to stand on the screen. One taller than the screen scrolls: an arrow marks each end with more rows, and resting the pointer on it, or the wheel, scrolls, with a mouse button held too. Letting go on an arrow picks nothing. Turn either off on the root list with `ensure_on_screen = False` or `scroll_overflow = False`.
+
+**Rows set apart.** `set_tinted=True` tints a row, so the ones that differ from the rest read as a group:
+
+```python
+root.sublist.add("New", set_tinted=True)
+root.sublist.add("Random", set_tinted=True)
+root.sublist.add(materials)
+```
+
+It works on any label or button (`ui.set_attributes(button, set_tinted=True)`), with its option box. The color comes from the theme: see [`TINT_OFFSET`](../USER_GUIDE.md#8-theming).
 
 ## WidgetComboBox
 
@@ -873,7 +911,7 @@ Both capture delegates emit `captured(int, int, str)` (row, column, value) and h
 ### Keys and tangents
 
 - **Expanded tracks**: `expand_track` / `collapse_track` / `toggle_track_expanded` show per-attribute sub-rows, which `sub_row_provider` supplies.
-- **Edits**: key edits emit `keys_moved`, `keys_deleted` and `key_selection_changed`; `selected_keys()` / `select_keys(wanted)` read and restore the key selection.
+- **Edits**: key edits emit `keys_moved`, `keys_deleted` and `key_selection_changed`; `selected_keys()` / `select_keys(wanted)` read and restore the key selection, and `with selection_kept():` keeps it, and the selected clips, over a rebuild the user did not ask for.
 - **The key menu**: a right-click emits `key_menu_requested(menu, groups)`, to add actions before it opens. The widget adds none of its own (Delete is the shortcut), so a consumer that adds nothing gets no menu. While any key is selected it opens anywhere over the tracks, not only on a dot (`show_key_menu(global_pos)`). The ruler and the lanes keep their own menus, and a right-click never disturbs the selection its menu acts on.
 - **Locked clips**: a locked or read-only clip (`ClipItem.keys_editable`) takes no key edits: no drag, no tangent handles, no Delete. Its keys still select.
 - **Tangent handles**: a selected key shows its handles, painted by its clip from the `curve_preview` control points. Their end points drag (the OUT handle stays after its key, the IN handle before it) and reshape the preview live.
@@ -904,7 +942,7 @@ Both capture delegates emit `captured(int, int, str)` (row, column, value) and h
 
 - **Data in**, plain values: `set_outline([{id, label, children: [{curve_id, label, color}]}])`, `set_curve_provider(callable(curve_ids) -> [KeyCurve])`, `set_tangent_types([(id, label)])`, and `offers_weighting` (off drops the weighting rows, for a host whose handles always carry their length).
 - **Reading again**: `refresh(curve_ids=None)` re-reads, dropping a requested id the provider no longer returns; `invalidate(curve_ids)` re-reads the shown ones and forgets the cached rest.
-- **Focus**: `focus_objects(ids)` shows those objects' curves, for a host following its own selection while `auto_load` is on; a curve isolated within the same objects stays isolated. `focus_range` is the host's working span, veiled outside it while `dim_outside`.
+- **Focus**: `focus_objects(ids)` shows those objects' curves, for a host following its own selection while `auto_load` is on; a curve isolated within the same objects stays isolated. `displayed_rows()` answers `(object id, curve id)` of what is on display. `focus_range` is the host's working span, veiled outside it while `dim_outside`.
 - **Live preview**: with `live`, a drag raises `curves_previewed([(curve_id, KeyCurve)])` as it moves and `preview_cancelled()` when it ends with no edit, so a host can show it in its scene before the release commits it.
 - **Edits out**, one signal each, written by the host on release: `keys_edited([(curve_id, [(t, dt, dv)])])`, `tangents_edited`, `keys_deleted`, `keys_inserted`, `tangent_type_requested`, `tangents_broken`, `weighted_requested`, `infinity_requested`, `key_selection_changed`.
 - **Gestures**, Maya's Graph Editor grammar:
@@ -1031,6 +1069,7 @@ Shortcuts live in two layers; `ShortcutEditor` is the single UI over both.
 
 - `GlobalShortcut` — wraps a `QShortcut` for press activation and adds an application-level event filter to reliably detect key **release** (which plain `QShortcut` can't) — for hold-and-release interactions like the marking menu, in hosts (Maya) that swallow key events. Signals: `pressed`, `released`.
 - `ShortcutManager` — per-widget registry: `add_shortcut(key, action, description, context)`, `add_global_shortcut`, `add_shortcuts_batch`, `rebind_shortcut(old, new)`, `get_registry()`; `show_editor()` opens `ShortcutEditor` over a bare manager via `ManagerSwitchboardFacade` ([manager_facade.py](../../uitk/widgets/editors/shortcut_editor/manager_facade.py)), which presents the manager as a one-UI Switchboard.
+- `MacroManagerBase` ([macro_manager.py](../../uitk/managers/macro_manager.py)) — commands on the application's own hotkeys instead of Qt's: the `m_*` methods of the class that inherits it, their bindings and presets. The application registers the keys through its `MacroHost` (`HOST`), and `MacroEditorMixin` ([macro_editor.py](../../uitk/widgets/editors/shortcut_editor/macro_editor.py)) adds `show_editor()`, the same editor over them; a host that has a main window or a collision check of its own gives them in `editor_options` (`MacroEditorHost`). Both load without Qt.
 - `host_namespace_suffix(context_tags)` — the settings-key suffix (`"_maya"` / `"_blender"`, `""` standalone) that namespaces persisted bindings per host, shared by the marking-menu binding store and the Switchboard shortcut store so per-DCC overrides can't collide.
 
 **Switchboard-side registry** — [`uitk/switchboard/shortcuts.py`](../../uitk/switchboard/shortcuts.py) (`_Shortcuts`, behind the `Switchboard`'s shortcut methods):

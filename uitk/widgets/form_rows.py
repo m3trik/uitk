@@ -376,30 +376,45 @@ class FormRows(QtWidgets.QWidget, AttributesMixin):
             caption.setMinimumWidth(column)
 
     def _expose_as_attribute(self, widget: QtWidgets.QWidget) -> None:
-        """Expose a widget as ``self.<objectName>`` -- never over the form's API.
+        """Expose a widget as ``self.<objectName>`` (:meth:`_expose_on`), here
+        and on every form this one is a section of."""
+        if self._expose_on(self, widget) and self._owner is not None:
+            self._owner._expose_as_attribute(widget)
 
-        Anything the CLASS defines is off limits, and only an instance
-        attribute that is itself an exposed widget (a rebuilt row) may be
-        replaced.
+    @staticmethod
+    def _expose_on(host, widget: QtWidgets.QWidget) -> bool:
+        """Expose *widget* as ``host.<objectName>`` -- Menu's rule, tightened:
+        never over the host's own API. Whether it was.
+
+        Menu refuses a name whose current value is not a widget; a window also
+        has read-only PROPERTIES that return widgets (``header``, ``footer``),
+        which that test lets through and ``setattr`` then rejects. So the rule
+        here is by ownership: anything the CLASS defines is off limits, and
+        only an instance attribute that is itself an exposed widget (a rebuilt
+        row) may be replaced.
+
+        Parameters:
+            host: What :meth:`add` was called on, a form or the window around
+                one; its ``_exposed_names`` gains the name.
+            widget: The widget added; one with no objectName is not exposed.
         """
         name = widget.objectName()
         if not name:
-            return
-        existing = self.__dict__.get(name)
-        if hasattr(type(self), name) or not (
+            return False
+        existing = host.__dict__.get(name)
+        if hasattr(type(host), name) or not (
             existing is None or isinstance(existing, QtWidgets.QWidget)
         ):
             _logger.warning(
                 "%s.add: objectName %r collides with an existing attribute; "
                 "skipping attribute exposure.",
-                type(self).__name__,
+                type(host).__name__,
                 name,
             )
-            return
-        setattr(self, name, widget)
-        self._exposed_names.add(name)
-        if self._owner is not None:
-            self._owner._expose_as_attribute(widget)
+            return False
+        setattr(host, name, widget)
+        host._exposed_names.add(name)
+        return True
 
     def _unexpose(self, name: str, widget) -> None:
         """Drop ``self.<name>`` if it is *widget* -- here and on every form

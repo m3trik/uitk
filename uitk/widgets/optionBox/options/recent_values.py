@@ -1230,7 +1230,7 @@ class _ValueListOption(ButtonOption):
     # ------------------------------------------------------------------
 
     def _update_button_visuals(self, *_args):
-        """Sync tooltip and icon tint to the store (subscribed to it).
+        """A hook. Sync tooltip and icon tint to the store (subscribed to it).
 
         Store notifications re-run this on every record/pin/remove;
         ``_swap_state_icon`` skips the rasterize when the tint is already

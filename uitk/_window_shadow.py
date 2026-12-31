@@ -332,6 +332,7 @@ class _ShadowKeeper(QtCore.QObject):
         self.shadow = shadow
         self.window: Optional[_ShadowWindow] = None
         self._handle: Optional[QtGui.QWindow] = None
+        self._handle_connections = ()
         self._restacking = False
         # A child timer rather than singleShot(ms, context, fn), which PySide
         # 6.5.3 (Maya 2025) lacks.
@@ -397,16 +398,15 @@ class _ShadowKeeper(QtCore.QObject):
         handle = widget.windowHandle() if widget is not None else None
         if handle is self._handle:
             return
-        if self._handle is not None:
-            try:
-                self._handle.visibleChanged.disconnect(self._on_visible)
-                self._handle.opacityChanged.disconnect(self._on_opacity)
-            except (RuntimeError, TypeError):  # gone with its native window
-                pass
-        self._handle = handle
+        # By handle: by method, Maya's Qt (PySide 6.5) often refuses.
+        for connection in self._handle_connections:
+            QtCore.QObject.disconnect(connection)
+        self._handle, self._handle_connections = handle, ()
         if handle is not None:
-            handle.visibleChanged.connect(self._on_visible)
-            handle.opacityChanged.connect(self._on_opacity)
+            self._handle_connections = (
+                handle.visibleChanged.connect(self._on_visible),
+                handle.opacityChanged.connect(self._on_opacity),
+            )
 
     def _on_visible(self, visible: bool) -> None:
         if visible:

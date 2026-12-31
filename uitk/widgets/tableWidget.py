@@ -1147,6 +1147,20 @@ class TableWidget(QtWidgets.QTableWidget, MenuMixin, AttributesMixin, ItemFormat
     def clear_all(self):
         self.setRowCount(0)
 
+    def set_columns(self, labels: Sequence[str], stretch: int = 0) -> None:
+        """Make one column per label, each as wide as its contents but *stretch*,
+        which takes the room left (:meth:`set_stretch_column`: widths the user
+        can drag)."""
+        self.setColumnCount(len(labels))
+        self.setHorizontalHeaderLabels(list(labels))
+        header = self.horizontalHeader()
+        header.setStretchLastSection(False)
+        modes = QtWidgets.QHeaderView
+        for col in range(len(labels)):
+            header.setSectionResizeMode(
+                col, modes.Stretch if col == stretch else modes.ResizeToContents
+            )
+
     def set_stretch_column(self, col: int):
         """Set a column to automatically stretch to fill the available space."""
         self._stretch_column = col
@@ -1468,6 +1482,24 @@ class TableWidget(QtWidgets.QTableWidget, MenuMixin, AttributesMixin, ItemFormat
         normalized = self._normalize_column_targets(columns)
         return self._build_selection_payload(normalized, include_current)
 
+    def scope(
+        self,
+        columns: Optional[
+            Union[Sequence[Union[int, str]], Dict[str, Union[int, str]]]
+        ] = None,
+    ) -> List[TableSelection]:
+        """What a command acts on: the marked rows, else every row shown.
+
+        The row that only has the keyboard marks nothing, and a hidden row or a
+        section heading is never in it. *columns* as :meth:`get_selection`.
+        """
+        rows = self.selected_rows() or [
+            row
+            for row in range(self.rowCount())
+            if not self.isRowHidden(row) and not self.is_section_row(self, row)
+        ]
+        return self._selections_of(rows, self._normalize_column_targets(columns))
+
     def register_menu_action(
         self,
         object_name: str,
@@ -1480,8 +1512,21 @@ class TableWidget(QtWidgets.QTableWidget, MenuMixin, AttributesMixin, ItemFormat
         allow_empty: bool = False,
         transform: Optional[Callable[[List[TableSelection]], Any]] = None,
         pass_widget: bool = False,
+        scope: bool = False,
+        rows: Optional[int] = None,
+        text: Optional[Callable[[List[TableSelection]], str]] = None,
     ):
-        """Attach a context-menu item to a callable that receives selection data."""
+        """Attach a context-menu item to a callable that receives selection data.
+
+        Each time the menu opens, the item is fitted to the rows it would act on:
+
+        Parameters:
+            scope: It acts on :meth:`scope` (the marked rows, else every row
+                shown), and its text says which: ``"Collect (3 rows)"``,
+                ``"Collect (all 7)"``.
+            rows: It is enabled only when it would act on this many rows.
+            text: Its text for those rows (in place of the count *scope* adds).
+        """
         self._context_menu.register(
             object_name,
             handler,
@@ -1490,6 +1535,9 @@ class TableWidget(QtWidgets.QTableWidget, MenuMixin, AttributesMixin, ItemFormat
             allow_empty,
             transform,
             pass_widget,
+            scope,
+            rows,
+            text,
         )
 
     def unregister_menu_action(self, object_name: str):
@@ -1554,6 +1602,11 @@ class TableWidget(QtWidgets.QTableWidget, MenuMixin, AttributesMixin, ItemFormat
         include_current: bool,
     ) -> List[TableSelection]:
         rows = self.selected_rows(include_current=include_current)
+        return self._selections_of(rows, normalized_columns)
+
+    def _selections_of(
+        self, rows: Sequence[int], normalized_columns: List[Tuple[str, int]]
+    ) -> List[TableSelection]:
         selections: List[TableSelection] = []
 
         for row in rows:

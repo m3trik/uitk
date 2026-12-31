@@ -7,6 +7,7 @@ from typing import Any, Callable, Mapping, Optional
 
 import pythontk as ptk
 from qtpy import QtWidgets, QtCore, QtGui
+from uitk.widgets._window_bar import _WindowBar
 from uitk.widgets.mixins.attributes import AttributesMixin
 from uitk.widgets.mixins.size_grip import SizeGripMixin
 from uitk.widgets.mixins.tooltip_mixin import TooltipPresenter
@@ -476,6 +477,25 @@ class Footer(QtWidgets.QWidget, AttributesMixin, SizeGripMixin):
 
         self._insert_right(btn)
         return btn
+
+    def add_slot_buttons(self, buttons) -> None:
+        """Add a panel's own icon buttons to the right side, left to right, once
+        (the footer outlives a slots reload).
+
+        Parameters:
+            buttons: ``(slot name, icon, title, body)`` each, the button named for
+                the slot the switchboard wires it to, or ``None`` for a divider.
+        """
+        if getattr(self, "_slot_buttons_added", False):
+            return
+        self._slot_buttons_added = True
+        for row in buttons:
+            if row is None:
+                self.add_divider()
+                continue
+            name, icon, title, body = row
+            tooltip = ptk.TooltipFormat.fmt(title=title, body=body)
+            self.add_action_button(icon_name=icon, tooltip=tooltip).setObjectName(name)
 
     def add_divider(self) -> QtWidgets.QFrame:
         """Add a short vertical rule to the right side, after what is there:
@@ -1209,20 +1229,7 @@ class Footer(QtWidgets.QWidget, AttributesMixin, SizeGripMixin):
 
     def attach_to(self, widget: QtWidgets.QWidget) -> None:
         """Attach this footer to the bottom of a QWidget or QMainWindow's centralWidget."""
-        if hasattr(widget, "footer") and getattr(widget, "footer") is self:
-            return
-
-        if isinstance(widget, QtWidgets.QMainWindow) and widget.centralWidget():
-            widget = widget.centralWidget()
-
-        layout = widget.layout()
-        if not isinstance(layout, QtWidgets.QLayout):
-            layout = QtWidgets.QVBoxLayout(widget)
-            layout.setContentsMargins(0, 0, 0, 0)
-            widget.setLayout(layout)
-        layout.addWidget(self)
-        self.setParent(widget)
-        setattr(widget, "footer", self)
+        _WindowBar.attach(self, "footer", widget, lambda layout: layout.addWidget(self))
 
 
 class FooterProgressContext:

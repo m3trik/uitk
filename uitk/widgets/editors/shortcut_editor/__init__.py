@@ -17,8 +17,12 @@ One unified editor serves every shortcut backend:
   :class:`RegistrySwitchboardFacade`, the generic Switchboard-shaped adapter:
   any grouped binding store (plain callables) renders in that same editor —
   groups become the target combobox, with optional re-branding and a preset
-  row over the provider's own store. Used by the mayatk/blendertk Macro
-  Manager (``Macros.show_editor()``).
+  row over the provider's own store.
+
+* :mod:`~uitk.widgets.editors.shortcut_editor.macro_editor` —
+  :class:`MacroEditorMixin`, that facade over a
+  :class:`~uitk.managers.macro_manager.MacroManagerBase`: the Macro Manager
+  (``Macros.show_editor()``). :class:`MacroEditorHost` is what a host may add to it.
 
 * :mod:`~uitk.widgets.editors.shortcut_editor.manager_facade` —
   :class:`ManagerSwitchboardFacade`, the facade's thinnest configuration: a
@@ -48,5 +52,7 @@ lazy_exports(
         "collision_conflict": "CollisionConflict",
         "registry_facade": "RegistrySwitchboardFacade",
         "manager_facade": "ManagerSwitchboardFacade",
+        # Qt-free until its window opens: a host's macros load without Qt.
+        "macro_editor": ["MacroEditorMixin", "MacroEditorHost"],
     },
 )

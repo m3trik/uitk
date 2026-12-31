@@ -255,6 +255,7 @@ class WheelStepMixin:
         # Consume the event even on no-op so Qt's default wheel handler
         # doesn't also step by ``singleStep`` underneath us.
         event.accept()
+        self._take_typed()
         # Qt's own wheel steps only where ``stepEnabled`` allows (never on a
         # read-only box, never past a bound): the modified wheels hold to the
         # same rule rather than writing the value around it.
@@ -312,6 +313,23 @@ class SpinBoxAdjustingMixin:
                 return True
         edit = self.lineEdit()
         return bool(edit is not None and self.hasFocus() and edit.isModified())
+
+    def stepEnabled(self):
+        """Both ways over a number typed and not taken yet (``keyboardTracking`` off):
+        Qt judges by the value it replaces, and at a bound would drop the step. The
+        step takes the typed number first, and clamps."""
+        edit = self.lineEdit()
+        waits = edit is not None and edit.isModified() and not self.keyboardTracking()
+        if waits and not self.isReadOnly():
+            box = QtWidgets.QAbstractSpinBox
+            return box.StepUpEnabled | box.StepDownEnabled
+        return super().stepEnabled()
+
+    def _take_typed(self) -> None:
+        """Make the number typed the value, for a step to count from: a field that
+        does not track the keyboard still holds the one it replaces."""
+        self.interpretText()
+        self._mark_committed()
 
     def mousePressEvent(self, event) -> None:
         self._adjust_mouse_held = True

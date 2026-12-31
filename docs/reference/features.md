@@ -201,7 +201,8 @@ Compiling, Designer, external apps, start-up and tests.
 | [Qt Designer plugin](widgets.md#using-the-widgets-in-qt-designer) | `python -m uitk.designer`: the real widgets in the box, named by the convention as they are dropped, inert while authored |
 | [External apps](handlers.md#externalapphandler-apps-from-other-packages) | Installed through pip on first launch, within a version range (an update is offered, a source checkout refused); a DCC's own Python found for it; launched detached; desktop and Start-menu shortcuts |
 | Standalone start | High-DPI scaling kept (1.25x, 1.5x); X11 on Wayland so menus can be placed; output captured to a log; one dialog per uncaught error; a Windows taskbar identity |
-| Test isolation | `TestSandbox` points every saved-settings store and the preset root at temporary folders, in one line for any suite |
+| Test isolation | `uitk.testing.TestSandbox` points every saved-settings store and the preset root at temporary folders, in one line for any suite |
+| Panels opened unseen | `uitk.testing.PanelStage.open(...)` opens a tool's real panel with no window on the desktop, clicks, types and chooses by a widget's name or words, answers its dialogs and returns its picture; a step that cannot be taken says what was there instead |
 | [Reloads](marking_menu.md#what-it-is) | One live radial menu per process; `MarkingMenu.retire_all()` before reloading code |
 | For agents | `api_search` and `api_describe` read the whole API over MCP, importing nothing |
 
@@ -308,6 +309,7 @@ What each widget adds over stock Qt.
 | [Header](widgets.md#header) | Draggable; refresh, menu, help, collapse, minimize, maximize, fullscreen, pin and hide buttons; a help card with a link to the docs; tap to pin; collapsing pins |
 | [Footer](widgets.md#footer) | Status levels and a default text, a longer `detail` on hover; inline rename; buttons that fill its height and brighten under the pointer, state-cycling ones too, and a divider between groups; a dry run's Apply (`FooterApply`); status kept in step with a function (`FooterStatusController`); a progress bar with a spinner and Esc; a size grip |
 | [CollapsableGroup](widgets.md#collapsablegroup) | A group box that folds, its state saved |
+| [LogPane](widgets.md#logpane) | A folding log: a text browser whose links go to its owner, and a logger that writes to it |
 | [ColorSwatch](widgets.md#colorswatch) | Opens the color editor; `colorChanged` |
 | [ProgressBar](widgets.md#progressbar) | `started`, `progressChanged`, `finished`, `cancelled`; hold to cancel |
 | [MessageBox](widgets.md#messagebox) | A themed card; buttons named in plain words; a safe default for Enter, drawn filled; with no buttons, a toast timed to its text |
@@ -353,6 +355,7 @@ The managers the panels are built on, each usable alone.
 | CancelManager, CancelProvider | The active cancel provider for the process; a host supplies its own |
 | ColorModel | One observable color in float HSVA, its hue kept |
 | [ShortcutManager, GlobalShortcut](widgets.md#shortcut--command-registry) | Shortcuts for any widget without a Switchboard; key release detected where a host swallows it |
+| [MacroManagerBase, MacroHost](widgets.md#shortcut--command-registry) | A class's `m_*` commands on an application's own hotkeys: found, bound, saved as presets and edited in `ShortcutEditor`; the application registers the keys through a short adapter |
 | EventFactoryFilter, MouseTracking | Events forwarded to methods named for them (`child_mouseButtonPressEvent`), resolved on first use; enter and leave events for child widgets |
 | [HostExitGuard](widgets.md#quitting-inside-a-host) | Clears at quit what would crash a host that skips Python's shutdown |
 | [RegistryManager, FileRegistry](../design/architecture.md#registries) | Typed registries of UI, slot, widget and icon files |

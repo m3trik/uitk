@@ -75,6 +75,7 @@ UITK auto-connects the slot method to the widget's default signal, chosen by bas
 | QScrollBar | `valueChanged` | `int` |
 | QSlider | `valueChanged` | `int` |
 | QSpinBox | `valueChanged` | `int` |
+| uitk SpinBox | `valueChanged` | `int` at 0 decimals, else `float` |
 | QStackedWidget | `currentChanged` | `int` |
 | QTabBar / QTabWidget | `currentChanged` | `int` (a uitk `TabBar` passes its tab's key instead, through its `state_signal`, `key_changed`) |
 | QTableWidget | `cellChanged` | `row, column` |
@@ -159,6 +160,15 @@ def update_spinbox(self):
 ```
 
 Blocks with `self.blockSignals(True)` for the call, then restores the *prior* block state on exit — so a decorated method called from a caller that already blocked signals doesn't silently re-enable them.
+
+### `Signals.rewire` — wire by hand, once
+
+```python
+def tbl000_init(self, widget):
+    Signals.rewire(widget, itemChanged=self._edited, itemSelectionChanged=self._picked)
+```
+
+A widget outlives the slots instance that wired it (a reload builds a new instance on the same widget), so an `*_init` that connects by hand would leave the old instance connected beside the new one. `rewire` connects each handler in place of the one its last call connected to that signal, and leaves the widget's own connections alone.
 
 ---
 

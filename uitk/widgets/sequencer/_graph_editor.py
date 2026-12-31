@@ -466,6 +466,11 @@ class GraphEditor(SequencerEditor):
     def displayed_curve_ids(self) -> List[str]:
         return list(self._shown)
 
+    def displayed_rows(self) -> List[Tuple[str, str]]:
+        """``(object id, curve id)`` of the outline's selected rows, of every
+        visible one when none is: whose the displayed curves are."""
+        return self._page.displayed_rows()
+
     def curve(self, curve_id: str):
         """The curve as drawn: the drag's preview, else the host's."""
         return self._preview.get(curve_id) or self._curves.get(curve_id)
@@ -514,15 +519,11 @@ class GraphEditor(SequencerEditor):
         kept: a curve isolated within them stays isolated (a key click
         re-announces its object's selection).
         """
-        owners = {
-            child["curve_id"]: entry["id"]
-            for entry in self._outline
-            for child in entry.get("children", ())
-        }
-        listed = set(object_ids) & set(owners.values())
+        listed = {e["id"] for e in self._outline if e.get("children")}
+        listed.intersection_update(object_ids)
         if not listed:
             return False
-        if {owners.get(cid) for cid in self._shown} == listed:
+        if {oid for oid, _cid in self._page.displayed_rows()} == listed:
             return True
         return self._page.select_objects(listed)
 
@@ -1987,19 +1988,23 @@ class _GraphPage(QtWidgets.QWidget):
         finally:
             self._building = False
 
-    def displayed_curve_ids(self) -> List[str]:
-        """Curves of the selected rows (an object row: all its curves); every
-        visible curve when nothing is selected."""
+    def displayed_rows(self) -> List[Tuple[str, str]]:
+        """``(object id, curve id)`` of the selected rows (an object row: all its
+        curves'); of every visible one when nothing is selected."""
         chosen, visible = [], []
         for top, rows in self._rows():
             for row in rows:
                 if row.isHidden():
                     continue
-                cid = self._row_key(row)[1]
-                visible.append(cid)
+                ids = (self._row_key(top)[1], self._row_key(row)[1])
+                visible.append(ids)
                 if top.isSelected() or row.isSelected():
-                    chosen.append(cid)
+                    chosen.append(ids)
         return chosen or visible
+
+    def displayed_curve_ids(self) -> List[str]:
+        """:meth:`displayed_rows`' curves."""
+        return [cid for _oid, cid in self.displayed_rows()]
 
     def _select_rows(self, items) -> None:
         """Select exactly *items* (outline rows), the display following once."""

@@ -1,7 +1,8 @@
 # !/usr/bin/python
 # coding=utf-8
 import re
-from typing import Optional, Type
+from functools import partial
+from typing import Callable, NamedTuple, Optional, Type
 from qtpy import QtWidgets, QtCore, QtGui
 import pythontk as ptk
 
@@ -193,6 +194,15 @@ class _Gates:
             widget.hidden_by_policy = None
 
 
+class _BuiltUi(NamedTuple):
+    """A UI built in code, and what a ``.ui`` file would have told a list of UIs."""
+
+    build: Callable
+    tags: frozenset = frozenset()
+    description: str = ""
+    layout: Optional[str] = None  # the ``.ui`` it starts from, when it has one
+
+
 class _Widgets:
     """Widget registration, resolution and dynamic class loading behind the
     Switchboard, and the visibility policy a widget meets at registration. Reads the
@@ -202,7 +212,7 @@ class _Widgets:
 
     def __init__(self, sb):
         self._sb = sb
-        # UIs built in code (:meth:`Switchboard.register_ui`): name -> builder.
+        # UIs built in code (:meth:`Switchboard.register_ui`): name -> _BuiltUi.
         self.builders = {}
 
     def ui_names(self) -> list:
@@ -218,7 +228,9 @@ class _Widgets:
     def is_registered_ui(self, name: str) -> bool:
         return bool(name) and name in self.ui_names()
 
-    def register_builder(self, name: str, build) -> None:
+    def register_builder(
+        self, name: str, build, tags=None, description: str = "", layout=None
+    ) -> None:
         if not name or not isinstance(name, str):
             raise ValueError(f"register_ui needs a UI name, got {name!r}")
         if not callable(build):
@@ -226,7 +238,51 @@ class _Widgets:
                 f"register_ui({name!r}): build must be a callable returning a "
                 f"QWidget, got {type(build).__name__}"
             )
-        self.builders[name] = build
+        self.builders[name] = _BuiltUi(
+            build,
+            frozenset(ptk.make_iterable(tags or ())),
+            description,
+            str(layout) if layout else None,
+        )
+
+    @staticmethod
+    def brought_ui_name(slots_cls) -> str:
+        """The name of the UI *slots_cls* builds itself, or ``""`` for none: a
+        class with a ``UI_NAME`` and a ``build_ui`` (a base states no name)."""
+        name = getattr(slots_cls, "UI_NAME", None)
+        brings = isinstance(name, str) and callable(getattr(slots_cls, "build_ui", None))
+        return name if brings else ""
+
+    def register_brought_uis(self, tags=None, sources=()) -> None:
+        """Register the UI of every registered Slots class that builds its own
+        (:meth:`brought_ui_name`), but for a name already registered: that one
+        adds *tags* to its own when its class is in one of *sources* (paths)."""
+        slot_registry = getattr(self._sb.registry, "slot_registry", None)
+        rows = slot_registry.named_tuples if slot_registry is not None else ()
+        tags = frozenset(ptk.make_iterable(tags or ()))
+        retagged = False
+        for row in rows:
+            cls = row.classobj
+            name = self.brought_ui_name(cls)
+            if not name:
+                continue
+            if not self.is_registered_ui(name):
+                self._sb.register_ui(
+                    name,
+                    partial(cls.build_ui, self._sb),
+                    tags=tags,
+                    description=getattr(cls, "UI_DESCRIPTION", ""),
+                    layout=getattr(cls, "UI_LAYOUT", None),
+                )
+                continue
+            built = self.builders.get(name)
+            if built is None or tags <= built.tags:
+                continue
+            if any(ptk.FileUtils.is_under(row.filepath, path) for path in sources):
+                self.builders[name] = built._replace(tags=built.tags | tags)
+                retagged = True
+        if retagged:  # as for a file's: a list of UIs shows its tags
+            self._sb.on_handler_entries_changed.emit("ui")
 
     def ui_name_resolves(self, name: str) -> bool:
         if not name:

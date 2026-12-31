@@ -78,6 +78,8 @@ ignore = ["E402"]  # house pattern: try-guarded DCC imports precede the other im
 # part or any part below it; "a | b" makes peers of one rank. Checked by
 # m3trik/scripts/check_layers.py against a frozen baseline of today's exceptions.
 order = [
+    # What tests and agents work a panel with: no part below imports it.
+    "testing",
     "examples",
     "widgets",
     "designer",

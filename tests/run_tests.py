@@ -149,7 +149,7 @@ class TestSuiteRunner:
         if self.log_to_file:
             LOG_DIR.mkdir(exist_ok=True)
             timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-            log_file = LOG_DIR / f"test_run_{timestamp}.log"
+            log_file = LOG_DIR / f"test_run_{timestamp}_{os.getpid()}.log"
 
             file_handler = logging.FileHandler(log_file, encoding="utf-8")
             file_handler.setLevel(logging.DEBUG)

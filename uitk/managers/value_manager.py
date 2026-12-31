@@ -64,6 +64,13 @@ class ValueManager:
         return data
 
     @staticmethod
+    def take_typed(widget) -> None:
+        """Have a number field hold what is typed in it, entered or not: for an action
+        that reads it and took no focus from it (a save, a linked field moving)."""
+        if isinstance(widget, QtWidgets.QAbstractSpinBox):
+            widget.interpretText()
+
+    @staticmethod
     def get_value(widget):
         """Get the current value from a widget.
 

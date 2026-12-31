@@ -32,6 +32,7 @@ from uitk.managers.settings_manager import SettingsManager
 from uitk.themes.style_sheet import StyleSheet
 from uitk.managers.icon_manager import IconManager
 from uitk.managers.preset_manager import PresetManager
+from uitk.managers.window_height import WindowHeight
 from uitk.widgets.header import Header
 from uitk.widgets.footer import Footer
 from uitk.widgets.delegates.row_selection import RowSelectionBorderDelegate
@@ -529,26 +530,8 @@ class ColorMappingDialog(QtWidgets.QDialog):
             QtCore.QTimer.singleShot(0, self._fit_to_content)
 
     def _fit_to_content(self):
-        """Resize the dialog to snugly fit its table content.
-
-        Caps at 85 % of available screen height so a scroll bar appears
-        naturally for very long tables.
-        """
-        table = self.findChild(QtWidgets.QTableWidget)
-        if table is None or table.rowCount() == 0:
-            self.adjustSize()
-            return
-
-        table_h = table.horizontalHeader().height() + 2
-        for r in range(table.rowCount()):
-            table_h += table.rowHeight(r)
-
-        chrome = self.height() - table.height()
-
-        screen = self.screen()
-        max_h = int(screen.availableGeometry().height() * 0.85) if screen else 800
-        ideal = table_h + chrome
-        self.resize(self.width(), min(ideal, max_h))
+        """As tall as the color table's rows (:meth:`WindowHeight.fit_to_table`)."""
+        WindowHeight.fit_to_table(self)
 
     @property
     def header(self):

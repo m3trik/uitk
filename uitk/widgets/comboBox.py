@@ -665,6 +665,7 @@ class ComboBox(
         self._cell_spec = []
         self.cell_format = None
         self._cell_editor = None
+        self._cell_focus_connection = None
         self._cell_edit_index = -1
         self._cell_columns = []
         # `self.editable = editable` (a plain attribute) never made the combo
@@ -1332,7 +1333,9 @@ class ComboBox(
             editor.focus_first()
             app = QtWidgets.QApplication.instance()
             if app is not None:
-                app.focusChanged.connect(self._on_focus_changed_while_cell_editing)
+                self._cell_focus_connection = app.focusChanged.connect(
+                    self._on_focus_changed_while_cell_editing
+                )
         except RuntimeError:  # combo deleted between the click and the timer
             pass
 
@@ -1365,12 +1368,10 @@ class ComboBox(
             return
         self._cell_editor = None
         self._cell_edit_index = -1
-        app = QtWidgets.QApplication.instance()
-        if app is not None:
-            try:
-                app.focusChanged.disconnect(self._on_focus_changed_while_cell_editing)
-            except (RuntimeError, TypeError):
-                pass
+        if self._cell_focus_connection is not None:
+            # By handle: by method, Maya's Qt (PySide 6.5) often refuses.
+            QtCore.QObject.disconnect(self._cell_focus_connection)
+            self._cell_focus_connection = None
         editor.hide()
         editor.setParent(None)
         editor.deleteLater()
@@ -1398,8 +1399,53 @@ class ComboBox(
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
+        if self.sizeAdjustPolicy() == QtWidgets.QComboBox.AdjustToContents:
+            hint = self.sizeHint().boundedTo(self.maximumSize())
+            if self.size() == hint.expandedTo(self.minimumSize()):
+                self._keep_given_size()
         if self._cell_editor is not None:
             self._cell_editor.setGeometry(self.rect())
+
+    def _keep_given_size(self) -> None:
+        """Have whatever places this combo, a layout or an item view's cell,
+        size it again now; one placed by hand keeps the size Qt gave it.
+
+        Qt resizes a combo sized to its contents to its size hint 20 ms after
+        it is shown or its items change (``QComboBoxPrivateContainer::
+        timerEvent`` calls ``adjustSize()``), though something else owns its
+        size. A layout took the size back only on its next ``LayoutRequest``,
+        which Maya delivers up to half a second late: the box stood cut to its
+        text. A view's cell took it back only when a column moved. Done inside
+        the resize, so the short box is never painted; the owner giving the
+        size the combo already has sends no second resize.
+
+        Called for a resize to the hint alone, the only one ``adjustSize()``
+        makes: any other is the owner's. One to the hint can be the layout's
+        too, in a pass that goes on placing the widgets after this one from
+        before a neighbor changed its hint. So a layout that had to place again
+        is left stale, and its ``LayoutRequest`` (Qt's resize always brings
+        one) goes over them all.
+        """
+        parent = self.parentWidget()
+        if parent is None:
+            return
+        layout = parent.layout()
+        if layout is not None:
+            if layout.activate():  # False unless something left it stale
+                layout.update()
+            return
+        view = parent.parentWidget()
+        if (
+            not isinstance(view, QtWidgets.QAbstractItemView)
+            or view.viewport() is not parent
+        ):
+            return
+        index = view.indexAt(QtCore.QPoint(self.x(), self.geometry().center().y()))
+        if index.isValid() and view.indexWidget(index) is self:
+            option = QtWidgets.QStyleOptionViewItem()
+            view.initViewItemOption(option)
+            option.rect = view.visualRect(index)
+            view.itemDelegateForIndex(index).updateEditorGeometry(self, option, index)
 
     def _begin_rename(self):
         try:

@@ -36,7 +36,8 @@ class OverflowIndicator(QtWidgets.QWidget):
 
     Parameters:
         area: The ``QAbstractScrollArea`` to overlay -- a list, tree, table,
-            text edit or ``QScrollArea``.
+            text edit or ``QScrollArea`` -- or any widget that scrolls its own
+            children and answers ``verticalScrollBar()``.
     """
 
     # Not a Designer widget-box entry: it anchors itself to a scroll area it
@@ -61,10 +62,14 @@ class OverflowIndicator(QtWidgets.QWidget):
         self.setAutoFillBackground(False)
         self.setFocusPolicy(QtCore.Qt.NoFocus)
         area.installEventFilter(self)
-        area.viewport().installEventFilter(self)
+        viewport = self._viewport_of(area)
+        if viewport is not area:
+            viewport.installEventFilter(self)
         bar = area.verticalScrollBar()
-        bar.valueChanged.connect(self._on_bar_changed)
-        bar.rangeChanged.connect(self._on_bar_changed)
+        self._bar_connections = [
+            signal.connect(self._on_bar_changed)
+            for signal in (bar.valueChanged, bar.rangeChanged)
+        ]
         # Explicitly hidden, or a child made before its parent is shown (a
         # popup view, attached ahead of the popup) is shown along with it,
         # empty band and all; ``refresh`` shows it once there is an edge.
@@ -96,15 +101,12 @@ class OverflowIndicator(QtWidgets.QWidget):
         area = self.area
         if area is not None:
             area.removeEventFilter(self)
-            viewport = area.viewport()
+            viewport = self._viewport_of(area)
             if viewport is not None:
                 viewport.removeEventFilter(self)
-            bar = area.verticalScrollBar()
-            for signal in (bar.valueChanged, bar.rangeChanged):
-                try:
-                    signal.disconnect(self._on_bar_changed)
-                except (RuntimeError, TypeError):
-                    pass
+            # By handle: by method, Maya's Qt (PySide 6.5) often refuses.
+            for connection in self._bar_connections:
+                QtCore.QObject.disconnect(connection)
         self.hide()
         self.setParent(None)
         self.deleteLater()
@@ -120,9 +122,35 @@ class OverflowIndicator(QtWidgets.QWidget):
         empty while everything fits."""
         return self._edges
 
+    def edge_at(self, pos: QtCore.QPoint) -> Optional[str]:
+        """The marked edge whose arrow band is under *pos*, or ``None``.
+
+        For a view that scrolls while the pointer rests on an arrow: the
+        overlay itself lets every mouse event through.
+
+        Parameters:
+            pos: A global point.
+        """
+        local = self.mapFromGlobal(pos)
+        if not self._edges or not self.rect().contains(local):
+            return None
+        band = min(self._metrics()[0], self.height() // 3)
+        if "top" in self._edges and local.y() < band:
+            return "top"
+        if "bottom" in self._edges and local.y() >= self.height() - band:
+            return "bottom"
+        return None
+
     # ------------------------------------------------------------------
     # Tracking
     # ------------------------------------------------------------------
+    @staticmethod
+    def _viewport_of(area: QtWidgets.QWidget) -> Optional[QtWidgets.QWidget]:
+        """The widget the content shows through: a scroll area's viewport, else
+        *area* itself."""
+        viewport = getattr(area, "viewport", None)
+        return viewport() if callable(viewport) else area
+
     def refresh(self) -> None:
         """Re-read the scroll range; show, hide or repaint to match."""
         area = self.area
@@ -154,8 +182,10 @@ class OverflowIndicator(QtWidgets.QWidget):
         area = self.area
         if area is None:
             return
-        viewport = area.viewport()
-        if viewport is not None:
+        viewport = self._viewport_of(area)
+        if viewport is area:
+            self.setGeometry(area.rect())
+        elif viewport is not None:
             self.setGeometry(viewport.geometry())
         self.raise_()
         self.refresh()

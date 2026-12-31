@@ -5,6 +5,8 @@ surface and the action / option-menu buttons it wires."""
 
 from typing import Optional
 
+from ._step_timer import _StepTimer
+
 
 class _OptionBoxMenuMixin:
     """The option box's menu: lazy creation, adoption, and the menu /
@@ -94,30 +96,7 @@ class _OptionBoxMenuMixin:
         Returns:
             self: For fluent interface chaining
         """
-        # PERFORMANCE: Only enable timing if logger level is DEBUG (10) or lower
-        # In production with INFO (20) or higher, this adds 50-100ms overhead
-        timing_enabled = self.logger.level <= 10
-
-        if timing_enabled:
-            import time
-
-            enable_menu_start = time.perf_counter()
-            _step_time = enable_menu_start
-
-            def _log_step(step_name):
-                nonlocal _step_time
-                now = time.perf_counter()
-                duration_ms = (now - _step_time) * 1000
-                total_ms = (now - enable_menu_start) * 1000
-                self.logger.debug(
-                    f"OptionBoxManager.enable_menu [{step_name}]: {duration_ms:.3f}ms (total: {total_ms:.3f}ms)"
-                )
-                _step_time = now
-
-        else:
-            # No-op function when timing disabled
-            def _log_step(step_name):
-                pass
+        timer = _StepTimer(self.logger, "OptionBoxManager.enable_menu")
 
         self.logger.debug(
             f"OptionBoxManager.enable_menu: Called with menu={menu}, "
@@ -127,7 +106,7 @@ class _OptionBoxMenuMixin:
         if self._menu is None:
             from uitk.widgets.menu import Menu
 
-            _log_step("import_Menu")
+            timer.step("import_Menu")
 
             # Only use explicitly passed menu - do NOT reuse widget's context menu
             # The option box menu should be completely separate from the widget's
@@ -137,7 +116,7 @@ class _OptionBoxMenuMixin:
                     "OptionBoxManager.enable_menu: Using explicitly passed menu"
                 )
                 self._menu = menu
-                _log_step("use_passed_menu")
+                timer.step("use_passed_menu")
             else:
                 # Create a new Menu with appropriate defaults
                 # Merge defaults with user-provided kwargs
@@ -164,31 +143,27 @@ class _OptionBoxMenuMixin:
                 )
 
                 self._menu = Menu(**default_kwargs)
-                _log_step("Menu_creation")
+                timer.step("Menu_creation")
 
                 self.logger.debug(
                     "OptionBoxManager.enable_menu: Menu created (separate from widget context menu)"
                 )
-                _log_step("menu_created")
+                timer.step("menu_created")
 
             # Create and add the MenuOption plugin
             # MenuOption is a plugin that creates its own button, so we don't need
             # to set _action_handler - that would create a duplicate button
             from ..optionBox.options.action import MenuOption
 
-            _log_step("import_MenuOption")
+            timer.step("import_MenuOption")
 
             menu_option = MenuOption(wrapped_widget=self._widget, menu=self._menu)
-            _log_step("MenuOption_creation")
+            timer.step("MenuOption_creation")
 
             self.add_option(menu_option)
-            _log_step("add_option")
+            timer.step("add_option")
 
-        if timing_enabled:
-            total_duration = (time.perf_counter() - enable_menu_start) * 1000
-            self.logger.debug(
-                f"OptionBoxManager.enable_menu: TOTAL completed in {total_duration:.3f}ms"
-            )
+        timer.total("completed")
         return self
 
     def enable_option_menu(

@@ -609,6 +609,75 @@ class TestContextMenuActions(_TableCase):
             menu.on_item_interacted.emit(button)
         self.assertEqual((got, errors), ([], []))
 
+    def item(self, table, name, text):
+        return table.menu.add("QPushButton", setText=text, setObjectName=name)
+
+    def opened(self, table, row=None):
+        """Open the menu as a right-click on *row* (``None``: empty space) opens it."""
+        position = table.visualItemRect(table.item(row, 0)).center() if row is not None else QtCore.QPoint(5, table.viewport().height() - 5)
+        QTest.mouseClick(table.viewport(), QtCore.Qt.RightButton, QtCore.Qt.NoModifier, position)
+        table._show_context_menu(position)
+        app.processEvents()
+        table.menu.hide()
+
+    def test_the_scope_is_the_marked_rows_else_every_row_shown(self):
+        """A focused cell marks nothing: with no row marked, the scope is every row
+        shown, not the row that has the keyboard."""
+        table = self.table()
+        table.add_section_row(table, "heading", 0)
+        table.setCurrentCell(3, 0, QtCore.QItemSelectionModel.NoUpdate)
+        self.assertEqual([s.row for s in table.scope()], [1, 2, 3])
+        table.setRowHidden(2, True)
+        self.assertEqual([s.row for s in table.scope(columns={"label": 0})], [1, 3])
+        self.assertEqual(table.scope(columns={"label": 0})[0]["label"], "b")
+        table.item(3, 0).setSelected(True)
+        self.assertEqual([s.row for s in table.scope()], [3])
+
+    def test_a_scope_action_receives_the_scope_and_says_it(self):
+        table = self.table(show=True)
+        button = self.item(table, "go", "Set Directory")
+        got = []
+        table.register_menu_action("go", got.append, scope=True)
+        self.opened(table)
+        self.assertEqual(button.text(), "Set Directory (all 3)")
+        self.trigger(table, "go")
+        self.assertEqual([s.row for s in got[-1]], [0, 1, 2])
+        table.item(0, 0).setSelected(True)
+        table.item(2, 0).setSelected(True)
+        table._show_context_menu(QtCore.QPoint(5, 5))
+        table.menu.hide()
+        self.assertEqual(button.text(), "Set Directory (2 rows)")
+        self.trigger(table, "go")
+        self.assertEqual([s.row for s in got[-1]], [0, 2])
+
+    def test_a_one_row_action_and_text_that_follows_the_rows(self):
+        table = self.table(show=True)
+        rename = self.item(table, "rename", "Rename")
+        browse = self.item(table, "browse", "Browse")
+        table.register_menu_action("rename", lambda rows: None, rows=1)
+        table.register_menu_action(
+            "browse", lambda rows: None, text=lambda rows: "Folder..." if len(rows) > 1 else "File..."
+        )
+        self.opened(table, 1)
+        self.assertEqual((rename.isEnabled(), browse.text()), (True, "File..."))
+        table.item(0, 0).setSelected(True)
+        table._show_context_menu(QtCore.QPoint(5, 5))
+        table.menu.hide()
+        self.assertEqual((rename.isEnabled(), browse.text()), (False, "Folder..."))
+
+    def test_a_right_click_marks_its_row_keeps_the_marks_it_is_in_and_clears_on_empty_space(self):
+        table = self.table(rows=[["a", "1"], ["b", "2"], ["c", "3"]], show=True)
+        table.resize(400, 300)
+        app.processEvents()
+        table.item(0, 0).setSelected(True)
+        table.item(1, 0).setSelected(True)
+        self.opened(table, 1)
+        self.assertEqual(table.selected_rows(), [0, 1])
+        self.opened(table, 2)
+        self.assertEqual(table.selected_rows(), [2])
+        self.opened(table)
+        self.assertEqual(table.selected_rows(), [])
+
     def test_unregister_and_validation(self):
         table = self.table()
         got = []
@@ -634,6 +703,27 @@ class TestStretchColumn(_TableCase):
         self.assertEqual(table.columnWidth(1), table.viewport().width() - 80)
         table.stretch_column_to_fill(5)  # out of range: ignored
         self.assertEqual(table.columnWidth(1), table.viewport().width() - 80)
+
+
+class TestSetColumns(_TableCase):
+    def test_each_column_fits_its_contents_but_the_one_that_stretches(self):
+        QHeaderView = QtWidgets.QHeaderView
+        table = self.table()
+        for stretch in (0, 1):
+            table.set_columns(("Map", "Size", "State"), stretch=stretch)
+            self.assertEqual(
+                [table.horizontalHeaderItem(c).text() for c in range(table.columnCount())],
+                ["Map", "Size", "State"],
+            )
+            header = table.horizontalHeader()
+            self.assertFalse(header.stretchLastSection())
+            self.assertEqual(
+                [header.sectionResizeMode(c) for c in range(3)],
+                [
+                    QHeaderView.Stretch if c == stretch else QHeaderView.ResizeToContents
+                    for c in range(3)
+                ],
+            )
 
 
 class TestFacadeOverrides(_TableCase):

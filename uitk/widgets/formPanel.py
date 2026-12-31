@@ -649,69 +649,24 @@ class FormPanel(WindowPanel):
     # ------------------------------------------------------------------
 
     def _build_output_pane(self) -> None:
-        """One collapsable log pane, matching the Scene Exporter's.
+        """The panel's log: one :class:`LogPane`, taking the body's spare height."""
+        from uitk.widgets.log_pane import LogPane
 
-        ``QTextBrowser`` rather than ``QTextEdit`` because the log handler
-        routes ``action://`` links through ``anchorClicked`` — a log line
-        that can offer "select the node" is worth the two extra settings.
-        """
-        from uitk.widgets.collapsableGroup import CollapsableGroup
-
-        self._output_group = CollapsableGroup("• • •", self)
-        self._output_group.setObjectName("output_grp")
-        self._output_group.setAlignment(QtCore.Qt.AlignCenter)
-        font = self._output_group.font()
-        font.setBold(True)
-        self._output_group.setFont(font)
-
-        group_layout = QtWidgets.QVBoxLayout(self._output_group)
-        group_layout.setContentsMargins(0, 0, 0, 0)
-        group_layout.setSpacing(1)
-
-        self.output = QtWidgets.QTextBrowser(self._output_group)
-        self.output.setObjectName("output")
-        self.output.setReadOnly(True)
+        self._output_group = LogPane(self, setObjectName="output_grp")
+        self.output = self._output_group.output
         self.output.setMinimumHeight(90)
-        self.output.setOpenLinks(False)
-        self.output.setOpenExternalLinks(False)
-        group_layout.addWidget(self.output)
-
         self.body_layout.addWidget(self._output_group, 1)
 
     @property
     def logger(self):
-        """Per-instance logger whose records land in the output pane.
-
-        Per-INSTANCE, not the class-shared logger a ``LoggingMixin`` hands
-        out: two panels open at once would otherwise append into each
-        other's pane, and closing one would tear down the other's handler.
-        """
+        """This panel's own logger, whose records land in the output pane
+        (:attr:`LogPane.logger`); with no pane, one that writes nowhere."""
         if self._logger is None:
-            self._logger = self._build_logger()
+            from uitk.widgets.log_pane import LogPane
+
+            pane = self._output_group
+            self._logger = LogPane.build_logger() if pane is None else pane.logger
         return self._logger
-
-    def _build_logger(self):
-        """Build (and redirect) this panel's logger — the Scene Exporter recipe."""
-        import logging
-
-        logger = logging.Logger(f"uitk.FormPanel.{id(self):x}", logging.NOTSET)
-        logger.propagate = False
-        logger.parent = None
-        try:
-            from pythontk.core_utils.logging_mixin import LoggerExt
-
-            LoggerExt.patch(logger)
-        except ImportError:  # pragma: no cover — pythontk is a hard dep in practice
-            return logger
-
-        logger.setLevel(logging.INFO)
-        logger.hide_logger_name(True)
-        if self.output is not None:
-            from uitk.widgets.textEditLogHandler import TextEditLogHandler
-
-            logger.set_text_handler(TextEditLogHandler)
-            logger.setup_logging_redirect(self.output)
-        return logger
 
     def clear_output(self) -> None:
         if self.output is not None:

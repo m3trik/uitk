@@ -1167,6 +1167,17 @@ class TestSwitchboardLinkSpinboxes(QtBaseTestCase):
         self.assertEqual(b.value(), 3.0, "locked sibling shifts by the same delta")
         self.assertEqual(c.value(), 0.0, "unlocked field is unaffected")
 
+    def test_a_linked_field_moves_from_what_is_typed_in_it(self):
+        """Its number is not entered yet; a wheel over another linked field moves it."""
+        self.sb.link_spinboxes(self.ui, "s000-2", initial=True, settings_key=False)
+        a, b, _c = self.boxes
+        b.setKeyboardTracking(False)
+        b.lineEdit().setText("5")
+        a.setValue(3.0)
+        self.assertEqual(b.value(), 8.0)
+        a.setValue(4.0)
+        self.assertEqual(b.value(), 9.0)
+
     def test_delta_is_additive_not_absolute(self):
         self.sb.link_spinboxes(self.ui, "s000-2", settings_key=False)
         a, b, _ = self.boxes

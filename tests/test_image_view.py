@@ -3,6 +3,7 @@
 """Tests for uitk.widgets.image_view: an image to inspect -- zoom, pan, overlays, a wipe."""
 
 import unittest
+import warnings
 
 import numpy as np
 from qtpy import QtCore, QtGui, QtWidgets
@@ -85,6 +86,15 @@ class TestImageView(QtBaseTestCase):
         half = np.full((4, 4, 3), 32768, np.uint16)
         shot = ImageView.to_pixmap(half).toImage()
         self.assertEqual(QtGui.QColor(shot.pixel(1, 1)).red(), 128)
+
+    def test_a_pixel_that_holds_no_number_shows_black_without_a_warning(self):
+        frame = np.full((2, 2, 3), 0.5, np.float32)
+        frame[0, 0], frame[0, 1], frame[1, 0] = np.nan, np.inf, -np.inf
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            shown = ImageView.to_pixmap(frame).toImage()
+        red = [shown.pixelColor(x, y).red() for y in (0, 1) for x in (0, 1)]
+        self.assertEqual(red, [0, 255, 0, 128])
 
     def test_the_wheel_zooms_about_the_cursor_and_frees_the_framing(self):
         view = self.view()

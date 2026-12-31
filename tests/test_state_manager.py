@@ -734,6 +734,16 @@ class TestSavedDefaults(QtBaseTestCase):
         self.sm.reset_all()
         self.assertEqual(sb.value(), 5.0)
 
+    def test_the_number_the_field_shows_is_what_is_saved(self):
+        """Typed and not entered: a field that reports whole numbers still holds 5."""
+        sb = self.spin()
+        sb.setKeyboardTracking(False)
+        sb.lineEdit().setText("7")
+        self.sm.save_defaults([sb])
+        sb.setValue(9.0)
+        self.sm.reset(sb)
+        self.assertEqual(sb.value(), 7.0)
+
     def test_saved_defaults_persist_across_sessions(self):
         self.sm.save_defaults([self.spin()])
         next_session = StateManager(

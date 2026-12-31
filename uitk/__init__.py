@@ -108,6 +108,7 @@ DEFAULT_INCLUDE = {
     "bridge.tooltip": "Tooltip",
     "widgets.checkBox": "CheckBox",
     "widgets.collapsableGroup": "CollapsableGroup",
+    "widgets.log_pane": "LogPane",
     "widgets.colorSwatch": "ColorSwatch",
     "widgets.gradient_slider": "GradientSlider",
     # An image to inspect (zoom, pan, overlays, a wipe, draw tools) and two compared.
@@ -135,6 +136,7 @@ DEFAULT_INCLUDE = {
     "widgets.comboBox": "ComboBox",
     "widgets.doubleSpinBox": "DoubleSpinBox",
     "widgets.spinBox": "SpinBox",
+    "widgets.transform_spin_box": "TransformSpinBox",
     "widgets.embeddedMenu": ["EmbeddedMenuWidget", "PersistentMenu"],
     "widgets.expandableList": "ExpandableList",
     "widgets.context_menu": ["ContextMenu", "MenuRow"],
@@ -245,6 +247,8 @@ DEFAULT_INCLUDE = {
     "managers.color_model": "ColorModel",
     "managers.field_visibility": "FieldVisibility",
     "managers.host_exit_guard": "HostExitGuard",
+    "managers.macro_manager": ["MacroManagerBase", "MacroHost", "PureMacroHost"],
+    "managers.offscreen_app": "OffscreenApp",
     "managers.window_height": "WindowHeight",
     "managers.window_auto_hide": "WindowAutoHide",
     "managers.icon_manager": "IconManager",
@@ -399,6 +403,15 @@ MOVED_NAMES = {
     # kept live by the cursor manager (CursorManager.keep_hover_live).
     "Header.event": ("QtWidgets.QWidget.event (Qt's own)", "1.15.0"),
     "CornerSizeGrip.event": ("QtWidgets.QWidget.event (Qt's own)", "1.15.0"),
+    # A drag follows the modifiers held through it (2026-11-24); aliases since then.
+    "SequencerWidget.shift_held_at_press": (
+        "uitk.SequencerWidget.shift_held_in_drag",
+        "1.16.0",
+    ),
+    "SequencerWidget.ctrl_held_at_press": (
+        "uitk.SequencerWidget.ctrl_held_in_drag",
+        "1.16.0",
+    ),
 }
 
 bootstrap_package(

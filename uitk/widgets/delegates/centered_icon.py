@@ -14,8 +14,8 @@ of truth for "draw this icon centered in this cell", shared by:
 - :class:`CenteredIconActionDelegate` — centers the icon **and** keeps the
   row-spanning selection border (for tables that opt into
   :class:`~uitk.widgets.delegates.row_selection.RowSelectionBorderDelegate`).
-- :class:`uitk.widgets.table_actions._CenteredIconDelegate` — centers the
-  icon with the plain (filled) selection.
+- :class:`uitk.widgets.table_actions._CenteredIconDelegate` — the same with no
+  border: an action column shows nothing of its row's selection.
 """
 
 from __future__ import annotations
@@ -55,8 +55,9 @@ class CenteredIconActionDelegate(RowSelectionBorderDelegate):
     change is a plain ``setIcon`` / ``setBackground`` — no widget churn.
 
     :meth:`fill_cell_background` (from :class:`RowSelectionBorderDelegate`) and
-    :meth:`paint_centered_icon` are the shared painting primitives (also used by
-    :class:`uitk.widgets.table_actions._CenteredIconDelegate`).
+    :meth:`paint_centered_icon` are the shared painting primitives;
+    :class:`uitk.widgets.table_actions._CenteredIconDelegate` is this delegate
+    without the border.
     """
 
     @staticmethod
@@ -65,8 +66,8 @@ class CenteredIconActionDelegate(RowSelectionBorderDelegate):
 
         Returns the hover flag the centered-icon painter should use: ``False`` (no
         icon brighten) for a cell carrying a truthy ``ACTION_NONINTERACTIVE_ROLE``,
-        otherwise the cell's real mouse-over state. Shared by both action-icon
-        delegates so a state without a click action never paints a hover cue.
+        otherwise the cell's real mouse-over state, so a state without a click
+        action never paints a hover cue.
         """
         mouse_over = bool(opt.state & QtWidgets.QStyle.State_MouseOver)
         if index.data(ACTION_NONINTERACTIVE_ROLE):
@@ -151,7 +152,7 @@ class CenteredIconActionDelegate(RowSelectionBorderDelegate):
         # Paint the item's BackgroundRole tint ourselves (a state cue, e.g. a
         # green 'modified' or a command-badge fill) — the stylesheet style would
         # otherwise drop it; cleared from ``opt`` so drawControl doesn't double-
-        # fill. (Shared with table_actions._CenteredIconDelegate.)
+        # fill.
         CenteredIconActionDelegate.fill_cell_background(painter, option.rect, index)
         opt.backgroundBrush = QtGui.QBrush()
 

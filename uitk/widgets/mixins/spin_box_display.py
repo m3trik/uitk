@@ -9,13 +9,14 @@ Used by :class:`uitk.widgets.spinBox.SpinBox` and
 - :class:`SpinBoxTextColorMixin` tints the displayed value text.
 - :class:`PrefixColumnMixin` lays the ``prefix`` label and the value out as a
   two-part column that survives a narrow field.
+- :class:`CompactFieldMixin` makes the box the row a panel is built of.
 - :class:`_TextMetrics` answers where a laid-out string's characters land --
   the one measurement both the prefix column and the wheel's position gate
   (:class:`uitk.widgets.mixins.wheel_step.WheelStepMixin`) are built on.
 """
 import re
 
-from qtpy import QtCore, QtGui
+from qtpy import QtCore, QtGui, QtWidgets
 
 
 class _TextMetrics:
@@ -82,6 +83,49 @@ class SpinBoxTextColorMixin:
     def text_color(self):
         """The current value-text color override, or ``None`` if unset."""
         return getattr(self, "_text_color", None)
+
+
+class CompactFieldMixin:
+    """A spin box as one row of a panel: 19 px high, with no arrows.
+
+    Off until asked for (``setCompact(True)``, or ``compact`` in a ``.ui`` file). The
+    width, the number and how it steps stay the caller's.
+    """
+
+    _ROW_HEIGHT = 19
+    _compact = False
+    _before_compact = None  # (least height, greatest height, arrows)
+
+    def isCompact(self) -> bool:
+        """Whether the box is one compact row."""
+        return self._compact
+
+    def setCompact(self, compact: bool) -> None:
+        """Make the box one compact row, or give back the heights and arrows it had.
+
+        One set since then stays, and a box that is not compact is left alone.
+        """
+        no_arrows = QtWidgets.QAbstractSpinBox.NoButtons
+        if compact:
+            if not self._compact:
+                self._before_compact = (
+                    self.minimumHeight(),
+                    self.maximumHeight(),
+                    self.buttonSymbols(),
+                )
+            self.setFixedHeight(self._ROW_HEIGHT)
+            self.setButtonSymbols(no_arrows)
+        elif self._compact:
+            least, greatest, arrows = self._before_compact
+            if self.minimumHeight() == self._ROW_HEIGHT:
+                self.setMinimumHeight(least)
+            if self.maximumHeight() == self._ROW_HEIGHT:
+                self.setMaximumHeight(greatest)
+            if self.buttonSymbols() == no_arrows:
+                self.setButtonSymbols(arrows)
+        self._compact = bool(compact)
+
+    compact = QtCore.Property(bool, fget=isCompact, fset=setCompact)
 
 
 class PrefixColumnMixin:

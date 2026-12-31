@@ -35,10 +35,12 @@ every kind the registry knows about.
 
 Layout: this module is the facade. The machinery lives in one private
 collaborator per concept, each owning its state and holding the panel --
-``_output_dir`` (``_OutputDirRow``: the Output Dir row), ``_param_rows``
-(``_ParamRows``: the parameter rows), ``_presets`` (``_Presets``: the preset
-combo + Reset to Defaults), ``_template_combo`` (``_TemplateCombo``:
-``cmb000``), ``_log_panel`` (``_LogPane``: ``txt000`` and its links) and
+``_label_row`` (``_LabelRow``: how any row is built), ``_output_dir``
+(``_OutputDirRow``: the Output Dir row), ``_param_rows`` (``_ParamRows``: the
+parameter rows), ``_presets`` (``_Presets``: the preset
+combo + Reset to Defaults), ``_job_follow`` (``_JobFollow``: the job a run left
+in an open application), ``_template_combo`` (``_TemplateCombo``:
+``cmb000``), ``_log_panel`` (``_LogPanel``: ``txt000`` and its links) and
 ``_header_menu`` (``_HeaderMenu``); the last three own no state, so they take
 the panel per call. :class:`ParamPanelSlots` keeps the contract
 (every hook and knob, overridable on a subclass) and is the one public name;
@@ -52,6 +54,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 import pythontk as ptk
+from qtpy import QtWidgets
 
 from uitk.widgets.textEditLogHandler import TextEditLogHandler
 from uitk.widgets.mixins.text import RichTextFormatter
@@ -59,11 +62,13 @@ from uitk.widgets.mixins.text import RichTextFormatter
 from uitk._facade import _Forward, _Part
 from uitk.bridge.spec import AttributeSpec
 from uitk.bridge.tooltip import Tooltip
+from uitk.bridge._label_row import _LabelRow
 from uitk.bridge._output_dir import _OutputDirRow
 from uitk.bridge._param_rows import _ParamRows
 from uitk.bridge._presets import _Presets
+from uitk.bridge._job_follow import _JobFollow
 from uitk.bridge._template_combo import _TemplateCombo
-from uitk.bridge._log_panel import _LogPane
+from uitk.bridge._log_panel import _LogPanel
 from uitk.bridge._header_menu import _HeaderMenu
 
 
@@ -92,14 +97,15 @@ class _ParamPanelSlotsInternal(object):
     _output_dir_part = _Part(_OutputDirRow)
     _params_part = _Part(_ParamRows)
     _presets_part = _Part(_Presets)
+    _job_part = _Part(_JobFollow)
 
     # ------------------ Process-wide registries ------------------------
 
     _BRIDGE_TEMP_DIRS = _OutputDirRow.TEMP_DIRS  # the same dict
-    _LOG_LINK_HANDLERS = _LogPane.LINK_HANDLERS  # the same list
+    _LOG_LINK_HANDLERS = _LogPanel.LINK_HANDLERS  # the same list
     _remove_bridge_temp_dir = staticmethod(_OutputDirRow.remove_temp_dir)
     # Real static methods (not forwards): tests patch them on the class.
-    _open_in_file_manager = staticmethod(_LogPane.open_in_file_manager)
+    _open_in_file_manager = staticmethod(_LogPanel.open_in_file_manager)
     _record_recent = staticmethod(_OutputDirRow.record_recent)
     _as_tooltip_html = staticmethod(_ParamRows.as_tooltip_html)
 
@@ -124,6 +130,8 @@ class _ParamPanelSlotsInternal(object):
     _reset_btn = _Forward("_presets_part", "reset_btn")
     _reset_gesture = _Forward("_presets_part", "reset_gesture")
     _live_param_keys = _Forward("_presets_part", "live_param_keys")
+    _running = _Forward("_job_part", "running")
+    _starting = _Forward("_job_part", "starting")
 
     # ------------------ Output Dir row ----------------------------------
 
@@ -254,6 +262,31 @@ class _ParamPanelSlotsInternal(object):
         """
         return self._presets_part.apply_param_dict(data)
 
+    # ------------------ A job in an application -------------------------
+
+    def _job_in_flight(self) -> bool:
+        """Whether a send or its job is under way, said in the log: ``b000``'s
+        guard, since the panel follows one job."""
+        return self._job_part.in_flight()
+
+    def _in_background(self, work, then) -> None:
+        """Run the engine's waits off the UI thread (a send's ``background=``);
+        *then* gets what *work* returned, on it."""
+        self._job_part.in_background(work, then)
+
+    def _queued(self, result, label: str):
+        """Follow the job a send answered with (what ``b000`` returns, and the
+        send's ``on_queued=``), when there is one: the task following it."""
+        return self._job_part.queued(result, label)
+
+    def _follow_job(self, job, label: str, wait, conclude):
+        """Follow *job* with a wait and an end of the panel's own
+        (:meth:`_JobFollow.follow`): the task following it."""
+        return self._job_part.follow(job, label, wait, conclude)
+
+    def _on_job_ended(self) -> None:
+        """Hook: the job followed has ended, on the UI thread (default: nothing)."""
+
     # ------------------ Template combo ----------------------------------
 
     @staticmethod
@@ -291,25 +324,30 @@ class _ParamPanelSlotsInternal(object):
         """Pipe *bridge*'s logger into ``txt000`` -- the panel's own engine's by
         default, or a second bridge it sends through (a host's engine, built
         after the panel); a no-op if the redirect is unavailable."""
-        _LogPane.redirect_log_to_panel(self, bridge)
+        _LogPanel.redirect_log_to_panel(self, bridge)
 
     def _on_log_link_clicked(self, url) -> None:
         """Route ``action://`` URIs from the log panel to their handler."""
-        _LogPane.on_log_link_clicked(self, url)
+        _LogPanel.on_log_link_clicked(self, url)
 
     def _show_startup_info(self) -> None:
         """Pipe the bridge's ``STARTUP_INFO`` into the log panel once."""
-        _LogPane.show_startup_info(self)
+        _LogPanel.show_startup_info(self)
 
     def _show_docs_link(self) -> None:
         """Log the panel's documentation link once at startup (opt-in)."""
-        _LogPane.show_docs_link(self)
+        _LogPanel.show_docs_link(self)
 
 
 class ParamPanelSlots(_ParamPanelSlotsInternal):
     """A parameter panel: a template picker, parameter rows built from specs,
     presets, a log and a Run button, for any job that renders a template's
     parameters and hands them to a process (a DCC bridge is one).
+
+    The window comes with the class (:meth:`build_ui`): one layout for every
+    panel, holding the subclass's own words and sizes (the *Window* attributes
+    below). Registering the subclass with a Switchboard registers its window, so
+    a panel ships no ``.ui``; one named after it beside it would win.
 
     Subclasses **must** set:
 
@@ -349,6 +387,26 @@ class ParamPanelSlots(_ParamPanelSlotsInternal):
     UI_NAME: str = ""
     PRESETS_ROOT: Optional[Path] = None
     LOG_TAG: str = "bridge"
+
+    # ------------------ Window ----------------------------------------
+    # What differs between two panels' windows. Everything else is the one
+    # layout's: the header, ``grp_process`` (``cmb000`` the template picker,
+    # ``b000`` Run), the log (``txt000`` in ``output_grp``) and the footer.
+
+    #: The layout, a ``.ui`` so it is edited in Qt Designer.
+    UI_LAYOUT: Path = Path(__file__).with_name("param_panel.ui")
+    #: The header's title; blank reads :attr:`UI_NAME` ("DCC BRIDGE").
+    UI_TITLE: str = ""
+    #: What the panel does, for a list of panels.
+    UI_DESCRIPTION: str = ""
+    #: The narrowest the window gets, which is the width it opens at unless a
+    #: row needs more. Its height always comes from its rows.
+    UI_WIDTH: int = 320
+    RUN_LABEL: str = "Run"
+    RUN_TOOLTIP: str = "Run the chosen template with the settings above."
+    TEMPLATE_TOOLTIP: str = "The template to run."
+    LOG_TOOLTIP: str = "Log. Click linked paths to open them in the file explorer."
+    LOG_MIN_HEIGHT: int = 100
 
     # ------------------ Cosmetics -------------------------------------
 
@@ -460,6 +518,12 @@ class ParamPanelSlots(_ParamPanelSlotsInternal):
     # Subclasses set these (or override :meth:`docs_url` to compute the URL).
     DOCS_URL: str = ""
     DOCS_LABEL: str = "Detailed docs"
+
+    # ------------------ The job knob ----------------------------------
+
+    # The application this panel's scripts run in, as its messages name it
+    # ("Painter"), for a panel that queues a script there and follows it.
+    JOB_APP: str = ""
 
     # ------------------ Header menu (declarative) ---------------------
     # The default :meth:`header_init` builds a "Utilities" separator, the
@@ -641,6 +705,29 @@ class ParamPanelSlots(_ParamPanelSlotsInternal):
 
     # ------------------ Init flow -------------------------------------
 
+    @classmethod
+    def build_ui(cls, switchboard) -> QtWidgets.QWidget:
+        """This panel's window: :attr:`UI_LAYOUT` with the class's words and
+        sizes in it. The Switchboard calls it the first time the panel is asked
+        for, before there is an instance.
+
+        Parameters:
+            switchboard: The Switchboard that loads the layout.
+        """
+        window = switchboard.load_ui(str(cls.UI_LAYOUT))
+
+        def part(name: str) -> QtWidgets.QWidget:
+            return window.findChild(QtWidgets.QWidget, name)
+
+        part("central_widget").setMinimumWidth(cls.UI_WIDTH)
+        part("header").setText(cls.UI_TITLE or cls.UI_NAME.replace("_", " ").upper())
+        part("cmb000").setToolTip(cls.TEMPLATE_TOOLTIP)
+        part("b000").setText(cls.RUN_LABEL)
+        part("b000").setToolTip(cls.RUN_TOOLTIP)
+        part("txt000").setToolTip(cls.LOG_TOOLTIP)
+        part("txt000").setMinimumHeight(cls.LOG_MIN_HEIGHT)
+        return window
+
     def __init__(self, switchboard):
         self.sb = switchboard
         if not self.UI_NAME:
@@ -654,6 +741,7 @@ class ParamPanelSlots(_ParamPanelSlotsInternal):
         self._output_dir_part = _OutputDirRow(self)
         self._params_part = _ParamRows(self)
         self._presets_part = _Presets(self)
+        self._job_part = _JobFollow(self)
 
         if self.REQUIRE_OUTPUT_DIR:
             self._build_output_dir_row()
@@ -672,8 +760,7 @@ class ParamPanelSlots(_ParamPanelSlotsInternal):
             # -- no bridge, so no redirect -- still has a link-safe pane for
             # what ``panel_log`` appends by hand (the docs link, above all).
             TextEditLogHandler.route_links(self.ui.txt000)
-            if hasattr(self.ui.txt000, "anchorClicked"):
-                self.ui.txt000.anchorClicked.connect(self._on_log_link_clicked)
+            self.sb.Signals.rewire(self.ui.txt000, anchorClicked=self._on_log_link_clicked)
         except Exception as e:  # noqa: BLE001
             self.sb.logger.warning(
                 f"[{self.LOG_TAG}] log panel wiring failed (ignored): {e}",
@@ -814,6 +901,20 @@ class ParamPanelSlots(_ParamPanelSlotsInternal):
         return self._output_dir_part.require(mode)
 
     # ------------------ Parameter rows (_ParamRows) --------------------
+
+    def label_row(self, text: str, parent=None) -> _LabelRow:
+        """A row of the panel's own (a Model File, a Project Name), built as the
+        parameter rows are, its label in their column.
+
+        Parameters:
+            text: The label, as it reads.
+            parent: The widget it goes in (default: ``grp_process``).
+
+        Returns:
+            _LabelRow: The row, for the caller to fill (``add_line``,
+                ``add_button``, ``add``) and to insert (``widget``).
+        """
+        return _LabelRow(self, text, parent)
 
     def format_param_tooltip(self, spec: AttributeSpec) -> str:
         """Hook: build the rich-text tooltip for one parameter spec."""
@@ -1004,6 +1105,13 @@ class ParamPanelSlots(_ParamPanelSlotsInternal):
         """
         return None
 
+    # ------------------ A job in an application (_JobFollow) ------------
+
+    def cancel_script(self) -> None:
+        """Ask the application (:attr:`JOB_APP`) to stop the script this panel
+        is following: a header-menu handler."""
+        self._job_part.cancel()
+
     # ------------------ Template combo (_TemplateCombo) ----------------
 
     def select_initial_template_index(self, pairs: List[Tuple[str, str]]) -> int:
@@ -1065,7 +1173,7 @@ class ParamPanelSlots(_ParamPanelSlotsInternal):
         self.reveal_folder(user)
         return target
 
-    # ------------------ Log pane (_LogPane) ----------------------------
+    # ------------------ Log pane (_LogPanel) ----------------------------
 
     @staticmethod
     def register_log_link_handler(handler: Callable) -> None:
@@ -1077,7 +1185,7 @@ class ParamPanelSlots(_ParamPanelSlotsInternal):
         in registration order until one returns True. Idempotent — re-registering
         the same callable is a no-op.
         """
-        _LogPane.register_link_handler(handler)
+        _LogPanel.register_link_handler(handler)
 
     def docs_url(self) -> str:
         """Hook: the panel's documentation URL, or ``""`` for no docs link.

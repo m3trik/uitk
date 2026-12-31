@@ -25,6 +25,7 @@ from qtpy import QtWidgets, QtCore, QtGui, QtTest
 
 from uitk.managers.icon_manager import IconManager
 from uitk.themes.style_sheet import StyleSheet
+from uitk.widgets._layout_items import _LayoutItems
 from uitk.widgets.footer import Footer, FooterApply, FooterStatusController
 
 
@@ -888,6 +889,38 @@ class TestFooterWidgetRounding(QtBaseTestCase):
         footer = self.track_widget(Footer())
         btn = footer.add_action_button(text="X", rounded=False)
         self.assertFalse(btn.property("footerRounded"))
+
+
+class TestFooterSlotButtons(QtBaseTestCase):
+    """``add_slot_buttons``: a panel's own icon buttons, declared as rows.
+    Added: 2026-12-30"""
+
+    ROWS = (
+        ("b001", "save", "Save It", "Keeps the work."),
+        None,
+        ("b002", "add", "New One", "Makes another."),
+    )
+
+    def setUp(self):
+        super().setUp()
+        self.footer = self.track_widget(Footer())
+
+    def _names(self):
+        widgets = _LayoutItems.widgets(self.footer.main_layout)
+        return [w.objectName() or "|" for w in widgets if w.property("footerFit")]
+
+    def test_each_row_is_a_button_named_for_its_slot_in_order(self):
+        self.footer.add_slot_buttons(self.ROWS)
+        self.assertEqual(self._names(), ["b001", "|", "b002"])
+        button = self.footer.findChild(QtWidgets.QPushButton, "b001")
+        self.assertFalse(button.icon().isNull())
+        for words in ("Save It", "Keeps the work."):
+            self.assertIn(words, button.toolTip())
+
+    def test_a_reloaded_slots_instance_adds_none(self):
+        self.footer.add_slot_buttons(self.ROWS)
+        self.footer.add_slot_buttons(self.ROWS)
+        self.assertEqual(self._names(), ["b001", "|", "b002"])
 
 
 class TestFooterWidgetSpacing(QtBaseTestCase):

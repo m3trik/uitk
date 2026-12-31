@@ -2,11 +2,14 @@
 # coding=utf-8
 import unittest
 import os
+import shutil
 import sys
+import tempfile
 from types import ModuleType
 from unittest.mock import MagicMock
 
 from conftest import QtBaseTestCase
+from qtpy import QtWidgets
 from uitk.switchboard import Switchboard
 
 
@@ -19,8 +22,10 @@ class TestSwitchboardSources(QtBaseTestCase):
         self.mock_app.instance.return_value = self.mock_app
 
         # Create dummy file structure for testing
-        self.test_dir = os.path.join(os.path.dirname(__file__), "temp_source_tests")
-        os.makedirs(self.test_dir, exist_ok=True)
+        self.base_dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.base_dir, ignore_errors=True)
+        self.test_dir = os.path.join(self.base_dir, "temp_source_tests")
+        os.makedirs(self.test_dir)
 
         # Create dummy UI file
         with open(os.path.join(self.test_dir, "test.ui"), "w") as f:
@@ -29,29 +34,6 @@ class TestSwitchboardSources(QtBaseTestCase):
         # Create dummy Python file
         with open(os.path.join(self.test_dir, "test_slots.py"), "w") as f:
             f.write("class TestSlots: pass")
-
-    def tearDown(self):
-        import shutil
-        import gc
-
-        # Force garbage collection to release file handles
-        gc.collect()
-
-        # Retry cleanup
-        if os.path.exists(self.test_dir):
-            try:
-                shutil.rmtree(self.test_dir)
-            except OSError:
-                # Simple retry logic or ignore if really stuck (OS timing)
-                try:
-                    import time
-
-                    time.sleep(0.1)
-                    shutil.rmtree(self.test_dir)
-                except OSError:
-                    pass  # We tried our best, temporary files might persist manually cleanup later
-
-        super().tearDown()
 
     def test_single_string_path(self):
         """Test sources as single string paths."""
@@ -177,9 +159,7 @@ class TestSwitchboardSources(QtBaseTestCase):
         """Test relative path resolution using base_dir."""
         # Relative path
         rel_path = "temp_source_tests"
-        base = os.path.dirname(__file__)
-
-        sb = Switchboard(ui_source=rel_path, base_dir=base)
+        sb = Switchboard(ui_source=rel_path, base_dir=self.base_dir)
         self.assertEqual(sb.registry.ui_registry[0].filename, "test")
 
     def test_modify_registry_post_init(self):
@@ -368,6 +348,217 @@ class TestCodeBuiltUi(QtBaseTestCase):
             ["main#startmenu", "main#submenu#deep"],
         )
         self.assertEqual(self.built, [], "a name answer never builds")
+
+
+class TestSlotsClassBringsItsWindow(QtBaseTestCase):
+    """A Slots class that builds its own window (``UI_NAME`` + ``build_ui``) is
+    registered with its source: no ``.ui`` file, no ``register_ui`` call. It is
+    listed as a file's UI is: with the source's tags, its description and the
+    widget names its layout declares, never built to find them (2026-12-23)."""
+
+    LAYOUT = (
+        '<?xml version="1.0" encoding="UTF-8"?>\n<ui version="4.0">\n'
+        ' <class>QtUi</class>\n <widget class="QMainWindow" name="QtUi">\n'
+        '  <widget class="QWidget" name="central_widget">\n'
+        '   <widget class="QPushButton" name="b000"/>\n'
+        "  </widget>\n </widget>\n <resources/>\n <connections/>\n</ui>\n"
+    )
+    SLOTS = (
+        "import os\n\n"
+        "class ToolSlots:\n"
+        "    UI_NAME = 'tool'\n"
+        "    UI_DESCRIPTION = 'Does the thing.'\n"
+        "    UI_LAYOUT = os.path.join(os.path.dirname(__file__), 'layouts', 'shared.ui')\n"
+        "    built = []\n\n"
+        "    def __init__(self, switchboard):\n"
+        "        self.sb = switchboard\n\n"
+        "    @classmethod\n"
+        "    def build_ui(cls, sb):\n"
+        "        cls.built.append(sb)\n"
+        "        return sb.load_ui(cls.UI_LAYOUT)\n\n"
+        "    def b000(self):\n"
+        '        """Run it."""\n\n'
+        "class ToolBase:\n"
+        "    UI_NAME = ''\n\n"
+        "    @classmethod\n"
+        "    def build_ui(cls, sb):\n"
+        "        raise AssertionError('a base class names no window')\n"
+    )
+
+    def setUp(self):
+        super().setUp()
+        import shutil
+        import tempfile
+
+        self.test_dir = tempfile.mkdtemp(prefix="uitk_slots_window_")
+        self.addCleanup(shutil.rmtree, self.test_dir, ignore_errors=True)
+        self._write("layouts/shared.ui", self.LAYOUT)
+        self._write("tool.py", self.SLOTS)
+
+    def _write(self, name, text):
+        path = os.path.join(self.test_dir, name)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(text)
+        return path
+
+    def _slots(self, sb):
+        return sb.find_slots_class("tool")
+
+    def test_the_constructors_source_registers_it(self):
+        sb = Switchboard(slot_source=self.test_dir, base_dir=None)
+        self.assertEqual(sb.ui_names(), ["tool"])
+        self.assertEqual(self._slots(sb).built, [], "built before anything asked")
+
+        ui = sb.loaded_ui.tool
+        self.assertEqual(ui.objectName(), "tool")
+        self.assertIs(sb.loaded_ui.tool, ui)
+        self.assertEqual(self._slots(sb).built, [sb])
+        self.assertIsInstance(sb.get_slots_instance(ui), self._slots(sb))
+
+    def test_register_gives_it_the_locations_tags(self):
+        """What keeps a tool panel open is its folder's tag, so a panel with no
+        file in that folder takes the tag from the same call."""
+        sb = Switchboard(base_dir=None)
+        seen = []
+        sb.on_ui_registered.connect(seen.append)
+        sb.register(slot_location=self.test_dir, tags={"panel"})
+        self.assertEqual(seen, ["tool"])
+        self.assertIn("panel", sb.loaded_ui.tool.tags)
+
+    def test_an_excluded_module_registers_nothing(self):
+        sb = Switchboard(base_dir=None)
+        sb.register(slot_location=self.test_dir, exclude=["tool.*"])
+        self.assertEqual(sb.ui_names(), [])
+
+    def test_a_second_registration_changes_nothing(self):
+        sb = Switchboard(base_dir=None)
+        sb.register(slot_location=self.test_dir, tags={"panel"})
+        sb.register(slot_location=self.test_dir)
+        self.assertEqual(sb.ui_names(), ["tool"])
+        self.assertIn("panel", sb.loaded_ui.tool.tags)
+
+    def test_tags_given_later_reach_it_too(self):
+        """As they do a file's: a host may register the folder it was handed again,
+        with the tags its panels need. Another folder's tags are not its own."""
+        elsewhere = os.path.join(self.test_dir, "layouts")
+        self._write("layouts/other.py", "class OtherSlots:\n    pass\n")
+        sb = Switchboard(slot_source=self.test_dir, base_dir=None)
+        changed = []
+        sb.on_handler_entries_changed.connect(changed.append)
+        sb.register(slot_location=elsewhere, tags={"overlay"})
+        self.assertEqual(changed, [])
+        sb.register(slot_location=self.test_dir, tags={"panel"})
+        self.assertEqual(changed, ["ui"], "a list of UIs shows its tags")
+        (entry,) = [e for e in sb.handlers.ui.entries() if e.name == "tool"]
+        self.assertEqual(entry.inherited_tags, frozenset({"panel"}))
+        self.assertEqual(sb.loaded_ui.tool.tags, {"panel"})
+
+    def test_a_handlers_source_tags_reach_it(self):
+        from uitk import UiHandler
+
+        for registered in (False, True):
+            with self.subTest(registered_before=registered):
+                source = self.test_dir if registered else None
+                sb = Switchboard(slot_source=source, base_dir=None)
+                # Its own instance, not the one this switchboard has already.
+                key = (self.id(), registered)
+                self.addCleanup(UiHandler.reset_instance, key)
+                UiHandler(
+                    singleton_key=key,
+                    switchboard=sb,
+                    ui_root=self.test_dir,
+                    discover_slots=True,
+                    source_tags={"panel"},
+                )
+                self.assertIn("panel", sb.loaded_ui.tool.tags)
+
+    def test_a_module_that_cannot_be_imported_says_why(self):
+        """No class, so no window: the name that finds neither must not read as a
+        typing error."""
+        self._write("tool.py", "import no_such_module_uitk\n\n" + self.SLOTS)
+        sb = Switchboard(slot_source=self.test_dir, base_dir=None)
+        self.assertEqual(sb.ui_names(), [])
+        for ask in (lambda: sb.loaded_ui.tool, lambda: sb.handlers.ui.get("tool")):
+            with self.assertRaises(AttributeError) as caught:
+                ask()
+            said = str(caught.exception)
+            self.assertIn("Slot class 'tool' not found", said)
+            self.assertIn("tool.py", said)
+            self.assertIn("ModuleNotFoundError: No module named 'no_such_module_uitk'", said)
+        with self.assertRaises(AttributeError) as caught:
+            sb.loaded_ui.typo
+        self.assertNotIn("no_such_module_uitk", str(caught.exception))
+
+        # Mended, and registered again: it opens.
+        self._write("tool.py", self.SLOTS)
+        sb.register(slot_location=self.test_dir)
+        self.assertEqual(sb.loaded_ui.tool.objectName(), "tool")
+
+    def test_a_ui_file_of_its_name_wins(self):
+        self._write("tool.ui", self.LAYOUT)
+        sb = Switchboard(
+            ui_source=self.test_dir, slot_source=self.test_dir, base_dir=None
+        )
+        self.assertEqual(sb.ui_names(), ["tool"])
+        sb.loaded_ui.tool
+        self.assertEqual(self._slots(sb).built, [])
+
+    def test_its_entry_reads_as_a_files_does(self):
+        sb = Switchboard(base_dir=None)
+        sb.register(slot_location=self.test_dir, tags={"panel"})
+        (entry,) = [e for e in sb.handlers.ui.entries() if e.name == "tool"]
+        self.assertEqual(entry.kind, "ui_built")
+        self.assertEqual(entry.description, "Does the thing.")
+        self.assertEqual(entry.inherited_tags, frozenset({"panel"}))
+        self.assertIsNone(entry.file_tags, "no file of its own to write tags to")
+        self.assertEqual(self._slots(sb).built, [], "listing never builds")
+
+    def test_the_shortcut_editor_reads_its_layouts_widgets(self):
+        sb = Switchboard(slot_source=self.test_dir, base_dir=None)
+        rows = {row["method"] for row in sb.get_static_shortcut_registry("tool")}
+        self.assertEqual(rows, {"b000"})
+        self.assertEqual(self._slots(sb).built, [], "reading never builds")
+
+    def test_a_switchboard_of_one_panel_opens_it_as_the_current_ui(self):
+        sb = Switchboard(slot_source=self.test_dir, base_dir=None)
+        self.assertEqual(sb.current_ui.objectName(), "tool")
+
+    def test_the_one_ui_file_is_the_current_ui_beside_a_built_one(self):
+        self._write("app/app.ui", self.LAYOUT)
+        app = os.path.join(self.test_dir, "app")
+        for source in (self.test_dir, None):
+            with self.subTest(built_by="its Slots class" if source else "register_ui"):
+                sb = Switchboard(ui_source=app, slot_source=source, base_dir=None)
+                if not source:
+                    sb.register_ui("tool", QtWidgets.QWidget)
+                self.assertEqual(sb.ui_names(), ["app", "tool"])
+                self.assertEqual(sb.current_ui.objectName(), "app")
+
+    def test_its_layout_is_compiled_ahead_with_the_files(self):
+        """Once, however many panels share it."""
+        self._write("other.ui", self.LAYOUT)
+        second = self.SLOTS.replace("ToolSlots", "TwinSlots").replace("'tool'", "'twin'")
+        self._write("twin.py", second)
+        sb = Switchboard(
+            ui_source=self.test_dir, slot_source=self.test_dir, base_dir=None
+        )
+        self.assertEqual(sb.ui_names(), ["other", "tool", "twin"])
+        self.assertEqual(
+            [os.path.basename(path) for path in sb._ui_files()],
+            ["other.ui", "shared.ui"],
+        )
+
+    def test_its_launch_code_registers_the_slots_class_alone(self):
+        sb = Switchboard(slot_source=self.test_dir, base_dir=None)
+        code = sb.handlers.ui.launch_code("tool")
+        self.assertIn("slot_location=", code)
+        self.assertNotIn("ui_location=", code)
+        compile(code, "<launch_code>", "exec")
+        sb.register_ui("loose", lambda: None)
+        self.assertIsNone(
+            sb.handlers.ui.launch_code("loose"), "a fresh session has no builder"
+        )
 
 
 if __name__ == "__main__":

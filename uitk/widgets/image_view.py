@@ -34,9 +34,9 @@ class _ImageViewInternal:
         if np.issubdtype(arr.dtype, np.integer) and arr.dtype != np.uint8:
             arr = arr.astype(np.float32) / np.iinfo(arr.dtype).max
         if arr.dtype != np.uint8:
-            arr = (np.clip(arr.astype(np.float32), 0.0, 1.0) * 255.0 + 0.5).astype(
-                np.uint8
-            )
+            # A pixel that holds no number (NaN) shows black.
+            arr = np.nan_to_num(np.clip(arr.astype(np.float32), 0.0, 1.0))
+            arr = (arr * 255.0 + 0.5).astype(np.uint8)
         if arr.ndim == 2:
             arr = np.repeat(arr[..., None], 3, axis=2)
         if arr.ndim != 3 or arr.shape[2] not in (3, 4):

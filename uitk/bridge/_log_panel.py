@@ -19,7 +19,7 @@ if TYPE_CHECKING:  # annotation only; the facade imports this module
     from uitk.bridge.slots import ParamPanelSlots
 
 
-class _LogPane(object):
+class _LogPanel(object):
     """A bridge panel's log pane: logger redirect, link dispatch, startup lines.
 
     Its one piece of state is process-wide: the link-handler registry, a class
@@ -54,8 +54,8 @@ class _LogPane(object):
 
     @staticmethod
     def register_link_handler(handler: Callable) -> None:
-        if handler not in _LogPane.LINK_HANDLERS:
-            _LogPane.LINK_HANDLERS.append(handler)
+        if handler not in _LogPanel.LINK_HANDLERS:
+            _LogPanel.LINK_HANDLERS.append(handler)
 
     # ------------------ Log panel -------------------------------------
 
@@ -104,7 +104,7 @@ class _LogPane(object):
                     panel._open_in_file_manager(path)
                 return
             if url.scheme() == "action" and url.host() == "copy":
-                text = _LogPane.copy_link_text(url)
+                text = _LogPanel.copy_link_text(url)
                 if text:
                     panel.panel_log(f"Copied to the clipboard: {html.escape(text)}")
                 return
@@ -116,7 +116,7 @@ class _LogPane(object):
         # until one reports it handled the link; an empty registry (standalone
         # app, no DCC) simply no-ops. A misbehaving handler is logged but does
         # not shadow the others.
-        for handler in _LogPane.LINK_HANDLERS:
+        for handler in _LogPanel.LINK_HANDLERS:
             try:
                 if handler(url, panel.bridge.logger):
                     return

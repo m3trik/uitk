@@ -38,7 +38,7 @@ import os
 import sys
 import inspect
 from collections import namedtuple
-from typing import Any, List, Optional, Tuple, Union
+from typing import Any, Dict, List, Optional, Tuple, Union
 
 import pythontk as ptk
 
@@ -151,6 +151,8 @@ class RegistryManager(ptk.HelpMixin, ptk.LoggingMixin):
         containers (List[FileRegistry]): All containers created by this manager.
         processing_stack (List[str]): Directories currently being processed
             (guards against recursive re-entry).
+        import_errors (Dict[str, str]): Python file -> why its last scan could
+            not import it, so that none of its classes is registered.
     """
 
     def __init__(self, log_level: str = "WARNING") -> None:
@@ -162,6 +164,7 @@ class RegistryManager(ptk.HelpMixin, ptk.LoggingMixin):
         self.set_log_level(log_level)
         self.containers: List[FileRegistry] = []
         self.processing_stack: List[str] = []
+        self.import_errors: Dict[str, str] = {}
 
     def get_base_dir(self, caller_info: Union[str, int, Any] = 0) -> Optional[str]:
         """Identify a base directory from a path, a caller frame index, or an object.
@@ -190,15 +193,15 @@ class RegistryManager(ptk.HelpMixin, ptk.LoggingMixin):
             # (``ptk.Deprecation.parameter`` on ``Switchboard.__init__``) counted
             # as one shifted every index, and a relative source resolved under
             # pythontk instead of beside the file that named it.
-            wrappers = os.path.normcase(os.path.dirname(os.path.abspath(ptk.__file__)))
+            wrappers = os.path.dirname(os.path.abspath(ptk.__file__))
             files: List[str] = []
             seen = set()
             frame = sys._getframe()
             while frame is not None:
                 filename = frame.f_code.co_filename
-                if filename not in seen and not os.path.normcase(
-                    os.path.abspath(filename)
-                ).startswith(wrappers + os.sep):
+                if filename not in seen and not ptk.FileUtils.is_under(
+                    os.path.abspath(filename), wrappers
+                ):
                     seen.add(filename)
                     files.append(filename)
                 frame = frame.f_back
@@ -380,6 +383,18 @@ class RegistryManager(ptk.HelpMixin, ptk.LoggingMixin):
         }
         return tuple(values.get(field) for field in fields)
 
+    def _class_rows(self, path: str, fields: List[str]) -> List[Tuple]:
+        """The registry rows of the classes in a Python file, none when it cannot
+        be imported: :attr:`import_errors` says why until a later scan can."""
+        self.import_errors.pop(path, None)
+
+        def failed(_path: str, error: Exception) -> None:
+            self.import_errors[path] = f"{type(error).__name__}: {error}"
+
+        return ptk.get_classes_from_path(
+            path, fields, top_level_only=False, force_tuples=True, on_error=failed
+        )
+
     def _collect_file_info(self, obj: Any, **metadata) -> List[Tuple]:
         """Collect file-record rows for a single path/module/class object.
 
@@ -466,14 +481,7 @@ class RegistryManager(ptk.HelpMixin, ptk.LoggingMixin):
 
                 file_info: List[Tuple] = []
                 for f_path in py_files:
-                    file_info.extend(
-                        ptk.get_classes_from_path(
-                            f_path,
-                            fields,
-                            top_level_only=False,
-                            force_tuples=True,
-                        )
-                    )
+                    file_info.extend(self._class_rows(f_path, fields))
 
             elif os.path.isdir(dir_path):
                 files = ptk.get_dir_contents(

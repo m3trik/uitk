@@ -11,10 +11,12 @@ Run standalone: python -m tests.test_preview_controller
 import contextlib
 import unittest
 
-from qtpy import QtCore, QtWidgets
+from qtpy import QtCore, QtTest, QtWidgets
 
 from conftest import QtBaseTestCase, setup_qt_application
 from uitk.managers.preview_controller import PreviewController
+from uitk.testing import PanelStage
+from uitk.widgets.spinBox import SpinBox
 
 app = setup_qt_application()
 
@@ -144,6 +146,118 @@ class PreviewControllerCase(QtBaseTestCase):
     def calls(self):
         """The session's log without the selection reads."""
         return [c for c in self.session.log if c != "selection"]
+
+
+class TestTypedValues(PreviewControllerCase):
+    """A number typed into an option of the panel is one change. Run on each key, the
+    ``0`` of ``0.2`` reached the operation: a tool with no use for 0 failed, said so in a
+    popup over the panel, and its preview was off before the 2 was typed."""
+
+    def setUp(self):
+        super().setUp()
+        self.field = QtWidgets.QDoubleSpinBox(self.window)
+        self.field.setValue(1.5)
+        self.window.layout().addWidget(self.field)
+        self.stage = PanelStage.open(self.window)
+        self.addCleanup(self.stage.close)
+        self.ran = []
+        self.session.run = lambda: self._bevel()
+        self.session.apply = lambda objects: self._bevel()
+        self.preview = self.make()
+        self.field.valueChanged.connect(self.preview.refresh)
+
+    def _bevel(self):
+        self.ran.append(self.field.value())
+        if not self.field.value():
+            raise RuntimeError("no width")
+
+    def type_(self, text):
+        self.field.setFocus()
+        self.field.selectAll()
+        QtTest.QTest.keyClicks(self.field, text)
+
+    def test_a_typed_number_runs_once_when_it_is_entered(self):
+        self.chk.setChecked(True)
+        self.type_("0.2")
+        self.assertEqual(self.ran, [1.5])
+        QtTest.QTest.keyClick(self.field, QtCore.Qt.Key_Return)
+        self.assertEqual(self.ran, [1.5, 0.2])
+        self.assertTrue(self.preview.is_enabled)
+        self.assertEqual(self.messages, [])
+
+    def test_a_commit_takes_what_is_typed(self):
+        """By a button that takes no focus: nothing told the field it was left."""
+        self.btn.setFocusPolicy(QtCore.Qt.NoFocus)
+        self.chk.setChecked(True)
+        self.type_("0.2")
+        self.btn.click()
+        self.assertEqual(self.ran, [1.5, 0.2])
+        self.assertIn("commit", self.session.log)
+        self.type_("0.4")
+        self.btn.click()  # with no preview running
+        self.assertEqual(self.ran, [1.5, 0.2, 0.4])
+
+    def test_a_commit_of_what_fails_says_so_once_and_keeps_nothing(self):
+        self.btn.setFocusPolicy(QtCore.Qt.NoFocus)
+        self.chk.setChecked(True)
+        self.type_("0")
+        self.btn.click()
+        self.assertEqual((self.ran, len(self.messages)), ([1.5, 0.0], 1))
+        self.assertNotIn("commit", self.session.log)
+        self.assertFalse(self.preview.is_enabled)
+
+    def test_a_field_reports_each_key_again_once_the_preview_is_off(self):
+        """However it went off: another slot of the panel may follow the typing."""
+
+        def unchecked():
+            self.chk.setChecked(False)
+
+        def failed():
+            self.field.setValue(0)
+
+        def refused():
+            """Asked for with nothing selected: it never ran."""
+            self.chk.setChecked(False)
+            self.session.objects = []
+            self.chk.setChecked(True)
+
+        for off in (unchecked, failed, self.btn.click, refused):
+            with self.subTest(off=off.__name__):
+                self.field.setValue(1.5)
+                self.chk.setChecked(True)
+                self.assertFalse(self.field.keyboardTracking())
+                off()
+                self.assertFalse(self.preview.is_enabled)
+                self.assertTrue(self.field.keyboardTracking())
+
+    def test_a_field_told_to_wait_for_the_whole_number_keeps_waiting(self):
+        self.field.setKeyboardTracking(False)
+        self.chk.setChecked(True)
+        self.chk.setChecked(False)
+        self.assertFalse(self.field.keyboardTracking())
+
+    def test_a_pass_another_field_starts_takes_what_is_typed(self):
+        """A wheel over a second field leaves the first being typed in."""
+        other = QtWidgets.QDoubleSpinBox(self.window)
+        other.valueChanged.connect(self.preview.refresh)
+        self.chk.setChecked(True)
+        self.type_("0.2")
+        other.setValue(3)
+        self.assertEqual(self.ran, [1.5, 0.2])
+
+    def test_a_typed_number_stepped_runs_from_what_was_typed(self):
+        field = SpinBox(self.window)
+        field.setRange(0, 100)
+        field.valueChanged.connect(self.preview.refresh)
+        self.session.run = lambda: self.ran.append(field.value())
+        self.window.layout().addWidget(field)
+        field.show()
+        self.chk.setChecked(True)
+        field.setFocus()
+        field.selectAll()
+        QtTest.QTest.keyClicks(field, "5")
+        QtTest.QTest.keyClick(field, QtCore.Qt.Key_Up)
+        self.assertEqual(self.ran[-1], 6)
 
 
 class TestBinding(PreviewControllerCase):
@@ -482,6 +596,30 @@ class TestWindowHooks(PreviewControllerCase):
         app.processEvents()
         self.assertTrue(preview.is_enabled)
         self.assertEqual(self.calls().count("run"), 2)
+
+    def test_a_show_with_nothing_to_preview_says_nothing(self):
+        """The person opened a panel, and asked for no preview: with nothing it could
+        run on, Bridge opened under a message, over an error in the log."""
+        preview = self.make(enable_on_show=True)
+        for refusal in ("selection", "run"):
+            with self.subTest(refusal=refusal):
+                self.session.objects = [] if refusal == "selection" else ["a"]
+                self.session.fail = "run" if refusal == "run" else None
+                with self.assertNoErrors(preview.logger):
+                    self.window.show()
+                    app.processEvents()
+                self.assertEqual(self.messages, [])
+                self.assertFalse(preview.is_enabled or self.chk.isChecked())
+                self.chk.click()  # asked for: the reason is said
+                self.assertEqual(len(self.messages), 1)
+                self.messages.clear()
+                self.window.hide()
+
+    @contextlib.contextmanager
+    def assertNoErrors(self, logger):
+        with self.assertLogs(logger, level="INFO") as logged:
+            yield
+        self.assertEqual([r.levelname for r in logged.records], ["INFO"])
 
     def test_a_show_previews_nothing_by_default(self):
         preview = self.make()

@@ -259,7 +259,7 @@ class _KindFactoryInternal(object):
     def _build_float(spec, parent):
         w = DoubleSpinBox(parent)
         w.setButtonSymbols(QtWidgets.QAbstractSpinBox.NoButtons)
-        w.setDecimals(spec.decimals or 4)
+        w.setDecimals(4 if spec.decimals is None else spec.decimals)
         w.setMinimum(float(spec.minimum) if spec.minimum is not None else FLOAT_MIN)
         w.setMaximum(float(spec.maximum) if spec.maximum is not None else FLOAT_MAX)
         if spec.step is not None:
@@ -381,10 +381,8 @@ class _KindFactoryInternal(object):
         """A line edit that browses for one FILE, filtered by *spec.choices*.
 
         Registered as its own kind rather than folded into ``path`` behind a
-        flag because every panel that wanted a file field hand-rolled the row
-        instead (the Marmoset and Unity panels each carry a private
-        ``_build_model_row`` that is the same twenty lines with a different
-        filter), and a third copy is what this registry exists to prevent.
+        flag because every panel that wanted a file parameter hand-rolled the
+        row instead, which this registry exists to prevent.
 
         *spec.choices* carries the filter as glob patterns -- ``["*.fbx",
         "*.glb"]`` -- reusing the field the way the ``action`` kind does

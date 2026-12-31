@@ -17,18 +17,29 @@ The subsystem is six public modules under [`uitk/bridge/`](../../uitk/bridge/), 
 | [`formatters.py`](../../uitk/bridge/formatters.py) | `Formatters` — per-target-language value renderers (`python_literal`, `lua_literal`, `js_literal`, `cli_raw`) |
 | [`parameters.py`](../../uitk/bridge/parameters.py) | `Parameters` — helpers over a per-bridge `PARAMS` dict (`referenced_keys`, `defaults`, `render_context`) plus the shared specs (`scope_spec`, `carrier_spec`, `rig_mode_spec`); `ParamRegistry` — the base a bridge's registry subclasses so it declares only its `PARAMS` |
 | [`tooltip.py`](../../uitk/bridge/tooltip.py) | `Tooltip` — rich-text parameter tooltips + per-template description extraction |
-| [`slots.py`](../../uitk/bridge/slots.py) | `ParamPanelSlots` — the slot base class that assembles it all into a panel. The module is the facade (the contract, the init flow, bridge access, scope); the machinery lives in one private part per concept: [`_output_dir.py`](../../uitk/bridge/_output_dir.py), [`_param_rows.py`](../../uitk/bridge/_param_rows.py), [`_presets.py`](../../uitk/bridge/_presets.py), [`_template_combo.py`](../../uitk/bridge/_template_combo.py), [`_log_panel.py`](../../uitk/bridge/_log_panel.py), [`_header_menu.py`](../../uitk/bridge/_header_menu.py). Every hook below is overridable exactly as on one class |
+| [`slots.py`](../../uitk/bridge/slots.py) | `ParamPanelSlots` — the slot base class that assembles it all into a panel. The module is the facade (the contract, the init flow, bridge access, scope); the machinery lives in one private part per concept: [`_output_dir.py`](../../uitk/bridge/_output_dir.py), [`_param_rows.py`](../../uitk/bridge/_param_rows.py), [`_label_row.py`](../../uitk/bridge/_label_row.py), [`_presets.py`](../../uitk/bridge/_presets.py), [`_job_follow.py`](../../uitk/bridge/_job_follow.py), [`_template_combo.py`](../../uitk/bridge/_template_combo.py), [`_log_panel.py`](../../uitk/bridge/_log_panel.py), [`_header_menu.py`](../../uitk/bridge/_header_menu.py). Every hook below is overridable exactly as on one class |
 
 **The surface is class-only.** Each module exposes one class namespace; there are no flat function re-exports (`KindFactory.make_widget`, `Formatters.python_literal`, `Parameters.referenced_keys`, `Tooltip.format_param_tooltip`).
 
-### The panel `.ui` contract
+### The panel's window
 
-`ParamPanelSlots.__init__` resolves its panel via `self.sb.loaded_ui.<UI_NAME>` and injects rows into a fixed set of widgets the UI must provide (a `.ui` file or a widget tree registered with `sb.register_ui`). The five names are this base's convention, not a uitk-wide rule:
+The window comes with the class: registering the Slots class with a Switchboard registers its `UI_NAME`, and `ParamPanelSlots.build_ui` makes the window from the one layout every panel shares ([`param_panel.ui`](../../uitk/bridge/param_panel.ui)). A panel ships no `.ui`; it states what is its own as class attributes:
+
+| Attribute | Default | What it sets |
+|:---|:---|:---|
+| `UI_TITLE` | `UI_NAME` in capitals | The header's title |
+| `UI_DESCRIPTION` | none | What the panel does, for a list of panels (the UI Browser) |
+| `UI_WIDTH` | 320 | The narrowest the window gets; its height comes from its rows |
+| `RUN_LABEL`, `RUN_TOOLTIP` | "Run" | The Run button |
+| `TEMPLATE_TOOLTIP`, `LOG_TOOLTIP` | generic | The template picker's and the log's tooltips |
+| `LOG_MIN_HEIGHT` | 100 | The least height of the open log |
+
+`ParamPanelSlots.__init__` resolves the window via `self.sb.loaded_ui.<UI_NAME>` and injects rows into five widgets of it. A panel that needs a layout of its own ships `<UI_NAME>.ui`, which wins, with the same five names (this base's convention, not a uitk-wide rule):
 
 - `grp_process` — the group box whose layout receives the injected Output Dir row, "Parameters" group, and preset controls.
 - `cmb000` — the template combo (populated by the `cmb000_init` Switchboard hook).
 - `b000` — the send button; injected widgets are inserted above it, and the subclass implements the `b000` slot.
-- `txt000` — the log text browser (`anchorClicked` powers the `action://` links).
+- `txt000` — the log text browser (`anchorClicked` powers the `action://` links), in a [LogPane](widgets.md#logpane).
 - `header` — a uitk `Header`; the default `header_init` builds its Utilities menu.
 
 ### Subclass contract
@@ -71,7 +82,7 @@ Optional overrides:
 
 Init order in `__init__(switchboard)`: Output Dir row (if `REQUIRE_OUTPUT_DIR`) → parameter widgets → `action`-button wiring → preset controls → enablement-refresh wiring → log redirect + `anchorClicked` wiring → `STARTUP_INFO` → docs link (`DOCS_URL`). `cmb000_init` then populates the template combo (and builds its context menu) and fires the first `_on_template_changed`, which shows only the rows the template references, re-applies row enablement, re-points the preset dir (widget-state mode only), and logs the template's description.
 
-A concrete walk-through, from tentacle's DCC Bridge (`slots/tools/dcc_bridge.py`, the hand-off to the other DCC: the Blender Bridge in Maya, the Maya Bridge in Blender): `DccBridgeSlots` subclasses tentacle's `HostBridge` (a thin `ParamPanelSlots` subclass that reaches the host toolkit for the engine, the `SCOPE` resolution and the presets folder), sets `UI_NAME` / `LOG_TAG` / `REQUIRE_OUTPUT_DIR = False`, computes its help (`help_spec()`, naming the target app), names its engine (the host's bridge to the other app, `EnvUtils.foreign_scene_bridge()`: in Maya `mayatk.BlenderBridge`, whose `params_registry()` and `TEMPLATE_DIR` the base serves as `params_module` and `template_dir`), and implements `b000` — which collects the parameter values, resolves the export set from the shared `SCOPE` parameter via `scoped_objects()`, reads the active `(template, mode)` pair via `_selected_template_mode()`, asks how a rig travels when rig logic moves what is sent (`_with_rig_mode()`: the parameters with `RIG_MODE`, or `None` when the user cancels), and calls:
+A concrete walk-through, from tentacle's DCC Bridge (`slots/tools/dcc_bridge.py`, the hand-off to the other DCC: the Blender Bridge in Maya, the Maya Bridge in Blender): `DccBridgeSlots` subclasses tentacle's `HostBridge` (a thin `ParamPanelSlots` subclass that reaches the host toolkit for the engine, the `SCOPE` resolution and the presets folder), sets `UI_NAME` / `LOG_TAG` / `REQUIRE_OUTPUT_DIR = False`, computes its help (`help_spec()`, naming the target app), names its engine (the host's bridge to the other app, `ForeignSceneBridge` at the toolkit's root: in Maya `mayatk.BlenderBridge`, whose `params_registry()` and `TEMPLATE_DIR` the base serves as `params_module` and `template_dir`), and implements `b000` — which collects the parameter values, resolves the export set from the shared `SCOPE` parameter via `scoped_objects()`, reads the active `(template, mode)` pair via `_selected_template_mode()`, asks how a rig travels when rig logic moves what is sent (`_with_rig_mode()`: the parameters with `RIG_MODE`, or `None` when the user cancels), and calls:
 
 ```python
 # tentacle/slots/tools/dcc_bridge.py — b000 (abridged)
@@ -121,7 +132,7 @@ Registering a custom kind is one call — exactly how the built-ins register the
 |:---|:---|:---|:---|
 | `bool` | uitk `CheckBox` with a flipping "On"/"Off" text label | `bool` | `stateChanged` |
 | `int` | uitk `SpinBox` (`decimals=0` → `value()` returns `int`), no step buttons | `int` | `valueChanged` |
-| `float` | uitk `DoubleSpinBox`, `spec.decimals` or 4 decimals | `float` | `valueChanged` |
+| `float` | uitk `DoubleSpinBox`, `spec.decimals` (4 when it states none) | `float` | `valueChanged` |
 | `str` | `QLineEdit` | `str` | `textChanged` |
 | `choice` | `QComboBox` from `spec.choices` | the entry's *value* (`currentData` when present, else text) | `currentIndexChanged` |
 | `check_list` | checkable `QListWidget` from `spec.choices` (right-click → Check All / Uncheck All) | `list` of the checked entries' *values* | `checkedChanged` |
@@ -208,6 +219,10 @@ What every subclass gets for free from [`slots.py`](../../uitk/bridge/slots.py):
 
 Every parameter widget's change signal (via `KindFactory.connect_changed`) re-evaluates the combo's "modified" marker. The Reset button speaks uitk's shared reset grammar through [`ResetGesture`](../../uitk/managers/reset_gesture.py) over `_BridgeDefaults`: Click writes each widget's spec `default` (or the value saved over it) and abandons the active preset, Shift+Click saves the current values as the panel's defaults, Ctrl+Shift+Click forgets them. A live switch (`preset=False`) is outside all three.
 
+**A row of the panel's own** — `label_row(text)` builds a row as the parameter rows are built, its label in their column, for a field the registry does not hold (a Model File, a Project Name). The panel fills it (`add_line`, `add_button`, `add`) and inserts its `widget`.
+
+**A job in an open application** — for a panel whose Run queues a script in an application that stays open. The panel names the application (`JOB_APP = "Painter"`), starts `b000` with `if self._job_in_flight(): return None`, passes the engine `background=self._in_background` and an `on_queued` calling `self._queued(result, label)`, and returns `self._queued(result, label)`. The job is then followed off the UI thread, the footer saying it runs and how it ended; the engine supplies `follow(result)`, `conclude(task, job=)` and `cancel(result)`. `cancel_script` is the header menu's handler, `_on_job_ended()` the hook that runs after. An engine that answers another way calls `_follow_job(job, label, wait, conclude)` with a wait and an end of its own (extapps' Unity Scripts).
+
 **Log panel** — the bridge's logger is piped into `txt000` through the registered `TextEditLogHandler` widget (no-op when unavailable). `action://open?path=...` links in log output open the path in the OS file manager cross-platform — handled inside uitk so panels work as standalone apps. Node-based actions (select / reveal in the Outliner) go through dependency inversion: DCC packages register a handler via `ParamPanelSlots.register_log_link_handler` (mayatk and blendertk each register their `UiUtils.dispatch_log_link` from their `UiHandler.__init__`), so uitk never imports a DCC package; handlers are tried in registration order, and with none registered (standalone app) non-`open` links no-op. `STARTUP_INFO` on the bridge class, if declared, is logged once at panel load; so is the slot's `DOCS_URL` (as `"<DOCS_LABEL>: <url>"`), via `panel_log` so it still shows when the optional engine is missing. Plain `http(s)` anchors (that docs link, or any URL a bridge logs) open in the default browser through `TextEditLogHandler.route_links`, leaving `action://` to the dispatch above.
 
 **Header menu** — the default `header_init` builds a titled separator (`HEADER_MENU_TITLE`, default "Utilities"), one button per `HEADER_MENU_ITEMS` entry — `(label, objectName, tooltip, handler_method_name)` tuples, each handler resolved on the slot via `getattr` — and the rich-text help from `HELP_SPEC` (a keyword dict for the tooltip-mixin `fmt()`: `title` / `body` / `bullets` / `steps` / `rows` / `sections` / `notes`). The stock item set is Clear Log (backed by `clear_log`) — template actions live on the template combo's context menu, not the header. `open_templates_folder` / `refresh_templates` and the shared `reveal_folder` helper are provided for subclass menus to name. Subclasses customize by setting data (or the `header_menu_items()` / `help_spec()` hooks), not code; overriding `header_init` wholesale remains possible.
@@ -223,8 +238,7 @@ Every parameter widget's change signal (via `KindFactory.connect_changed`) re-ev
 1. **Transport** — subclass `pythontk.ScriptLaunchBridge` (declare a `ScriptLaunchSpec`: app discovery, template dir, launch argv), or any class exposing `.logger` and `.send(...)`.
 2. **Parameters module** — a `PARAMS` dict of `AttributeSpec`s and `class Parameters(ParamRegistry): PARAMS = PARAMS` (snippet above), setting `FORMATTER` when the template language is not Python.
 3. **Templates directory** — one script per template, `__KEY__` tokens for every exposed knob, header lines that say what it is (`# Mode:`, `# Output:`, `# Extension:`, `# Timeout:`, and `# Tool:` where it needs a tool of the transport's `TOOLS` table: `pythontk.ScriptDeclaration`), and a leading docstring / `--` comment block as its description.
-4. **`.ui` file** — provide `header`, `grp_process`, `cmb000`, `b000`, `txt000` (copy an existing bridge panel's layout).
-5. **Slots class** — subclass `ParamPanelSlots` (or a host-flavored base like tentacle's `HostBridge`) and fill in the contract:
+4. **Slots class** — subclass `ParamPanelSlots` (or a host-flavored base like tentacle's `HostBridge`), fill in the contract, and word [its window](#the-panels-window):
 
 ```python
 # Modeled on tentacle's slots/tools/dcc_bridge.py
@@ -232,6 +246,7 @@ class MyBridgeSlots(ParamPanelSlots):
     UI_NAME = "my_bridge"
     PRESETS_ROOT = Path("mytool/my_bridge")
     LOG_TAG = "my_bridge"
+    RUN_LABEL = "Send to MyApp"
 
     @property
     def params_module(self):
@@ -253,7 +268,7 @@ class MyBridgeSlots(ParamPanelSlots):
                          params=self.collect_param_values())
 ```
 
-6. **Custom widget kinds** (only if needed) — `KindFactory.register_kind("my_kind", KindHandler(...))` once at import time; every spec with `kind="my_kind"` then renders through it, in this bridge and every other registry consumer.
+5. **Custom widget kinds** (only if needed) — `KindFactory.register_kind("my_kind", KindHandler(...))` once at import time; every spec with `kind="my_kind"` then renders through it, in this bridge and every other registry consumer.
 
 ## Links
 

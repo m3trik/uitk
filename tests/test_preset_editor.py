@@ -872,14 +872,15 @@ class TreeMenuTest(_EditorCase):
         self.assertNotIn("Hide all", rows)
 
     def test_open_folder_opens_the_nodes_folder(self):
-        opened = []
-        with mock.patch.object(
-            QtGui.QDesktopServices,
-            "openUrl",
-            new=lambda url: opened.append(Path(url.toLocalFile())),
-        ):
+        folder = self.root / "mayatk" / "scene_exporter"
+        with mock.patch.object(ptk.FileUtils, "open_explorer", return_value=True) as opened:
             self.click(self.tree_menu("mayatk/scene_exporter"), "Open folder")
-        self.assertEqual(opened, [self.root / "mayatk" / "scene_exporter"])
+        opened.assert_called_once_with(str(folder), create_dir=True)
+
+    def test_a_folder_that_does_not_open_is_said(self):
+        with mock.patch.object(ptk.FileUtils, "open_explorer", return_value=False):
+            self.click(self.tree_menu("mayatk/scene_exporter"), "Open folder")
+        self.assertIn("could not be opened", self.editor.footer.statusText())
 
     def test_back_up_these_presets_covers_the_nodes_stores_only(self):
         self.click(self.tree_menu("blendertk"), "Back up these presets")

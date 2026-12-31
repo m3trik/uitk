@@ -14,7 +14,7 @@ a single DCC launch produced hundreds of warning lines. The same
 by-current-value logic also double-connected on a repeated ``True`` (slots
 fired twice per enter/leave).
 
-Fix: the setter tracks ``_mouse_over_connected`` and connects/disconnects
+Fix: the setter tracks ``_mouse_over_connections`` and connects/disconnects
 only on a real state change.
 """
 import unittest
@@ -72,10 +72,10 @@ class TestRegionMouseOverConnections(QtBaseTestCase):
         child = QtWidgets.QWidget(region)
         region.visible_on_mouse_over = True
         region.visible_on_mouse_over = True
-        self.assertTrue(region._mouse_over_connected)
+        self.assertTrue(region._mouse_over_connections)
 
         region.visible_on_mouse_over = False
-        self.assertFalse(region._mouse_over_connected)
+        self.assertFalse(region._mouse_over_connections)
         region.on_enter.emit()
         self.assertFalse(
             child.isVisible(),
@@ -95,6 +95,24 @@ class TestRegionMouseOverConnections(QtBaseTestCase):
         child.hide()
         region.on_enter.emit()
         self.assertFalse(child.isVisible(), "enter is inert after opt-out")
+
+
+class TestAChildRegion(QtBaseTestCase):
+    """As the marking menu holds them, so no native window is torn down."""
+
+    def test_enter_and_leave_do_nothing_once_it_is_turned_off(self):
+        """Maya's Qt kept both connections. Added: 2026-12-30"""
+        host = self.track_widget(QtWidgets.QWidget())
+        region = Region(host)
+        child = QtWidgets.QWidget(region)
+        region.visible_on_mouse_over = True
+        region.visible_on_mouse_over = False
+        child.hide()
+        region.on_enter.emit()
+        self.assertTrue(child.isHidden())
+        child.show()
+        region.on_leave.emit()
+        self.assertFalse(child.isHidden())
 
 
 if __name__ == "__main__":

@@ -2092,7 +2092,7 @@ class TestRunWhenReady(QtBaseTestCase):
 
     def _show_hiding_page_b(self, window):
         """Show *window*, its first-show wiring hiding page_b (a picker binding
-        its pages: the Mesh Converter's From)."""
+        its pages: the File Converter's From)."""
         page_b = window.centralWidget().findChild(QtWidgets.QLabel, "page_b")
         window.run_when_ready(lambda: page_b.setVisible(False))
         window.show()
@@ -2103,7 +2103,7 @@ class TestRunWhenReady(QtBaseTestCase):
         wiring leaves showing, not the content before it.
 
         Bug: a page hidden by the wiring left the window at the height of
-        both pages (the Mesh Converter opened stretched) until the footer's
+        both pages (the File Converter opened stretched) until the footer's
         grip was pressed.
         """
         from uitk.widgets.mainWindow import MainWindow

@@ -97,6 +97,8 @@ BRIDGE_EXPORTS = (
 
 SHORTCUT_EDITOR_EXPORTS = (
     "CollisionConflict",
+    "MacroEditorHost",
+    "MacroEditorMixin",
     "ManagerSwitchboardFacade",
     "RegistrySwitchboardFacade",
     "ShortcutEditor",

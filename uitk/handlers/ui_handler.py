@@ -125,7 +125,8 @@ class UiHandler(BaseHandler):
             discover_slots: If True, also scans for slots recursively (can be slow).
             recursive: Whether to scan directories recursively.
             log_level: Logging level.
-            source_tags: Optional tags to apply to UIs loaded from ui_root.
+            source_tags: Optional tags to apply to UIs loaded from ui_root, and to
+                       those the slot classes found in slot_root build themselves.
             **kwargs: Additional arguments.
         """
         super().__init__(switchboard=switchboard, log_level=log_level)
@@ -158,7 +159,9 @@ class UiHandler(BaseHandler):
             )
             if discover_slots and (slot_root or ui_root):
                 self.sb.register(
-                    slot_location=(slot_root or ui_root), recursive=self.recursive
+                    slot_location=(slot_root or ui_root),
+                    recursive=self.recursive,
+                    tags=source_tags,
                 )
 
         # 3. Wire visibility tracking for every UI as it loads — not
@@ -798,8 +801,9 @@ class UiHandler(BaseHandler):
         with the existing inherited-vs-file UX. Only file tags are
         editable; that's signaled by passing ``file_tags`` (vs ``None``).
         The description is the file's root ``accessibleDescription``. A UI
-        built in code (kind ``"ui_built"``) has no file: no file tags, no
-        description, and it is never built to find them.
+        built in code (kind ``"ui_built"``) has no file of its own: no file tags,
+        and the tags and description ``Switchboard.register_ui`` was given; it is
+        never built to find them.
         """
         ui_registry = getattr(self.sb.registry, "ui_registry", None)
         if ui_registry is None:
@@ -807,11 +811,13 @@ class UiHandler(BaseHandler):
         for name in self.sb.ui_names():
             filepath = ui_registry.get(filename=name, return_field="filepath")
             if not filepath:
+                built = self.sb._built_ui(name)
                 yield HandlerEntry(
                     name=name,
                     kind="ui_built",
                     handler=self,
-                    inherited_tags=frozenset(self._inherited_tags_for(name, None)),
+                    inherited_tags=built.tags | self._inherited_tags_for(name, None),
+                    description=built.description,
                 )
                 continue
             yield HandlerEntry(
@@ -1091,26 +1097,29 @@ class UiHandler(BaseHandler):
         """Python that launches UI *name* standalone. Optional contract method.
 
         Stands this handler up the way a fresh session would
-        (:meth:`bootstrap_code`), registers the UI's own ``.ui`` and slot class
-        when that bootstrap would not find them, then calls :meth:`launch`
+        (:meth:`bootstrap_code`), registers the UI's own ``.ui`` (if it has one)
+        and slot class when that bootstrap would not find them, then calls :meth:`launch`
         with *options* -- spelling out only those that differ from
         :attr:`LAUNCH_DEFAULTS`. Paths are spelled from their importable
         package, so the snippet follows a reinstall.
 
         Returns:
-            None when *name* is not a registered UI, or this handler's class
-            cannot be imported by name.
+            None when *name* is not a registered UI or only a builder this
+            session registered makes it, or when this handler's class cannot be
+            imported by name.
         """
         filepath = self.sb.registry.ui_registry.get(
             filename=name, return_field="filepath"
         )
         boot = self.bootstrap_code()
-        if not filepath or boot is None:
-            return None
-        imports, body, handler = boot
         slot_cls = self.sb.find_slots_class(
             self.sb.get_base_name(name), allow_sole_fallback=True
         )
+        # With no file, the Slots class must be what builds the window.
+        fresh = filepath or self.sb._widgets.brought_ui_name(slot_cls) == name
+        if not fresh or boot is None:
+            return None
+        imports, body, handler = boot
         try:
             slot_file = inspect.getfile(slot_cls) if slot_cls else None
         except (TypeError, OSError):
@@ -1133,8 +1142,9 @@ class UiHandler(BaseHandler):
                     slot_locations.append(([slot_import[0]], slot_import[1]))
                 elif slot_file:
                     slot_locations.append(self._path_code(slot_file))
+            ui_locations = [self._path_code(filepath)] if filepath else []
             reg_imports, reg_lines = self._register_code(
-                f"{handler}.sb", [self._path_code(filepath)], slot_locations
+                f"{handler}.sb", ui_locations, slot_locations
             )
             imports += reg_imports
             body += reg_lines

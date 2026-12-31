@@ -15,6 +15,7 @@ faithful, and unknown keys (knobs the panel doesn't surface) are ignored.
 """
 
 import json
+import re
 import shutil
 import tempfile
 import types
@@ -22,7 +23,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from conftest import BaseTestCase, setup_qt_application
+from conftest import BaseTestCase, QtBaseTestCase, QtWait, setup_qt_application
 
 # QApplication needed because the bridge/spec modules import qtpy at load.
 app = setup_qt_application()
@@ -1341,6 +1342,30 @@ class TestParamSupersessions(BaseTestCase):
         self.assertFalse(slot._param_widgets["VALUE"].isEnabled())
 
 
+class TestFloatPlaces(QtBaseTestCase):
+    """A float row's places: 0 is a number a spec may state, and none stated is 4."""
+
+    def _places(self, **stated):
+        spec = AttributeSpec(key="VALUE", kind="float", default=3.0, **stated)
+        return self.track_widget(KindFactory.make_widget(spec, None)).decimals()
+
+    def test_a_stated_zero_is_kept(self):
+        self.assertEqual(self._places(decimals=0), 0)
+        self.assertEqual(self._places(decimals=2), 2)
+        self.assertEqual(self._places(), 4)
+        self.assertEqual(self._places(decimals=None), 4)
+
+    def test_a_script_gets_the_places_the_row_shows(self):
+        def written(value, **stated):
+            spec = AttributeSpec(key="VALUE", kind="float", **stated)
+            return Formatters.python_literal(spec, value)
+
+        self.assertEqual(written(100.0, decimals=0), "100")
+        self.assertEqual(written(0.0, decimals=0), "0")
+        self.assertEqual(written(100.0, decimals=2), "100")
+        self.assertEqual(written(0.25), "0.25")
+
+
 class TestLiveParamTooltips(BaseTestCase):
     """``live_param_tooltips`` -- a row whose tooltip is recomputed on hover.
 
@@ -1608,6 +1633,30 @@ class TestOneLabelColumn(BaseTestCase):
     def test_short_labels_keep_the_floor(self):
         slot = _built_rows({"A": AttributeSpec(key="A", label="A", kind="int")})
         self.assertEqual(slot._param_labels["A"].minimumWidth(), 90)
+
+    def test_a_row_of_the_panels_own_is_built_as_the_parameter_rows_are(self):
+        """``label_row``: its label in the column, its field filling the rest,
+        its buttons after it."""
+        slot = _built_rows(self._specs())
+        pressed = []
+        row = slot.label_row("Model File:")
+        edit = row.add_line("(pick one)", "What it is.", "a.fbx")
+        button = row.add_button("...", lambda *_: pressed.append(1))
+
+        self.assertIs(row.widget.parent(), slot.ui.grp_process)
+        self.assertEqual(row.label.text(), "Model File:")
+        self.assertEqual(row.label.minimumWidth(), slot.LABEL_MIN_WIDTH)
+        layout = row.widget.layout()
+        from uitk.widgets._layout_items import _LayoutItems
+
+        self.assertEqual(_LayoutItems.widgets(layout), [row.label, edit, button])
+        self.assertEqual([layout.stretch(i) for i in range(3)], [0, 1, 0])
+        self.assertEqual(
+            (edit.text(), edit.placeholderText(), edit.toolTip()),
+            ("a.fbx", "(pick one)", "What it is."),
+        )
+        button.click()
+        self.assertEqual(pressed, [1])
 
 
 class _CustomStore:
@@ -2585,9 +2634,14 @@ class TestSharedSpecs(BaseTestCase):
         self.assertEqual(spec.key, RIG_MODE_PARAM)
         self.assertEqual(spec.kind, "choice")
         self.assertEqual([value for _label, value in spec.choices], list(RIG_MODES))
-        # auto leads: it is what an undecided request gets, and combos persist by INDEX.
-        self.assertEqual(spec.default, "auto")
-        self.assertEqual(Parameters.rig_mode_spec(default="rig").default, "rig")
+        # The first is what an undecided request gets.
+        self.assertEqual(spec.default, RIG_MODES[0])
+        self.assertEqual(Parameters.rig_mode_spec(default="bake").default, "bake")
+        # Every choice is worded, and no word is said of a mode there is not.
+        self.assertNotIn("Auto", spec.tooltip)
+        for label, value in spec.choices:
+            self.assertNotEqual(label, value)
+            self.assertIn(f"{label}:", spec.tooltip)
 
     def test_rig_mode_spec_is_distinct_per_caller_and_unsectioned(self):
         from uitk.bridge import Parameters
@@ -3346,6 +3400,168 @@ class TestBridgeSlotsFacade(BaseTestCase):
         with self.assertRaises(ValueError):
             ParamPanelSlots.__init__(slot, sb)
         self.assertNotIn("stale", slot._param_widgets)
+
+
+class _WindowPanelSlots(ParamPanelSlots):
+    """A panel of its own words over the shared layout: no ``.ui``."""
+
+    UI_NAME = "probe_scripts"
+    PRESETS_ROOT = Path("uitk_tests/probe_scripts")
+    TEMPLATE_MENU = False
+    template_dir = Path(__file__).parent
+    params_module = type("_Registry", (), {"PARAMS": PARAMS})
+
+    UI_WIDTH = 344
+    UI_DESCRIPTION = "Runs a probe."
+    RUN_LABEL = "Run in Probe"
+    RUN_TOOLTIP = "Run the chosen script."
+    TEMPLATE_TOOLTIP = "Pick a script."
+    LOG_TOOLTIP = "What the script said."
+    LOG_MIN_HEIGHT = 110
+
+    def make_bridge(self):
+        return None
+
+    def list_template_modes(self):
+        return [("first", ""), ("second", ""), ("third", "")]
+
+    def _relevant_param_keys(self):
+        return set(PARAMS)
+
+
+class TestPanelLayout(QtBaseTestCase):
+    """uitk ships the panel's one layout: a panel states its words and sizes on
+    its Slots class, and what the copy of the layout it had before saved comes
+    back in it (2026-12-23)."""
+
+    #: The hand-written log group of the layout each panel used to copy.
+    OLD_LOG = """
+       <widget class="CollapsableGroup" name="output_grp">
+        <property name="font"><font><bold>true</bold></font></property>
+        <property name="title"><string>• • •</string></property>
+        <property name="alignment"><set>Qt::AlignCenter</set></property>
+        <layout class="QVBoxLayout" name="outputLayout">
+         <property name="spacing"><number>1</number></property>
+         <property name="leftMargin"><number>0</number></property>
+         <property name="topMargin"><number>0</number></property>
+         <property name="rightMargin"><number>0</number></property>
+         <property name="bottomMargin"><number>0</number></property>
+         <item>
+          <widget class="QTextBrowser" name="txt000">
+           <property name="minimumSize"><size><width>0</width><height>110</height></size></property>
+           <property name="openLinks"><bool>false</bool></property>
+           <property name="openExternalLinks"><bool>false</bool></property>
+          </widget>
+         </item>
+        </layout>
+       </widget>"""
+
+    def _sb(self, **kwargs):
+        sb = Switchboard(slot_source=_WindowPanelSlots, **kwargs)
+        self.addCleanup(sb.deleteLater)
+        return sb
+
+    def _panel(self, sb):
+        ui = sb.loaded_ui.probe_scripts
+        self.addCleanup(ui.close)
+        ui.show()
+        QtWait.pump()
+        return ui
+
+    @staticmethod
+    def _names(ui):
+        return {
+            w.objectName(): type(w).__name__
+            for w in ui.findChildren(QtWidgets.QWidget)
+            if w.objectName() and not w.objectName().startswith("qt_")
+        }
+
+    def test_the_layout_holds_the_classes_words_and_sizes(self):
+        sb = self._sb()
+        self.assertEqual(sb.ui_names(), ["probe_scripts"])
+        ui = sb.loaded_ui.probe_scripts
+        self.assertEqual(ui.header.title(), "PROBE SCRIPTS")
+        self.assertEqual(ui.centralWidget().minimumWidth(), 344)
+        self.assertEqual(ui.b000.text(), "Run in Probe")
+        self.assertEqual(ui.b000.toolTip(), "Run the chosen script.")
+        self.assertEqual(ui.cmb000.toolTip(), "Pick a script.")
+        self.assertEqual(ui.txt000.toolTip(), "What the script said.")
+        self.assertEqual(ui.txt000.minimumHeight(), 110)
+        (entry,) = [e for e in sb.handlers.ui.entries() if e.name == "probe_scripts"]
+        self.assertEqual(entry.description, "Runs a probe.")
+
+    def test_a_title_of_its_own(self):
+        with mock.patch.object(_WindowPanelSlots, "UI_TITLE", "OTHER NAME"):
+            ui = self._sb().loaded_ui.probe_scripts
+        self.assertEqual(ui.header.title(), "OTHER NAME")
+        self.assertEqual(ui.objectName(), "probe_scripts")
+
+    def test_the_compiled_loader_builds_it_too(self):
+        folder = Path(tempfile.mkdtemp(prefix="compiled_panel_"))
+        self.addCleanup(shutil.rmtree, folder, ignore_errors=True)
+        copy = shutil.copy(ParamPanelSlots.UI_LAYOUT, folder)  # compiled beside itself
+        runtime = self._names(self._panel(self._sb()))
+        with mock.patch.object(_WindowPanelSlots, "UI_LAYOUT", Path(copy)):
+            ui = self._panel(self._sb(loader="compiled"))
+        self.assertTrue((folder / "param_panel_ui.py").is_file())
+        self.assertEqual(self._names(ui), runtime)
+        self.assertEqual(ui.txt000.toolTip(), "What the script said.")
+
+    def test_the_names_its_slots_and_saved_state_read(self):
+        """Every one is a published name: panels read them as ``ui.<name>`` and
+        their state is saved under them."""
+        names = self._names(self._panel(self._sb()))
+        self.assertLessEqual(
+            {
+                "central_widget": "QWidget",
+                "header": "Header",
+                "grp_process": "QGroupBox",
+                "cmb000": "ComboBox",
+                "b000": "PushButton",
+                "output_grp": "LogPane",
+                "txt000": "QTextBrowser",
+                "footer": "Footer",
+            }.items(),
+            names.items(),
+        )
+
+    def test_what_the_panels_own_layout_saved_restores_in_the_shared_one(self):
+        layout = ParamPanelSlots.UI_LAYOUT.read_text(encoding="utf-8")
+        pane = re.search(r'\n +<widget class="LogPane".*?</widget>', layout, re.S)
+        old = layout.replace(pane.group(0), self.OLD_LOG).replace(
+            "<class>LogPane</class>", "<class>CollapsableGroup</class>"
+        ).replace("uitk.widgets.log_pane", "uitk.widgets.collapsableGroup")
+        folder = Path(tempfile.mkdtemp(prefix="old_panel_"))
+        self.addCleanup(shutil.rmtree, folder, ignore_errors=True)
+        (folder / "probe_scripts.ui").write_text(old, encoding="utf-8")
+
+        before = self._panel(self._sb(ui_source=str(folder)))
+        self.assertEqual(type(before.output_grp).__name__, "CollapsableGroup")
+        slots = before.sb.get_slots_instance(before)
+        before.cmb000.setCurrentIndex(2)
+        slots._write_param("align_downscale", 7)
+        slots._write_param("depth_filter", "aggressive")
+        slots._preset_mgr.save("mine")
+        self.addCleanup(slots._preset_mgr.delete, "mine")
+        before.resize(before.width() + 90, before.height() + 70)
+        QtWait.pump()
+        before.output_grp.setChecked(False)
+        QtWait.pump()
+        size, names = before.size(), self._names(before)
+        before.close()
+        QtWait.pump()
+
+        after = self._panel(self._sb())
+        self.assertEqual(type(after.output_grp).__name__, "LogPane")
+        slots = after.sb.get_slots_instance(after)
+        self.assertEqual(after.cmb000.currentIndex(), 2)
+        self.assertEqual(slots._read_param("align_downscale"), 7)
+        self.assertEqual(slots._read_param("depth_filter"), "aggressive")
+        self.assertIn("mine", slots._preset_mgr.list())
+        self.assertFalse(after.output_grp.isChecked())
+        self.assertTrue(after.txt000.isHidden())
+        self.assertEqual(after.size(), size)
+        self.assertEqual(self._names(after).keys(), names.keys())
 
 
 if __name__ == "__main__":

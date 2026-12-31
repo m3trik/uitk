@@ -177,8 +177,10 @@ class TestExposure(WindowPanelTestCase):
         """A field named ``header`` must not replace the header."""
         panel = self._panel()
         header = panel.header
-        with self.assertLogs("uitk.widgets.windowPanel", level=logging.WARNING):
+        # The form owns the rule, and says which host refused.
+        with self.assertLogs("uitk.widgets.form_rows", level=logging.WARNING) as logs:
             panel.add("QCheckBox", setObjectName="header")
+        self.assertIn("WindowPanel.add: objectName 'header'", logs.output[0])
         self.assertIs(panel.header, header)
 
     def test_a_re_added_name_replaces_the_previous_widget(self):

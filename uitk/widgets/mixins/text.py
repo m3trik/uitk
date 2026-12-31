@@ -452,7 +452,7 @@ class RichText:
         return self._text(index)  # return standard widget text
 
     def _setText(self, text, index=0):
-        """Sets the text for the widget or widget item.
+        """A hook. Sets the text for the widget or widget item.
 
         Parameters:
                 item (str)(int): item text or item index

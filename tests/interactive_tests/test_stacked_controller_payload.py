@@ -187,6 +187,6 @@ if __name__ == "__main__":
     )
     result = unittest.TextTestRunner(verbosity=2).run(suite)
 
-    # Signal success/failure for the calling script
-    if not result.wasSuccessful():
+    # Signal success/failure for the calling script: a skipped test proved nothing
+    if not result.wasSuccessful() or result.skipped:
         sys.exit(1)

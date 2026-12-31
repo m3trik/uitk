@@ -23,6 +23,7 @@ class WindowHeight:
 
         WindowHeight.adjust_by(window, delta, baseline=before)  # keeps extra
         WindowHeight.fit_to_content(window)                     # snaps to fit
+        WindowHeight.fit_to_table(window)                       # ... to its rows
         WindowHeight.restore(window, height)                    # returns
 
     The difference between them is what happens to height the USER added by
@@ -271,6 +272,30 @@ class WindowHeight:
         # lock clears once the content is growable again).
         SizeGripMixin.sync_window_max_to_content(window)
         window.resize(window.width(), target)
+
+    @staticmethod
+    def fit_to_table(window: QtWidgets.QWidget) -> None:
+        """Snap *window*'s height to the rows of the table it holds.
+
+        For a window whose growable child is a table: a layout's hint says
+        nothing of how many rows it has. The height stops at 85 % of the
+        available screen height, past which the table scrolls. Width is
+        preserved. A window with no table, or one with no rows, takes its
+        ``adjustSize``.
+
+        Parameters:
+            window: The top-level window; its first ``QTableWidget`` is read.
+        """
+        table = window.findChild(QtWidgets.QTableWidget)
+        if table is None or table.rowCount() == 0:
+            window.adjustSize()
+            return
+        rows = sum(table.rowHeight(r) for r in range(table.rowCount()))
+        table_h = table.horizontalHeader().height() + 2 + rows  # 2: the border
+        around = window.height() - table.height()
+        screen = window.screen()
+        max_h = int(screen.availableGeometry().height() * 0.85) if screen else 800
+        window.resize(window.width(), min(table_h + around, max_h))
 
     @staticmethod
     def fit_host(widget, height: Optional[int] = None) -> None:

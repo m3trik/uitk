@@ -71,6 +71,41 @@ class Signals:
 
         return wrapper
 
+    @staticmethod
+    def rewire(owner, **handlers) -> None:
+        """Connect *owner*'s signals to *handlers*, each in place of the handler
+        the last ``rewire`` connected.
+
+        A widget outlives the slots instance that wired it (a reload builds a new
+        one on the same widget), so an ``*_init`` wires by hand on every call and
+        what the dead instance left is dropped. The last connection is remembered
+        on *owner* and dropped by the handle ``connect`` returned: a blanket
+        ``disconnect()`` would take the widget's own connections with it, and by
+        handler Maya's Qt (PySide 6.5) often refuses a method, leaving both to
+        answer. A function is dropped by itself first: by the handle alone that Qt
+        keeps it, and with it the dead instance a lambda closes over.
+
+        Parameters:
+            owner (QObject): What emits: a widget, a delegate, a timer.
+            **handlers: ``signal name=handler``. A signal *owner* lacks is skipped.
+
+        Example:
+            Signals.rewire(table, itemChanged=self._edited, itemSelectionChanged=self._picked)
+        """
+        wired = owner.__dict__.setdefault("_rewired", {})
+        for name, handler in handlers.items():
+            signal = getattr(owner, name, None)
+            if signal is None:
+                continue
+            if name in wired:
+                connection, function = wired[name]
+                if function is not None:
+                    with contextlib.suppress(TypeError, RuntimeError, SystemError):
+                        signal.disconnect(function)
+                QtCore.QObject.disconnect(connection)
+            function = None if inspect.ismethod(handler) else handler
+            wired[name] = signal.connect(handler), function
+
 
 class Cancelable:
     """Decorator: enable cooperative cancel + warning dialog for a heavy slot.

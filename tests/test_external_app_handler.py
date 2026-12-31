@@ -1254,6 +1254,25 @@ class TestInProcessShowOptOut(unittest.TestCase):
             "show=False must return a non-visible widget.",
         )
 
+    def test_show_false_leaves_an_app_on_screen_where_it_is(self):
+        """A host's own show may put the app under another window (the marking menu's: the DCC's), and
+        asking for the app again took it from there, which hid it under the person's hand."""
+        from qtpy import QtWidgets
+
+        sb = self._set_up()
+        h = sb.handlers.external_app
+        h.register("so", module="fake_external_app_show_optout", entry="FakeUI", mode="in_process")
+        host = QtWidgets.QMainWindow()
+        self.addCleanup(host.deleteLater)
+        with patch.object(ExternalAppHandler, "_is_importable", return_value=True), patch.object(
+            sb, "parent", return_value=QtWidgets.QWidget()
+        ):
+            widget = h.launch("so", show=False)
+            widget.setParent(host, widget.windowFlags())
+            widget.show()
+            self.assertIs(h.launch("so", show=False), widget)
+        self.assertEqual((widget.isVisible(), widget.parent()), (True, host))
+
     def test_show_false_still_wires_visibility_filter(self):
         """Even without showing, the visibility forwarder must be
         installed so the eventual show (via marking_menu or otherwise)

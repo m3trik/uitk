@@ -60,6 +60,17 @@ class TestValueOption(QtBaseTestCase):
         self.assertEqual(calls, [123])  # exactly one, no echo storm
         self.assertEqual(field.value(), 123)
 
+    def test_a_widget_it_has_left_no_longer_moves_the_field(self):
+        """Maya's Qt kept the connection to the widget before. Added: 2026-12-30"""
+        first, opt, field = self._wrapped_slider(val=90)
+        second = self.track_widget(Slider())
+        second.setRange(0, 360)
+        opt.set_wrapped_widget(second)
+        first.setValue(45)
+        self.assertEqual(field.value(), second.value())
+        second.setValue(200)
+        self.assertEqual(field.value(), 200)
+
     def test_inherits_int_decimals_from_slider(self):
         # A QSlider is integer — the field must read back ints, not 90.000.
         sld, opt, field = self._wrapped_slider(val=90)

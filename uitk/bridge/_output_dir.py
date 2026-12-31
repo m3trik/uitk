@@ -13,7 +13,9 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Dict, Optional, Tuple
 
-from qtpy import QtCore, QtWidgets
+from qtpy import QtWidgets
+
+from uitk.bridge._label_row import _LabelRow
 
 if TYPE_CHECKING:  # annotation only; the facade imports this module
     from uitk.bridge.slots import ParamPanelSlots
@@ -93,40 +95,23 @@ class _OutputDirRow(object):
         — leaving the field right-shifted instead of filling the row.
         """
         panel = self._panel
-        layout = panel.ui.grp_process.layout()
-
-        row = QtWidgets.QWidget(panel.ui.grp_process)
-        hbox = QtWidgets.QHBoxLayout(row)
-        hbox.setContentsMargins(0, 0, 0, 0)
-        hbox.setSpacing(2)
-
-        label = QtWidgets.QLabel(panel.OUTPUT_DIR_LABEL, row)
-        label.setMinimumWidth(panel.LABEL_MIN_WIDTH)
-        label.setAlignment(QtCore.Qt.AlignRight | QtCore.Qt.AlignVCenter)
-        self.label = label  # joins the label column (_ParamRows.fit_label_column)
-
-        edit = QtWidgets.QLineEdit(row)
+        row = _LabelRow(panel, panel.OUTPUT_DIR_LABEL)
+        self.label = row.label  # joins the label column (_ParamRows.fit_label_column)
+        edit = row.add_line(panel.OUTPUT_DIR_PLACEHOLDER, panel.OUTPUT_DIR_TOOLTIP)
         edit.setObjectName(f"{panel.LOG_TAG}_output_dir")
-        edit.setPlaceholderText(panel.OUTPUT_DIR_PLACEHOLDER)
-        edit.setMinimumHeight(19)
-        edit.setMaximumHeight(19)
-        edit.setToolTip(panel.OUTPUT_DIR_TOOLTIP)
         # Set before the row is registered: ``register_widget`` only defaults
         # ``restore_state`` to True when the attribute is ABSENT, so this is what
         # decides whether the field is saved/restored across sessions at all.
         edit.restore_state = panel.OUTPUT_DIR_PERSISTS
         self.edit = edit
 
-        hbox.addWidget(label)
-        hbox.addWidget(edit, 1)
-
         # Wrap after the edit is in the layout: the option box replaces it in
         # place (keeping the stretch) instead of leaving a stale top-level geom.
         panel._configure_output_dir_options(edit)
 
-        insert_at = layout.indexOf(panel.ui.cmb000) + 1
-        layout.insertWidget(insert_at, row)
-        self.row = row
+        layout = panel.ui.grp_process.layout()
+        layout.insertWidget(layout.indexOf(panel.ui.cmb000) + 1, row.widget)
+        self.row = row.widget
 
     # ------------------ Output Dir option-box buttons -----------------
 

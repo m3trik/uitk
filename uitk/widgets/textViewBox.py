@@ -31,6 +31,7 @@ import re
 from qtpy import QtCore, QtGui, QtWidgets
 import pythontk as ptk
 
+from uitk.widgets._monospace_font import _MonospaceFont
 from uitk.widgets.windowPanel import WindowPanel
 from uitk.widgets.mixins.text import RichTextFormatter
 from uitk.widgets.mixins.shortcut_guard import ShortcutGuardMixin
@@ -210,7 +211,7 @@ class TextViewBox(WindowPanel):
         self.text_edit.setOpenExternalLinks(False)
         self.text_edit.anchorClicked.connect(self._on_anchor_clicked)
         if monospace:
-            self.text_edit.setFont(self._monospace_font())
+            self.text_edit.setFont(_MonospaceFont.get())
         if not word_wrap:
             self.text_edit.setLineWrapMode(QtWidgets.QTextEdit.NoWrap)
         self.body_layout.addWidget(self.text_edit, 1)
@@ -250,17 +251,6 @@ class TextViewBox(WindowPanel):
         for.
         """
         return
-
-    @staticmethod
-    def _monospace_font() -> QtGui.QFont:
-        for family in ("Consolas", "Courier New", "Monospace"):
-            font = QtGui.QFont(family)
-            font.setStyleHint(QtGui.QFont.Monospace)
-            if font.exactMatch() or family == "Monospace":
-                return font
-        fallback = QtGui.QFont()
-        fallback.setStyleHint(QtGui.QFont.Monospace)
-        return fallback
 
     def _on_anchor_clicked(self, url: QtCore.QUrl) -> None:
         """Offer a clicked anchor to :attr:`link_handler`, else the OS shell.

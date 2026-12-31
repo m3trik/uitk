@@ -614,7 +614,7 @@ class _Shortcuts:
         # the loaded UI uses (see ``Switchboard.add_ui`` /
         # ``_host_namespaced_branch``), so a binding persisted while the UI was
         # open is reflected here without rebuilding.
-        settings = self._sb.settings.branch(self.host_namespaced_branch(ui_name))
+        settings = self._sb.ui_settings(ui_name)
         return self._build_shortcut_entries(
             slots_cls.__name__,
             slot_method_names,
@@ -623,7 +623,8 @@ class _Shortcuts:
         )
 
     def _ui_widget_names(self, ui_name: str) -> set:
-        """Widget objectNames declared in a UI's ``.ui`` file (no instantiation).
+        """Widget objectNames declared in a UI's ``.ui`` file, or in the layout a
+        UI built in code starts from (no instantiation).
 
         Mirrors what :meth:`get_shortcut_registry` reads from a live tree via
         ``findChildren(QWidget)``: every ``<widget>`` name except the top-level
@@ -638,6 +639,9 @@ class _Shortcuts:
             if actual
             else None
         )
+        if actual and not filepath:
+            built = self._sb._built_ui(actual)
+            filepath = built and built.layout
         if not filepath:
             return set()
         try:

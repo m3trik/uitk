@@ -208,6 +208,7 @@ class AttributesMixin:
             set_alignment (str): Set the alignment using a string value. ie. 'AlignVCenter'
             set_button_symbols (str): Set button symbols using a string value. ex. ie. 'PlusMinus'
             set_row_label (str): Prefix text shown beside this widget when it is embedded as a WidgetComboBox popup row. Ignored by every other host.
+            set_tinted (bool): Tint a label or button apart from its neighbors: its style's own background, moved toward its text by the theme's TINT_OFFSET.
             set_limits (tuple): Set the min, max, step, and decimal value using a string value. ex. (0.01, 10, 1, 2)
             setCheckState (int): Set a tri-state checkbox state using an integer value. 0(unchecked), 1(partially checked), 2(checked).
             block_signals_on_restore (bool): If True, widget signals will be blocked during state restoration. Default is False (signals fire).
@@ -269,6 +270,14 @@ class AttributesMixin:
             # the option-box wrap / Menu item-model divergence).
             elif attr == "set_row_label":
                 w.setProperty("rowLabel", str(value))
+
+            # The theme draws it (style.qss, `[tinted="true"]`); a property set
+            # after a widget's first polish matches only once polished again.
+            elif attr == "set_tinted":
+                w.setProperty("tinted", bool(value))
+                style = QtWidgets.QWidget.style(w)
+                style.unpolish(w)
+                style.polish(w)
 
             # presets
             elif attr == "set_limits":

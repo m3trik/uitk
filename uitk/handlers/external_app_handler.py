@@ -1394,6 +1394,9 @@ class ExternalAppHandler(BaseHandler):
         only treats a child as a top-level window when that flag is set;
         without it, the app would dock as an inline child of the host.
 
+        An app on screen stays under the window its show put it under (the
+        marking menu's is the DCC's own): re-parenting a window hides it.
+
         Also installs a visibility-tracking event filter on the widget
         (idempotent) so the row-state refresh signal fires when the user
         hides the app by any path — its own header X, ALT+F4, a
@@ -1405,7 +1408,7 @@ class ExternalAppHandler(BaseHandler):
             from qtpy import QtCore as _QtCore
 
             host_parent = self.sb.parent() if hasattr(self.sb, "parent") else None
-            if host_parent is not None and widget.parent() is not host_parent:
+            if host_parent is not None and widget.parent() is not host_parent and not widget.isVisible():
                 widget.setParent(host_parent, widget.windowFlags() | _QtCore.Qt.Window)
             if name is not None:
                 self._wire_widget_visibility(widget, name)

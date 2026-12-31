@@ -118,7 +118,7 @@ class TestDesignerCatalog(unittest.TestCase):
 
     def test_leaf_widgets_are_not_containers(self):
         """A button that accepted child widgets would be a Designer trap."""
-        for name in ("PushButton", "CheckBox", "LineEdit"):
+        for name in ("PushButton", "CheckBox", "LineEdit", "LogPane"):
             with self.subTest(widget=name):
                 self.assertFalse(self.by_name[name].container)
 
@@ -290,6 +290,16 @@ class TestDesignerInstantiation(QtBaseTestCase):
             "CollapsableGroup": ("restoreState",),
             "ComboBox": ("currentTextPrefix", "currentTextSuffix"),
             "ExpandableList": ("expandPosition", "fixedItemHeight"),
+            "SpinBox": ("compact",),
+            "DoubleSpinBox": ("compact",),
+            "TransformSpinBox": ("channel", "compact"),
+            "LogPane": (
+                "outputName",
+                "outputMinimumHeight",
+                "outputScrollBar",
+                "outputYields",
+                "restoreState",
+            ),
         }
         by_name = {w.name: w for w in self.catalog}
         for name, properties in expected.items():
@@ -354,6 +364,13 @@ class TestDesignerInstantiation(QtBaseTestCase):
             ("CollapsableGroup", "restoreState", False),
             ("ComboBox", "currentTextPrefix", "Target: "),
             ("ExpandableList", "expandPosition", "left"),
+            ("SpinBox", "compact", True),
+            ("DoubleSpinBox", "compact", True),
+            ("TransformSpinBox", "channel", "Scale Z"),
+            ("LogPane", "outputName", "txt000"),
+            ("LogPane", "outputMinimumHeight", 140),
+            ("LogPane", "outputScrollBar", False),
+            ("LogPane", "outputYields", True),
         ]
         by_name = {w.name: w for w in self.catalog}
         for name, prop, value in cases:
@@ -388,6 +405,16 @@ class TestUiRoundTrip(QtBaseTestCase):
         "Region": {"visibleOnMouseOver": ("bool", "true")},
         "ExpandableList": {"expandPosition": ("string", "left")},
         "ColorSwatch": {"keepSquare": ("bool", "true")},
+        "TransformSpinBox": {
+            "channel": ("string", "Scale Z"),
+            "compact": ("bool", "false"),
+        },
+        "LogPane": {
+            "outputName": ("string", "txt000"),
+            "outputMinimumHeight": ("number", "140"),
+            "outputScrollBar": ("bool", "false"),
+            "outputYields": ("bool", "true"),
+        },
     }
 
     EXPECTED = {
@@ -403,6 +430,13 @@ class TestUiRoundTrip(QtBaseTestCase):
         "Region": {"visibleOnMouseOver": True},
         "ExpandableList": {"expandPosition": "left"},
         "ColorSwatch": {"keepSquare": True},
+        "TransformSpinBox": {"channel": "Scale Z", "compact": False},
+        "LogPane": {
+            "outputName": "txt000",
+            "outputMinimumHeight": 140,
+            "outputScrollBar": False,
+            "outputYields": True,
+        },
     }
 
     @classmethod

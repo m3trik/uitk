@@ -26,7 +26,7 @@ from conftest import (
 # Ensure QApplication exists before importing Qt widgets
 app = setup_qt_application()
 
-from qtpy import QtCore, QtGui, QtWidgets
+from qtpy import QtCore, QtGui, QtTest, QtWidgets
 
 
 # =============================================================================
@@ -375,6 +375,70 @@ class TestSpinBoxStepByGridSnapping(QtBaseTestCase):
 # =============================================================================
 # Large/Small Step Modifier Tests
 # =============================================================================
+
+
+class TestSteppedWhileTyped(QtBaseTestCase):
+    """A step counts from the number typed in the field, whether or not the field tells
+    of each key (``keyboardTracking``; a live preview turns it off): the number a person
+    reads is the one they step."""
+
+    WHEEL = QtCore.Qt.ControlModifier
+
+    def _typed(self, cls, text, tracking, value=1, top=100):
+        """A field holding *value* with *text* typed over it, not entered."""
+        field = self.track_widget(cls())
+        field.setRange(0, top)
+        field.setDecimals(0)
+        field.setValue(value)
+        field.setKeyboardTracking(tracking)
+        field.show()
+        field.setFocus()
+        field.selectAll()
+        QtTest.QTest.keyClicks(field, text)
+        return field
+
+    def _wheel(self, field):
+        at = QtCore.QPointF(field.rect().center())
+        event = QtGui.QWheelEvent(
+            at, field.mapToGlobal(at), QtCore.QPoint(), QtCore.QPoint(0, 120),
+            QtCore.Qt.NoButton, self.WHEEL, QtCore.Qt.NoScrollPhase, False,
+        )
+        QtWidgets.QApplication.sendEvent(field, event)
+
+    def _each(self):
+        from uitk.widgets.doubleSpinBox import DoubleSpinBox
+        from uitk.widgets.spinBox import SpinBox
+
+        for cls in (SpinBox, DoubleSpinBox):
+            for tracking in (True, False):
+                yield cls, tracking
+
+    def test_a_key_steps_the_typed_number(self):
+        for cls, tracking in self._each():
+            with self.subTest(cls=cls.__name__, tracking=tracking):
+                field = self._typed(cls, "5", tracking)
+                QtTest.QTest.keyClick(field, QtCore.Qt.Key_Up)
+                self.assertEqual(field.value(), 6)
+
+    def test_a_modified_wheel_steps_the_typed_number(self):
+        for cls, tracking in self._each():
+            with self.subTest(cls=cls.__name__, tracking=tracking):
+                field = self._typed(cls, "5", tracking)
+                self._wheel(field)
+                self.assertEqual(field.value(), 15)
+
+    def test_the_bound_is_the_typed_numbers(self):
+        """The field stood at its top, where no step up is allowed; 5 is typed over it."""
+        for cls, tracking in self._each():
+            for step, stepped in ((self._wheel, 15), (self._up, 6)):
+                with self.subTest(cls=cls.__name__, tracking=tracking, stepped=stepped):
+                    field = self._typed(cls, "5", tracking, value=100)
+                    step(field)
+                    self.assertEqual(field.value(), stepped)
+
+    @staticmethod
+    def _up(field):
+        QtTest.QTest.keyClick(field, QtCore.Qt.Key_Up)
 
 
 class TestSpinBoxModifierSteps(QtBaseTestCase):
@@ -990,6 +1054,127 @@ class TestSpinBoxTextColor(QtBaseTestCase):
         sb.set_text_color(None)
         self.assertIsNone(sb.text_color())
         self.assertEqual(sb.styleSheet(), "")
+
+
+class TestSpinBoxTellsAnInt(QtBaseTestCase):
+    """``valueChanged`` hands on what ``value()`` answers: an int at 0 decimals, where
+    Qt's own hands a float. A host's integer attribute refuses ``13.0``."""
+
+    def _field(self, **kwargs):
+        from uitk.widgets.spinBox import SpinBox
+
+        field = self.track_widget(SpinBox(**kwargs))
+        told = []
+        field.valueChanged.connect(told.append)
+        return field, told
+
+    def test_an_int_at_no_decimals_and_a_float_with_them(self):
+        field, told = self._field()
+        field.setValue(13)
+        field.setProperty("value", 7.0)  # as a form sets it, past Python
+        self.assertEqual([(int, 13), (int, 7)], [(type(v), v) for v in told])
+
+        field, told = self._field(setDecimals=1)
+        field.setValue(13)
+        self.assertEqual([(float, 13.0)], [(type(v), v) for v in told])
+
+    def test_it_is_told_when_qts_is(self):
+        """Once per change, not for the value it has, not while signals are blocked."""
+        field, told = self._field()
+        field.setValue(5)
+        field.setValue(5)
+        field.blockSignals(True)
+        field.setValue(6)
+        field.blockSignals(False)
+        self.assertEqual(told, [5])
+
+        field.setKeyboardTracking(False)
+        field.show()
+        field.setFocus()
+        field.selectAll()
+        QtTest.QTest.keyClicks(field, "42")
+        self.assertEqual(told, [5])
+        QtTest.QTest.keyClick(field, QtCore.Qt.Key_Return)
+        self.assertEqual(told, [5, 42])
+
+    def test_it_reaches_another_widgets_setter_and_lets_go(self):
+        field, told = self._field()
+        slider = self.track_widget(QtWidgets.QSlider())
+        field.valueChanged.connect(slider.setValue)
+        field.setValue(9)
+        self.assertEqual(slider.value(), 9)
+        field.valueChanged.disconnect(slider.setValue)
+        field.setValue(10)
+        self.assertEqual((slider.value(), told), (9, [9, 10]))
+
+
+class TestCompactField(QtBaseTestCase):
+    """``compact`` (CompactFieldMixin), the look of a panel's row, on both spin boxes."""
+
+    def setUp(self):
+        super().setUp()
+        from uitk.widgets.doubleSpinBox import DoubleSpinBox
+        from uitk.widgets.spinBox import SpinBox
+
+        self.classes = (SpinBox, DoubleSpinBox)
+
+    @staticmethod
+    def _look(field):
+        return field.minimumHeight(), field.maximumHeight(), field.buttonSymbols()
+
+    def test_it_is_one_row_high_with_no_arrows_until_turned_off(self):
+        for cls in self.classes:
+            with self.subTest(cls=cls.__name__):
+                field = self.track_widget(cls())
+                plain = self._look(field)
+                self.assertFalse(field.property("compact"))
+                field.setCompact(True)
+                self.assertTrue(field.property("compact"))
+                no_arrows = QtWidgets.QAbstractSpinBox.NoButtons
+                self.assertEqual(self._look(field), (19, 19, no_arrows))
+                field.setCompact(False)
+                self.assertFalse(field.property("compact"))
+                self.assertEqual(self._look(field), plain)
+
+    def test_turned_off_it_gives_back_what_the_box_had(self):
+        for cls in self.classes:
+            with self.subTest(cls=cls.__name__):
+                field = self.track_widget(cls())
+                field.setMinimumHeight(24)
+                field.setMaximumHeight(30)
+                field.setButtonSymbols(QtWidgets.QAbstractSpinBox.PlusMinus)
+                stated = self._look(field)
+                field.setCompact(False)
+                self.assertEqual(self._look(field), stated, "it was never on")
+                field.setCompact(True)
+                field.setCompact(True)
+                field.setCompact(False)
+                self.assertEqual(self._look(field), stated)
+
+    def test_turned_off_it_leaves_what_was_set_meanwhile(self):
+        """A form states the heights before ``compact``, on a class that is so by
+        itself."""
+        from uitk.widgets.transform_spin_box import TransformSpinBox
+
+        field = self.track_widget(TransformSpinBox())
+        field.setMinimumHeight(24)
+        field.setMaximumHeight(30)
+        field.setCompact(False)
+        arrows = QtWidgets.QAbstractSpinBox.UpDownArrows
+        self.assertEqual(self._look(field), (24, 30, arrows))
+
+    def test_it_leaves_the_width_and_the_number_alone(self):
+        for cls in self.classes:
+            with self.subTest(cls=cls.__name__):
+                field = self.track_widget(cls())
+                field.setMinimumWidth(40)
+                field.setMaximumWidth(60)
+                numbers = field.decimals(), field.minimum(), field.maximum()
+                field.setCompact(True)
+                self.assertEqual((field.minimumWidth(), field.maximumWidth()), (40, 60))
+                self.assertEqual(
+                    (field.decimals(), field.minimum(), field.maximum()), numbers
+                )
 
 
 if __name__ == "__main__":

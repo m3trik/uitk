@@ -38,7 +38,7 @@ import importlib.util
 from pathlib import Path
 from urllib.parse import parse_qs
 
-from qtpy import QtWidgets, QtCore, QtGui
+from qtpy import QtWidgets, QtCore
 from qtpy.QtCore import Qt
 
 import pythontk as ptk
@@ -148,8 +148,8 @@ class ExampleSlots(ptk.LoggingMixin):
             path = params.get("path", "")
             if path and os.path.exists(path):
                 folder = path if os.path.isdir(path) else os.path.dirname(path)
-                QtGui.QDesktopServices.openUrl(QtCore.QUrl.fromLocalFile(folder))
-                self.logger.success(f"Revealed in file explorer: <code>{html.escape(path)}</code>")
+                if ptk.FileUtils.open_explorer(folder, logger=self.logger):
+                    self.logger.success(f"Revealed in file explorer: <code>{html.escape(path)}</code>")
             else:
                 self.logger.warning(f"Path not found: {html.escape(path)}")
         elif action == "copy":
@@ -551,8 +551,8 @@ class ExampleSlots(ptk.LoggingMixin):
             self.logger.warning("No source file for selection.")
             return
         folder = path if os.path.isdir(path) else os.path.dirname(path)
-        QtGui.QDesktopServices.openUrl(QtCore.QUrl.fromLocalFile(folder))
-        self.logger.success(f"Opened: <code>{html.escape(folder)}</code>")
+        if ptk.FileUtils.open_explorer(folder, logger=self.logger):
+            self.logger.success(f"Opened: <code>{html.escape(folder)}</code>")
 
     def _selected_source_path(self) -> str | None:
         obj = self._selected_obj

@@ -95,20 +95,19 @@ class Region(QtWidgets.QWidget, AttributesMixin, ConvertMixin):
         # disconnect never-connected signals on the initial False (PySide2
         # raises RuntimeError; PySide6 6.10 instead emits a libpyside
         # RuntimeWarning per call — hundreds per session, two per Region).
-        connected = getattr(self, "_mouse_over_connected", False)
+        # Dropped by handle: by method, Maya's Qt (PySide 6.5) often refuses.
+        connected = getattr(self, "_mouse_over_connections", ())
         if value:
             self.hide_top_level_children()
             if not connected:
-                self.on_enter.connect(self.show_top_level_children)
-                self.on_leave.connect(self.hide_top_level_children)
-                self._mouse_over_connected = True
+                self._mouse_over_connections = (
+                    self.on_enter.connect(self.show_top_level_children),
+                    self.on_leave.connect(self.hide_top_level_children),
+                )
         elif connected:
-            try:
-                self.on_enter.disconnect(self.show_top_level_children)
-                self.on_leave.disconnect(self.hide_top_level_children)
-            except RuntimeError:
-                pass
-            self._mouse_over_connected = False
+            for connection in connected:
+                QtCore.QObject.disconnect(connection)
+            self._mouse_over_connections = ()
         self._visible_on_mouse_over = value
 
     def setVisibleOnMouseOver(self, value: bool) -> None:

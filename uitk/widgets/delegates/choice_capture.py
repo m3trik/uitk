@@ -32,17 +32,15 @@ from typing import Iterable, List
 
 from qtpy import QtCore, QtWidgets
 
+from uitk.widgets.delegates._cell_capture import _CellCaptureDelegate
 from uitk.widgets.delegates.row_selection import RowSelectionBorderDelegate
 
 
-class ChoiceCaptureDelegate(QtWidgets.QStyledItemDelegate):
+class ChoiceCaptureDelegate(_CellCaptureDelegate):
     """Item delegate that edits a cell via an in-cell dropdown.
 
-    Emits ``captured(row, col, value)`` when the user commits a choice.
-    The emit is deferred one event-loop tick so a slot may safely rebuild
-    the view (e.g. ``setRowCount(0)``) without the editor being torn down
-    mid-commit — identical to
-    :class:`uitk.widgets.delegates.shortcut_capture.ShortcutCaptureDelegate`.
+    Emits ``captured(row, col, value)`` when the user commits a choice,
+    one event-loop tick later: a slot may rebuild the view.
 
     Args:
         parent: Owning object (typically the view).
@@ -50,8 +48,6 @@ class ChoiceCaptureDelegate(QtWidgets.QStyledItemDelegate):
         editable: When ``True`` (default) the user may also type a value
             not present in ``choices`` (the combo is editable).
     """
-
-    captured = QtCore.Signal(int, int, str)
 
     #: How often, and how long, the list waits for the opening click's button
     #: to come up (a host may never report a release: the list then stays shut
@@ -105,10 +101,6 @@ class ChoiceCaptureDelegate(QtWidgets.QStyledItemDelegate):
             return
         editor.showPopup()
 
-    def _commit(self, editor):
-        self.commitData.emit(editor)
-        self.closeEditor.emit(editor, QtWidgets.QAbstractItemDelegate.NoHint)
-
     def setEditorData(self, editor, index):
         value = index.data() or ""
         # Honor a stored value that isn't one of the canonical choices
@@ -122,12 +114,7 @@ class ChoiceCaptureDelegate(QtWidgets.QStyledItemDelegate):
     def setModelData(self, editor, model, index):
         value = editor.currentText().strip()
         model.setData(index, value, QtCore.Qt.DisplayRole)
-        # Defer one event-loop tick (2-arg singleShot — supported on every
-        # Qt binding incl. Maya's bundled PySide6) so the emit lands at top
-        # level: a capture slot may rebuild the view (setRowCount(0)) without
-        # the editor being torn down mid-commit.
-        row, col = index.row(), index.column()
-        QtCore.QTimer.singleShot(0, lambda: self.captured.emit(row, col, value))
+        self._emit_captured(index, value)
 
     @staticmethod
     def install_choice_capture(
@@ -176,17 +163,7 @@ class ChoiceCaptureDelegate(QtWidgets.QStyledItemDelegate):
             BorderedChoiceCaptureDelegate if bordered else ChoiceCaptureDelegate
         )
         delegate = delegate_cls(table, choices=choices, editable=editable)
-        delegate.captured.connect(on_capture)
-        table.setItemDelegateForColumn(column, delegate)
-
-        def _open(row, col):
-            if col != column:
-                return
-            item = table.item(row, col)
-            if item is not None and (item.flags() & QtCore.Qt.ItemIsEditable):
-                table.editItem(item)
-
-        table.cellDoubleClicked.connect(_open)
+        delegate._install(table, column, on_capture)
         return delegate
 
 
