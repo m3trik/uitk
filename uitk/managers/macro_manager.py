@@ -88,7 +88,7 @@ class PureMacroHost:
     def holds(self, name, key):
         return self.bound.get(name, {}).get("key") == key
 
-    def bind(self, owner, name, key, cat=None, ann=None):
+    def bind(self, owner, name, key, cat=None, ann=None, **options):
         self.bound[name] = {"key": key, "cat": cat or ""}
 
     def release(self, name, key=None):

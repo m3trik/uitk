@@ -105,6 +105,20 @@ class TestAQueuedScript(JobFollowTestCase):
         self.assertEqual(_Task.made, [])
         self.assertFalse(self.panel._job_in_flight())
 
+    def test_a_cancel_while_the_app_starts_stops_the_script_once_it_is_queued(self):
+        self.panel._queued({"pending": True}, "Bake")
+        self.panel.cancel_script()
+        self.assertEqual(self.engine.canceled, [])
+        self.panel._queued({"job": "j1"}, "Bake")
+        self.assertEqual(self.engine.canceled, [{"job": "j1"}])
+
+    def test_a_cancel_while_the_app_starts_is_of_that_send_alone(self):
+        self.panel._queued({"pending": True}, "Bake")
+        self.panel.cancel_script()
+        self.panel._queued({}, "Bake")  # it never came up
+        self.panel._queued({"job": "j2"}, "Bake")
+        self.assertEqual(self.engine.canceled, [])
+
     def test_a_pending_send_waits_for_the_app_then_is_followed(self):
         self.assertIsNone(self.panel._queued({"pending": True}, "Bake"))
         self.assertTrue(self.panel._starting)

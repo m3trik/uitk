@@ -258,6 +258,7 @@ class TestBindings(_MacroCase):
         macros.apply_bindings({"m_grid": {"key": "g"}, "m_frame": {"key": "f"}})
         macros.apply_bindings({"m_grid": {"key": "F2", "cat": "Mine"}})
         macros.clear_hotkey("m_frame")
+        macros.set_macro("m_grid", "F2", "Mine", default=True)  # an application's own option
         self.assertEqual(
             macros.export_bindings(), {"m_grid": {"key": "F2", "cat": "Mine"}}
         )

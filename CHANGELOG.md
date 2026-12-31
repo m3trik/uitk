@@ -1,6 +1,9 @@
 # uitk — Changelog
 
 ## 2026
+- **2026-12-31 -- Fixed: Cancel Script while the application is still starting stops the script (`bridge/_job_follow.py`).** The panel said that no script was running, and the script ran once the application was up. Tests (red first): `test_bridge_job_follow.py`.
+- **2026-12-31 -- Fixed: with no application, a macro takes the options its host's would (`managers/macro_manager.py` `PureMacroHost.bind`).** `set_macro(..., default=True)` raised there. Test (red first): `test_macro_manager.py`.
+- **2026-12-31 -- Tests: the tag strip's tests start clear of the cursor (`test_switchboard_browser.py`).** An earlier test could leave it on the search row.
 - **2026-12-30 -- Fixed: in Maya, an option box on a field that Qt's own loader built no longer raises "Internal C++ object already deleted" (`widgets/optionBox/_deferred_wrap.py`).** The check for a parent let the parent go again, and in Maya's Qt (PySide 6.5) the field's wrapper went with it.
   - Test: `tests/test_optionBox.py` `test_a_toggle_hung_off_a_loader_built_field_keeps_its_wrapper`, red in Maya's Python before.
 - **2026-12-30 -- Fixed: in Maya, a handler that was let go no longer answers beside the new one (`switchboard/slots.py` `Signals.rewire`).** Maya 2025's Qt (PySide 6.5) often refuses to disconnect a `QObject`'s method by name, and the refusal was passed over. So after a panel's slots were reloaded, the old instance ran too.

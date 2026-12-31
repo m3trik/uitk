@@ -31,6 +31,8 @@ class _JobFollow(object):
         self.running: Any = None
         #: A send waiting on the application (starting, opening its project).
         self.starting = False
+        #: Cancel Script was asked for while it was starting.
+        self._withdrawn = False
 
     def in_flight(self) -> bool:
         """Whether a send or a job is under way, said in the log. The panel
@@ -49,6 +51,10 @@ class _JobFollow(object):
     def cancel(self) -> None:
         """Ask the application to stop the job followed."""
         bridge = self._panel.bridge
+        if self.starting:
+            self._withdrawn = True
+            bridge.logger.info(f"{self._panel.JOB_APP} is still starting: the script is stopped as soon as it is queued.")
+            return
         if self.running is None:
             bridge.logger.info(f"No script is running in {self._panel.JOB_APP}.")
             return
@@ -75,7 +81,10 @@ class _JobFollow(object):
         """
         result = result or {}
         self.starting = bool(result.get("pending"))
-        if self.starting or not result.get("job"):
+        if self.starting:
+            return None
+        withdrawn, self._withdrawn = self._withdrawn, False
+        if not result.get("job"):
             return None
         panel = self._panel
 
@@ -83,9 +92,12 @@ class _JobFollow(object):
             status = panel.bridge.conclude(task, job=result.get("job"))
             return f"{status.get('state', 'failed')} in {panel.JOB_APP}."
 
-        return self.follow(
+        task = self.follow(
             result, label, lambda: panel.bridge_class.follow(result), conclude
         )
+        if withdrawn:
+            self.cancel()
+        return task
 
     def follow(
         self,
