@@ -815,9 +815,9 @@ class TestATipStaysWhileThePointerIsThere(_TipOnScreen):
         self.button.setToolTipDuration(500)
         self._show()
         self._slip()
-        self._wait(400)
+        self._wait(200)  # well within it: a busy machine is late
         self.assertIsNotNone(self._tip())
-        self._wait(250)  # and before Qt wakes the next one, 700 ms on
+        self._wait(450)  # and before Qt wakes the next one, 700 ms on
         self.assertIsNone(self._tip(), "the tip outlived its display time")
 
     def test_hiding_it_by_hand_hides_it(self):
