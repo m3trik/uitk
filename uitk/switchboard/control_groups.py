@@ -5,6 +5,8 @@ from typing import List, Optional
 from qtpy import QtWidgets, QtCore
 import pythontk as ptk
 
+from uitk.managers.value_manager import ValueManager
+
 
 class _ControlGroups:
     """Builders that wire a set of controls as one group, behind the Switchboard:
@@ -314,6 +316,7 @@ class _ControlGroups:
                     for other in widgets:
                         if other is src or not _is_locked(other):
                             continue
+                        ValueManager.take_typed(other)
                         other.setValue(other.value() + delta)
                         prev[other] = other.value()
                 finally:

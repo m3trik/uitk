@@ -21,6 +21,7 @@ from uitk.managers._preset_migration import (  # noqa: F401 -- re-exported names
     _PresetRootMigration,
 )
 from uitk.managers._preset_widgets import _PresetWidgetScope
+from uitk.managers.value_manager import ValueManager
 
 if TYPE_CHECKING:
     from uitk.managers.state_manager import StateManager
@@ -616,6 +617,10 @@ class PresetManager(_PresetWidgetScope, _PresetRootMigration, ptk.LoggingMixin):
 
         if self.metadata_provider is not None:
             data["_meta"].update(self.metadata_provider())
+
+        if self.value_provider is None:
+            for widget in self._get_widgets(scope):
+                ValueManager.take_typed(widget)
 
         # ``_capture_values`` is the single source of truth for "what the live
         # state is" -- shared with the modified-state comparison so save and the

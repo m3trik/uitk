@@ -824,6 +824,140 @@ class TestMouseTrackingDragHoverHandoff(QtBaseTestCase):
         self._move(self.btn_b, b_global)
         self._assert_grab_handed_off(self.btn_b, previous=self.btn_a)
 
+    def test_a_drag_goes_on_past_a_disabled_button(self):
+        """A disabled button took the grab and swallowed every move after it:
+        nothing past it was hovered, and it kept the mouse.
+        Fixed: 2026-12-22
+        """
+        self.btn_a.setEnabled(False)
+        self.parent.grabMouse()
+        a_global = self.btn_a.mapToGlobal(self.btn_a.rect().center())
+        self._move(self.btn_a, a_global)
+        # Its parent holds the mouse for it. Nobody holding it is no answer: Qt
+        # drops every move of a drag whose press it never saw (a chord's).
+        self.assertIs(self.tracker._mouse_owner, self.parent)
+        self._move(self.btn_b, self.btn_b.mapToGlobal(self.btn_b.rect().center()))
+        self._assert_grab_handed_off(self.btn_b)
+
+        # The parent is not under the pointer, so it lets go with the drag too.
+        self._move(self.btn_a, a_global)
+        self.tracker._buttons_provider = lambda: False
+        self.tracker.follow()
+        self.assertIsNone(self.tracker._mouse_owner)
+
+    def test_leaving_a_disabled_button_for_nothing_tracked_lets_go(self):
+        self.btn_a.setEnabled(False)
+        a_global = self.btn_a.mapToGlobal(self.btn_a.rect().center())
+        self._move(self.btn_a, a_global)
+        self._move(None, a_global + QtCore.QPoint(0, 100))
+        self.assertIsNone(self.tracker._mouse_owner)
+
+    def _chord_move(self, target):
+        """A move of a drag whose press Qt never saw, as the platform sends it:
+        to the window, so Qt drops it while nobody holds the mouse."""
+        at = target.rect().center() if target is not self.parent else QtCore.QPoint(1, 1)
+        pos = target.mapToGlobal(at)
+        with patch.object(
+            QtWidgets.QApplication, "widgetAt", return_value=target
+        ), patch.object(QtGui.QCursor, "pos", staticmethod(lambda: pos)):
+            QtWidgets.QApplication.sendEvent(
+                self.parent.windowHandle(),
+                QtGui.QMouseEvent(
+                    QtCore.QEvent.Type.MouseMove,
+                    QtCore.QPointF(self.parent.mapFromGlobal(pos)),
+                    QtCore.QPointF(pos),
+                    QtCore.Qt.NoButton,
+                    QtCore.Qt.RightButton,
+                    QtCore.Qt.NoModifier,
+                ),
+            )
+
+    def _start_chord(self):
+        """A button is down, the parent holds the mouse, the pointer is on A."""
+        self.tracker._buttons_provider = lambda: QtCore.Qt.RightButton
+        self.parent.grabMouse()
+        self._chord_move(self.btn_a)
+        if self.tracker._mouse_owner is not self.btn_a:
+            self.skipTest("the platform delivered no move")
+
+    def _add(self, widget):
+        """*widget* in the parent, tracked."""
+        widget = self.track_widget(widget)
+        widget.setParent(self.parent)
+        widget.setGeometry(50, 120, 200, 30)
+        widget.show()
+        self.tracker.update_child_widgets()
+        return widget
+
+    def test_a_chord_drag_comes_back_from_empty_space(self):
+        """Off every item nobody held the mouse, and Qt drops the moves of a drag
+        whose press it never saw: nothing lit up again.
+        Fixed: 2026-12-23
+        """
+        self._start_chord()
+        self._chord_move(self.parent)
+        self._chord_move(self.btn_b)
+        self.assertIs(self.tracker._mouse_owner, self.btn_b)
+
+        # The buttons up, the parent lets go too: what is pressed next gets it.
+        self._chord_move(self.parent)
+        self.tracker._buttons_provider = lambda: False
+        self._chord_move(self.parent)
+        self.assertIsNone(self.tracker._mouse_owner)
+        self.assertIsNone(QtWidgets.QWidget.mouseGrabber())
+
+    def test_the_next_chord_goes_on_too(self):
+        """The menu ends a chord let go of over a button with the button's grab
+        and no word to the tracker, whose release of that button then dropped
+        the grab the menu had just taken for the next chord."""
+        self._start_chord()
+        self.btn_a.releaseMouse()
+        self.parent.grabMouse()
+        self._chord_move(self.btn_b)
+        self._chord_move(self.parent)
+        self.assertIs(QtWidgets.QWidget.mouseGrabber(), self.parent)
+        self._chord_move(self.btn_a)
+        self.assertIs(self.tracker._mouse_owner, self.btn_a)
+
+    def test_a_chord_drag_goes_on_past_what_takes_no_hover_grab(self):
+        """A combo box and a slider at rest are never given the mouse."""
+        for widget in (QtWidgets.QComboBox(), QtWidgets.QSlider(QtCore.Qt.Horizontal)):
+            with self.subTest(type(widget).__name__):
+                self._add(widget)
+                self._start_chord()
+                self._chord_move(widget)
+                self._chord_move(self.btn_b)
+                self.assertIs(self.tracker._mouse_owner, self.btn_b)
+
+    def test_a_sliders_own_drag_is_not_taken_off_its_edge(self):
+        """Also right after a chord let go of over a button, which the menu ends
+        with the button's grab and no word to the tracker."""
+        slider = self._add(QtWidgets.QSlider(QtCore.Qt.Horizontal))
+        for after_a_chord in (False, True):
+            with self.subTest(after_a_chord=after_a_chord):
+                if after_a_chord:
+                    self._start_chord()
+                    self.btn_a.releaseMouse()
+                self.tracker._buttons_provider = lambda: QtCore.Qt.LeftButton
+                slider.setSliderDown(True)
+                self._move(slider, slider.mapToGlobal(slider.rect().center()))
+                self.assertIs(self.tracker._mouse_owner, slider)
+                self._move(self.parent, self.parent.mapToGlobal(QtCore.QPoint(1, 1)))
+                self.assertIsNot(QtWidgets.QWidget.mouseGrabber(), self.parent)
+                self.assertIsNone(self.tracker._mouse_owner)
+                slider.setSliderDown(False)
+
+    def test_an_open_popup_keeps_the_mouse(self):
+        combo = self._add(QtWidgets.QComboBox())
+        combo.addItems(["one", "two"])
+        self._start_chord()
+        self.btn_a.releaseMouse()  # the menu's click opened it
+        combo.showPopup()
+        self._move(self.parent, self.parent.mapToGlobal(QtCore.QPoint(1, 1)))
+        combo.hidePopup()
+        self.assertIsNot(QtWidgets.QWidget.mouseGrabber(), self.parent)
+        self.assertIsNone(self.tracker._mouse_owner)
+
     def test_no_grab_churn_when_cursor_stays_on_widget(self):
         """Staying on one widget across MouseMoves must grab it ONCE, not
         release+regrab every move.

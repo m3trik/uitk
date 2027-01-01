@@ -9,12 +9,13 @@ no Switchboard asks here. It is the same card as a :class:`~uitk.widgets.message
 are a form: :class:`~uitk.widgets.formPanel.FormPanel`.
 """
 
-from typing import Any, Callable, Iterable, Optional
+from typing import Any, Callable, Iterable, Optional, Sequence, Tuple
 
 from qtpy import QtCore, QtGui, QtWidgets
 
 from uitk._bootstrap import Bootstrap
 from uitk.managers.cursor_manager import CursorManager
+from uitk.widgets.comboBox import ComboBox
 from uitk.widgets.doubleSpinBox import DoubleSpinBox
 from uitk.widgets.lineEdit import LineEdit
 from uitk.widgets.mixins.dialog_card import DialogCardMixin
@@ -25,7 +26,7 @@ from uitk.widgets.popup.window import PopupWindow
 class InputDialog(DialogCardMixin, QtWidgets.QDialog):
     """Asks for one answer in *editor*, which takes the focus.
 
-    :meth:`for_text`, :meth:`for_number` and :meth:`for_list` build the kinds
+    :meth:`for_text`, :meth:`for_number`, :meth:`for_list` and :meth:`for_choice` build the kinds
     there are; :meth:`ask` opens one and answers::
 
         frame = InputDialog.for_number("Go to Frame", "Frame:", 12).ask()
@@ -256,6 +257,44 @@ class InputDialog(DialogCardMixin, QtWidgets.QDialog):
         listing.itemSelectionChanged.connect(check)
         check()
         dialog._fit_rows(listing)
+        return dialog
+
+    @classmethod
+    def for_choice(
+        cls,
+        choices: Sequence[Tuple[Any, str, str]],
+        title: str = "",
+        label: str = "",
+        parent: Optional[QtWidgets.QWidget] = None,
+        current: Any = None,
+        ok_text: str = "",
+    ) -> "InputDialog":
+        """A card asking which of *choices*, each ``(value, text, what it does)``:
+        the chosen one's words stand under it. It opens on *current* (else the
+        first), and answers the chosen value. *ok_text* names OK for the act."""
+        box = ComboBox()
+        for value, text, _note in choices:
+            box.addItem(text, value)
+        dialog = cls(box, lambda: box.currentData(), title, label, parent)
+        #: What the chosen one does, under the choice.
+        dialog.note_label = QtWidgets.QLabel()
+        dialog.note_label.setObjectName("dialogNote")
+        dialog.note_label.setWordWrap(True)
+        dialog.layout().insertWidget(dialog.layout().indexOf(box) + 1, dialog.note_label)
+        notes = [note for _value, _text, note in choices]
+
+        def say(index: int) -> None:
+            note = notes[index] if 0 <= index < len(notes) else ""
+            dialog.note_label.setText(note)
+            dialog.note_label.setVisible(bool(note))
+
+        box.currentIndexChanged.connect(say)
+        values = [value for value, _text, _note in choices]
+        box.setCurrentIndex(values.index(current) if current in values else 0)
+        say(box.currentIndex())
+        if ok_text:
+            dialog.button_box.button(QtWidgets.QDialogButtonBox.Ok).setText(ok_text)
+        dialog._fit_width(max((box.fontMetrics().horizontalAdvance(text) for _v, text, _n in choices), default=0) + 48)
         return dialog
 
     def _fit_width(self, content: int) -> None:

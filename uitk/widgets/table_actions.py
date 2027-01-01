@@ -52,74 +52,16 @@ if TYPE_CHECKING:
     from uitk.widgets.tableWidget import TableWidget
 
 
-class _CenteredIconDelegate(QtWidgets.QStyledItemDelegate):
-    """Paints item-decoration icons centered in the cell.
+class _CenteredIconDelegate(CenteredIconActionDelegate):
+    """An action column's icons, centered, with no cue that their row is selected.
 
-    Action columns hold icon-only items.  Qt's default delegate
-    positions the decoration via ``QStyle::SE_ItemViewItemDecoration``,
-    which is style-dependent and not reliably influenced by
-    ``Qt.TextAlignmentRole`` for empty-text items — the icon ends up
-    left-aligned with style-dictated margins, and shrinks/clips
-    inconsistently when the row height changes.
-
-    This delegate lets the base draw the cell background (selection,
-    focus, alternating colors), but suppresses the default icon /
-    text paint and renders the icon manually at the cell's center.
+    In SelectRows mode Qt selects every column of a row, and an action cell
+    that shows it reads as part of the selection: the base mutes the fill, and
+    this draws no outline in its place.
     """
 
-    def paint(self, painter, option, index):
-        # Fetch the icon directly from the model — relying on
-        # ``opt.icon`` after clearing it leaves a dangling wrapper in
-        # PySide and the icon comes back null.
-        icon_data = index.data(QtCore.Qt.DecorationRole)
-        if isinstance(icon_data, QtGui.QIcon):
-            icon = icon_data
-        elif icon_data is None:
-            icon = QtGui.QIcon()
-        else:
-            icon = QtGui.QIcon(icon_data)
-
-        opt = QtWidgets.QStyleOptionViewItem(option)
-        self.initStyleOption(opt, index)
-
-        # Action cells visually opt out of the row-selection highlight.
-        # In SelectRows mode Qt sets State_Selected on every column of
-        # a selected row, which paints over the icon's own background
-        # and makes non-selectable action cells look interactive.
-        opt.state &= ~QtWidgets.QStyle.State_Selected
-
-        # Paint a per-state ``background`` tint ourselves — the stylesheet
-        # style's CE_ItemViewItem drops the item brush for the QSS ``::item``
-        # rules; cleared from ``opt`` so drawControl doesn't double-fill.
-        CenteredIconActionDelegate.fill_cell_background(painter, option.rect, index)
-        opt.backgroundBrush = QtGui.QBrush()
-
-        # Clear icon/text and the corresponding feature flags so the
-        # style only paints the cell background + selection state.
-        # ``super().paint()`` would re-run ``initStyleOption`` on its
-        # own copy and undo this — call ``style.drawControl`` directly.
-        opt.icon = QtGui.QIcon()
-        opt.text = ""
-        opt.features &= ~QtWidgets.QStyleOptionViewItem.HasDecoration
-        opt.features &= ~QtWidgets.QStyleOptionViewItem.HasDisplay
-
-        # A non-interactive cell (a state with no click action) drops its hover
-        # cue: strip State_MouseOver so the style paints no hover tint, and don't
-        # brighten the icon — otherwise an inert cell reads as clickable.
-        hover = CenteredIconActionDelegate.suppress_hover_if_noninteractive(opt, index)
-
-        widget = option.widget
-        style = widget.style() if widget else QtWidgets.QApplication.style()
-        style.drawControl(QtWidgets.QStyle.CE_ItemViewItem, opt, painter, widget)
-
-        # Centered-icon painting is shared with CenteredIconActionDelegate.
-        CenteredIconActionDelegate.paint_centered_icon(
-            painter,
-            icon,
-            option.rect,
-            option.decorationSize,
-            hover=hover,
-        )
+    def paint_row_selection_border(self, painter, option, index):
+        """Nothing: an action cell opts out of its row's outline."""
 
 
 class TableActions:

@@ -5,6 +5,8 @@ widget has a parent, then the widget is wrapped in its container once."""
 
 from qtpy import QtCore
 
+from ._step_timer import _StepTimer
+
 
 class _OptionBoxWrapMixin:
     """Queue options until the widget is parented, then wrap it in an
@@ -55,7 +57,10 @@ class _OptionBoxWrapMixin:
             return  # A retry is already pending
 
         widget = getattr(self, "_widget", None)
-        if widget is not None and widget.parent() is not None:
+        # Held until the wrap holds it itself: a Qt-built parent's wrapper, dropped
+        # here, takes the field's with it in Maya's Qt (PySide 6.5).
+        parent = widget.parent() if widget is not None else None
+        if parent is not None:
             # Fast path: synchronous wrap — completes before showEvent paints.
             self._perform_wrap()
             return
@@ -154,36 +159,14 @@ class _OptionBoxWrapMixin:
         This is called lazily when container is first accessed.
         Wraps the widget with all pending options at once for efficiency.
         """
-        # PERFORMANCE: Only enable timing if logger level is DEBUG (10) or lower
-        timing_enabled = self.logger.level <= 10
-
-        if timing_enabled:
-            import time
-
-            wrap_start = time.perf_counter()
-            _step_time = wrap_start
-
-            def _log_step(step_name):
-                nonlocal _step_time
-                now = time.perf_counter()
-                duration_ms = (now - _step_time) * 1000
-                total_ms = (now - wrap_start) * 1000
-                self.logger.debug(
-                    f"OptionBoxManager._perform_wrap [{step_name}]: {duration_ms:.3f}ms (total: {total_ms:.3f}ms)"
-                )
-                _step_time = now
-
-        else:
-
-            def _log_step(step_name):
-                pass
+        timer = _StepTimer(self.logger, "OptionBoxManager._perform_wrap")
 
         if not self._pending_options:
             return  # Nothing to wrap
 
         from ._optionBox import OptionBox
 
-        _log_step("import_OptionBox")
+        timer.step("import_OptionBox")
 
         # Create option box with ALL pending options at once
         self._option_box = OptionBox(
@@ -191,22 +174,18 @@ class _OptionBoxWrapMixin:
             option_order=self._option_order,
             options=self._pending_options,
         )
-        _log_step("OptionBox_created")
+        timer.step("OptionBox_created")
 
         # Perform the wrap (expensive operation - but only done once)
         self._container = self._option_box.wrap(self._widget)
-        _log_step("wrap_widget")
+        timer.step("wrap_widget")
 
         # Mark as wrapped and clear pending options
         self._is_wrapped = True
         self._pending_options = []
-        _log_step("cleanup")
+        timer.step("cleanup")
 
-        if timing_enabled:
-            total_duration = (time.perf_counter() - wrap_start) * 1000
-            self.logger.debug(
-                f"OptionBoxManager._perform_wrap: TOTAL wrap completed in {total_duration:.3f}ms"
-            )
+        timer.total("wrap completed")
 
     def _update_option_box(self):
         """Update option box based on current settings."""

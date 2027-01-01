@@ -40,7 +40,8 @@ class AttributeSpec:
             also accepted.
         default: Initial widget value.
         minimum / maximum / step: Numeric range and step (int/float kinds).
-        decimals: Float precision (float kind only).
+        decimals: Places a ``"float"`` field shows and a script is given; None
+            is 4 in the field and the whole value in the script.
         choices: For the choice-driven kinds (``"choice"``, ``"check_list"``)
             -- a sequence of values (``["Low", "Medium"]``), of
             ``(label, value)`` pairs, or of ``(label, value, tooltip)``
@@ -94,7 +95,7 @@ class AttributeSpec:
     minimum: Optional[float] = None
     maximum: Optional[float] = None
     step: Optional[float] = None
-    decimals: int = 0
+    decimals: Optional[int] = None
     choices: Optional[ChoicesSeq] = None
     tooltip: str = ""
     section: str = ""

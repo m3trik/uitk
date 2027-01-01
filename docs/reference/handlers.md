@@ -36,7 +36,7 @@ The UI Browser (`sb.editors.show("ui_browser")`) lists the entries of every hand
 | `launch_code(name, **options)` | the row menu's Copy launch code |
 | `can_create_shortcut(name)`, `create_shortcut(name, location)` | Create desktop shortcut, Add to Start menu |
 
-`entries()` yields a `HandlerEntry` per row: its name, tags and a one-sentence `description` for the Description column. A `.ui` entry's description is its root widget's `accessibleDescription`, read from the file without loading it; an external app's is the one it was registered with, else the first paragraph of its module's docstring, read without importing it. A `close` that hides a window calls `BaseHandler._dismiss(widget)`, which dismisses it as its own hide button does: a pinned `MainWindow` refuses a bare `hide()`.
+`entries()` yields a `HandlerEntry` per row: its name, tags and a one-sentence `description` for the Description column. A `.ui` entry's description is its root widget's `accessibleDescription`, read from the file without loading it; one built in code has the description it was registered with (`register_ui`, or its Slots class's `UI_DESCRIPTION`); an external app's is the one it was registered with, else the first paragraph of its module's docstring, read without importing it. A `close` that hides a window calls `BaseHandler._dismiss(widget)`, which dismisses it as its own hide button does: a pinned `MainWindow` refuses a bare `hide()`.
 
 ## UiHandler: standalone windows
 
@@ -50,7 +50,7 @@ A header no panel configured takes the mode's whole set of buttons. A header a p
 
 ### Launch code
 
-`launch_code(name)` writes Python that opens the entry in a fresh session: a plain interpreter, or a DCC's shelf button. The snippet sets up what the window needs on its own. A handler class whose `switchboard` argument is optional (`MayaUiHandler`, `BlenderUiHandler`) is reached through `instance()`, which returns the live handler where there is one, so a shelf button run twice reuses its window; any other is hosted by a new `Switchboard` carrying this one's `context_tags`. The window's `.ui` file and Slots class are registered where that setup would not find them, spelled from their importable package, so the snippet survives a reinstall. It runs Qt's event loop only when it created the `QApplication`: inside a DCC the loop is the host's. `bootstrap_code()` is the setup every snippet shares.
+`launch_code(name)` writes Python that opens the entry in a fresh session: a plain interpreter, or a DCC's shelf button. The snippet sets up what the window needs on its own. A handler class whose `switchboard` argument is optional (`MayaUiHandler`, `BlenderUiHandler`) is reached through `instance()`, which returns the live handler where there is one, so a shelf button run twice reuses its window; any other is hosted by a new `Switchboard` carrying this one's `context_tags`. The window's `.ui` file (none for a Slots class that brings its window) and Slots class are registered where that setup would not find them, spelled from their importable package, so the snippet survives a reinstall. It runs Qt's event loop only when it created the `QApplication`: inside a DCC the loop is the host's. `bootstrap_code()` is the setup every snippet shares.
 
 ## EditorHandler: the bundled editors
 

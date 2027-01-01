@@ -18,6 +18,7 @@ import shutil
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from conftest import BaseTestCase
 
@@ -216,6 +217,15 @@ class FreshnessAndCompile(BaseTestCase):
         compile_mod.compile_ui(self.ui)
         self.ui.write_text(SAMPLE_UI.replace("alpha", "ALPHA"), encoding="utf-8")
         compile_mod.ensure_compiled(self.ui)
+        self.assertTrue(compile_mod.is_compiled_fresh(self.ui, self.py))
+
+    @unittest.skipUnless(os.name == "nt", "a reader blocks no rename elsewhere")
+    def test_a_module_another_program_reads_is_rewritten_once_it_lets_go(self):
+        compile_mod.compile_ui(self.ui)
+        self.ui.write_text(SAMPLE_UI.replace("alpha", "ALPHA"), encoding="utf-8")
+        with open(self.py, "rb") as reader, mock.patch("time.sleep", side_effect=lambda _: reader.close()):
+            compile_mod.compile_ui(self.ui)
+            self.assertTrue(reader.closed, "the write met the reader")
         self.assertTrue(compile_mod.is_compiled_fresh(self.ui, self.py))
 
     def test_atomic_write_no_temp_left(self):

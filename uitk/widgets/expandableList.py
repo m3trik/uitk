@@ -4,6 +4,7 @@ import inspect
 import logging
 from qtpy import QtWidgets, QtCore, QtGui
 from uitk.widgets._layout_items import _LayoutItems
+from uitk.widgets._row_scroller import _RowScroller
 from uitk.widgets.mixins.attributes import AttributesMixin
 from uitk.widgets.popup.dismissal import OutsideClickDismissal
 from uitk.widgets.popup.placement import PopupPlacement
@@ -38,8 +39,8 @@ class ExpandableList(QtWidgets.QWidget, AttributesMixin):
         embedded (bool): True when the root is embedded in a normal
             layout-managed host (a window row or a popup menu) rather than the
             fullscreen marking-menu overlay: the root hugs its content height
-            and flyouts are shown as frameless focusless Tool windows (with a
-            screen clamp) so the host's bounds can't clip them. Root-list
+            and flyouts are shown as frameless focusless Tool windows so the
+            host's bounds can't clip them. Root-list
             authoritative, set via ``apply_preset`` (``hover_menu`` = embedded
             hover, ``click_menu`` = embedded click).
         open_delay (int): Hover-intent delay in milliseconds before the
@@ -49,6 +50,14 @@ class ExpandableList(QtWidgets.QWidget, AttributesMixin):
             switches and nested fan-out are always instant. Root-list
             authoritative, set via ``apply_preset`` (``hover_menu`` opts in at
             :attr:`HOVER_INTENT_MS`).
+        ensure_on_screen (bool): Slide a flyout that would open past an edge
+            of the screen just far enough to stand on it. True by default;
+            root-list authoritative.
+        scroll_overflow (bool): Scroll a flyout taller than the room it has:
+            an arrow marks each end with more rows, and the pointer resting on
+            it, or the wheel, scrolls. True by default; root-list
+            authoritative. With ``ensure_on_screen`` off, a flyout scrolls
+            from where it opens to the screen's edge.
         min_item_height (int): The minimum height for items in the list. If None, the minimum height is not set.
         max_item_height (int): The maximum height for items in the list. If None, the maximum height is not set.
         fixed_item_height (int): The fixed height for items in the list. If None, the height is not fixed.
@@ -103,6 +112,14 @@ class ExpandableList(QtWidgets.QWidget, AttributesMixin):
     # feeling like lag.
     HOVER_INTENT_MS = 250
 
+    # A flyout slid on screen puts a row nobody aimed at under a pointer that
+    # has not moved. Until the pointer has gone AIM_DISTANCE pixels, a release
+    # there picks nothing; AIM_GRACE_MS after the first such release the next
+    # one is a new click, and meant. The grace spans the releases of ONE
+    # gesture: a chord's second button, and MouseTracking's posted duplicate.
+    AIM_DISTANCE = 4
+    AIM_GRACE_MS = 300
+
     # Preset configurations for common layout patterns.
     # Each preset defines:
     #   root_position:      Direction the first sublist expands from the root widget.
@@ -116,8 +133,7 @@ class ExpandableList(QtWidgets.QWidget, AttributesMixin):
     #                       layout-managed host (a window row or a popup menu) rather
     #                       than the fullscreen marking-menu overlay: the root hugs its
     #                       content height, and flyouts are shown as frameless Tool
-    #                       windows (with a screen clamp) so the host's bounds can't
-    #                       clip them.
+    #                       windows so the host's bounds can't clip them.
     #   open_delay:         Optional. Hover-intent dwell (ms) before the STARTING
     #                       flyout opens; 0 (default) opens immediately. Never gates
     #                       navigation inside an already-open chain.
@@ -259,6 +275,18 @@ class ExpandableList(QtWidgets.QWidget, AttributesMixin):
         # Hover-intent dwell (ms) before the starting flyout opens; 0 = open
         # immediately. Root-authoritative, set via apply_preset.
         self.open_delay = 0
+        # Keeping flyouts on screen (see the class docstring); authoritative
+        # on the root list only.
+        self.ensure_on_screen = True
+        self.scroll_overflow = True
+        # Scrolls this list's rows while it is shorter than they are; None
+        # until that first happens.
+        self._scroller = None
+        # Where the pointer stood when this flyout was slid under it, until it
+        # is taken to aim (see AIM_DISTANCE); None otherwise.
+        self._unaimed_pos = None
+        # The row whose flyout was opened last: the only one that can be open.
+        self._opened_row = None
         # Armed hover-intent open (root list only): the single-shot timer and
         # the (owning list, trigger item) it will open when it fires.
         self._pending_open_timer = None
@@ -274,6 +302,7 @@ class ExpandableList(QtWidgets.QWidget, AttributesMixin):
         # on_hide signal (see _watch_ui_hide). None until showEvent runs.
         self._watched_window = None
         self._hide_signal_source = None
+        self._hide_connection = None
 
         self._setup_layout()
         self._setup_widget_properties()
@@ -353,6 +382,14 @@ class ExpandableList(QtWidgets.QWidget, AttributesMixin):
         """Set the hover-intent dwell (ms) before the starting flyout opens."""
         self.open_delay = max(0, int(value))
 
+    def setEnsureOnScreen(self, value: bool) -> None:
+        """Set whether flyouts slide to stand on the screen."""
+        self.ensure_on_screen = bool(value)
+
+    def setScrollOverflow(self, value: bool) -> None:
+        """Set whether a flyout taller than its room scrolls."""
+        self.scroll_overflow = bool(value)
+
     expandPosition = QtCore.Property(
         str, fget=getExpandPosition, fset=setExpandPosition
     )
@@ -373,6 +410,12 @@ class ExpandableList(QtWidgets.QWidget, AttributesMixin):
     )
     openDelay = QtCore.Property(
         int, fget=lambda self: self.open_delay, fset=setOpenDelay
+    )
+    ensureOnScreen = QtCore.Property(
+        bool, fget=lambda self: self.ensure_on_screen, fset=setEnsureOnScreen
+    )
+    scrollOverflow = QtCore.Property(
+        bool, fget=lambda self: self.scroll_overflow, fset=setScrollOverflow
     )
 
     def apply_preset(self, preset_name):
@@ -670,6 +713,7 @@ class ExpandableList(QtWidgets.QWidget, AttributesMixin):
 
         # Reset the widget_data dictionary
         self.widget_data.clear()
+        self._opened_row = None
 
     def _create_widget_from_input(self, x):
         """Create a widget from various input types.
@@ -758,7 +802,10 @@ class ExpandableList(QtWidgets.QWidget, AttributesMixin):
         # sublists are explicitly resized by _handle_widget_enter_event
         # before being shown. Eager resize here was O(N^2) over populate.
         if self.isVisible():
-            self.resize(self.sizeHint())
+            if hasattr(self, "parent_item"):
+                self.parent_list._seat_sublist(self.parent_item)
+            else:
+                self.resize(self.sizeHint())
 
     def add(self, x, data=None, **kwargs):
         """Add an item or multiple items to the list or its sublists.
@@ -940,9 +987,9 @@ class ExpandableList(QtWidgets.QWidget, AttributesMixin):
         """Whether this hierarchy's root is embedded in a normal layout host.
 
         Root-authoritative for the same drift-free reason as ``_click_mode``.
-        Embedded roots get popup flyouts + the screen clamp regardless of
-        activation mode — clipping is a property of where the root lives, not
-        of how its sublists open.
+        Embedded roots get popup flyouts regardless of activation mode —
+        clipping is a property of where the root lives, not of how its
+        sublists open.
         """
         return bool(getattr(self._get_root_list(), "embedded", False))
 
@@ -1104,17 +1151,216 @@ class ExpandableList(QtWidgets.QWidget, AttributesMixin):
         except RuntimeError:
             pass  # host died mid-open
 
-    def _ensure_sublist_on_screen(self, sublist):
-        """Clamp a top-level flyout fully into its screen's available area.
+    # ------------------------------------------------------------------
+    # Keeping flyouts on screen
+    # ------------------------------------------------------------------
+    @staticmethod
+    def _global_rect(widget):
+        """*widget*'s rectangle in global coordinates."""
+        return QtCore.QRect(widget.mapToGlobal(QtCore.QPoint(0, 0)), widget.size())
 
-        The clamp every uitk popup shares (``PopupPlacement.clamp_to_screen``,
-        also behind ``Menu._ensure_on_screen``). Hover-mode sublists never need
-        this (the fullscreen overlay is the screen); embedded roots can sit
-        anywhere, so a flyout near a screen edge would otherwise open partially
-        off-screen. Clamps (slides) rather than flips direction; near an edge
-        the flyout may cover its parent row — accepted trade-off.
+    def _flyout_area(self, sublist, natural, trigger):
+        """The global area *sublist* may stand in.
+
+        A flyout that is its own window has the screen beside its trigger: the
+        one under the part of it level with the trigger, so a list opening
+        sideways off one monitor stands on the next, while a tall one never
+        jumps to the monitor above or below its row. One that is a child of the
+        fullscreen overlay has the trigger's screen within the overlay, which
+        clips whatever is past it.
+
+        Parameters:
+            sublist: The flyout.
+            natural: Where it would open, a global rectangle.
+            trigger: The trigger row's global rectangle.
         """
-        PopupPlacement.clamp_to_screen(sublist)
+        host = None if sublist.isWindow() else sublist.parentWidget()
+        if host is None:
+            level = QtCore.QRect(
+                natural.x(), trigger.y(), natural.width(), trigger.height()
+            )
+            screen = PopupPlacement.screen_for(level)
+            return screen.availableGeometry() if screen else natural
+        area = self._global_rect(host)
+        screen = PopupPlacement.screen_for(trigger)
+        seen = area.intersected(screen.availableGeometry()) if screen else area
+        return area if seen.isEmpty() else seen
+
+    def _seat_sublist(self, widget):
+        """Size *widget*'s sublist and stand it by its row, on the screen.
+
+        The one place a flyout gets its geometry: its natural spot from
+        ``position``, then the root's ``ensure_on_screen`` slides it into the
+        area it may stand in and ``scroll_overflow`` cuts what is still past
+        that area, for the rows to scroll through. Slides rather than flips
+        direction; near an edge the flyout may cover its parent row — accepted
+        trade-off.
+
+        Parameters:
+            widget: The trigger row.
+        """
+        sublist = widget.sublist
+        value = None  # where the rows are scrolled to: kept while it is open
+        if sublist._scroller is not None and sublist._scroller.active:
+            if sublist.isVisible():
+                value = sublist._scroller.bar.value()
+            sublist._scroller.end()
+
+        # Every layout sizes the sublist to its own contents (its sizeHint),
+        # except the presets whose first sublist sits directly on top of the
+        # starting list (explicit overlay positions and expand_up's
+        # use_item_height cover): that sublist must be at least as wide as this
+        # list to cover it fully (it may still grow wider for longer content).
+        # ``self`` is the list that owns the trigger and only a root list
+        # carries ``_first_sublist_overlays_root``, so this widens only the
+        # *first* covering sublist; deeper fan-out sublists (child position
+        # "right"/"left") keep sizing to content.
+        hint = sublist.sizeHint()
+        width = hint.width()
+        if self.position.startswith("overlay") or getattr(
+            self, "_first_sublist_overlays_root", False
+        ):
+            width = max(width, self.width())
+        sublist.resize(width, hint.height())
+        widget.updateGeometry()
+
+        # Measured from the layout slot, not the raw row: an option-box wrap
+        # puts a container in the slot and the row inside it (see _anchor_item).
+        trigger = self._global_rect(self._anchor_item(widget))
+        x, y = self._calculate_sublist_position(
+            widget,
+            self.width(),
+            self.height(),
+            trigger.width(),
+            trigger.height(),
+            sublist.width(),
+            sublist.height(),
+        )
+        natural = QtCore.QRect(
+            trigger.topLeft() + QtCore.QPoint(x, y), sublist.size()
+        )
+
+        root = self._get_root_list()
+        area = self._flyout_area(sublist, natural, trigger)
+        rect = QtCore.QRect(natural)
+        if root.ensure_on_screen:
+            rect = PopupPlacement.slide_into(natural, area)
+        if root.scroll_overflow:
+            seen = rect.intersected(
+                QtCore.QRect(rect.x(), area.y(), rect.width(), area.height())
+            )
+            if not seen.isEmpty():
+                rect = seen
+        if rect.height() < natural.height():
+            if value is None:
+                # As near as the rows go to where they would have stood: an
+                # upward list opens at its last rows, by its trigger.
+                value = rect.y() - natural.y()
+            sublist._scroll_rows(rect.height(), value)
+
+        # A top-level flyout's move() takes GLOBAL coordinates; a child's are
+        # its host's.
+        if sublist.isWindow() or sublist.parentWidget() is None:
+            sublist.move(rect.topLeft())
+        else:
+            sublist.move(sublist.parentWidget().mapFromGlobal(rect.topLeft()))
+
+        # Did the rows land anywhere but where they were meant to open?
+        offset = sublist._scroller.bar.value() if rect.size() != natural.size() else 0
+        if not sublist.isVisible():
+            pointer = self._cursor_pos()
+            moved = rect.topLeft() - QtCore.QPoint(0, offset) != natural.topLeft()
+            sublist._unaimed_pos = pointer if moved and rect.contains(pointer) else None
+
+    def _scroll_rows(self, height, value):
+        """Stand *height* tall and scroll the rows in it, *value* pixels down."""
+        if self._scroller is None:
+            self._scroller = _RowScroller(
+                self,
+                self._layout,
+                cursor_pos=lambda: self._cursor_pos(),
+                on_moved=self._on_rows_scrolled,
+                on_left_arrow=self._open_row_under_pointer,
+            )
+        # The layout holds a top-level flyout at the height of all its rows.
+        self.setMinimumHeight(0)
+        self._layout.setEnabled(False)
+        self.resize(self.width(), height)
+        rows = self._row_widgets()
+        self._scroller.begin(rows[0].height() if rows else 0, value)
+
+    def verticalScrollBar(self):
+        """The (hidden) bar holding this list's scroll value and range, or
+        ``None`` while it has never outgrown its room. Named as every Qt
+        scrolling view's, which is how the shared ``OverflowIndicator`` reads it.
+        """
+        return None if self._scroller is None else self._scroller.bar
+
+    def _on_rows_scrolled(self):
+        """Close the flyout of a row that moved away from it, and tell Qt."""
+        row = self._opened_row
+        if row is not None and row.sublist.isVisible():
+            self._cancel_sublist_hide(row)
+            row.sublist._force_hide_all()
+            QtWidgets.QWidget.hide(row.sublist)
+        # Rows moved under a pointer that did not: Qt notices at the next mouse
+        # move only, so until then the row that WAS there keeps the hover look
+        # and, in a marking-menu gesture, the mouse grab and the release. The
+        # gesture's tracker is told itself: Qt may not know a button is held.
+        window = self.window()
+        follow = getattr(getattr(window, "mouse_tracking", None), "follow", None)
+        if follow is not None:
+            follow()
+        handle = window.windowHandle()
+        pointer = QtGui.QCursor.pos()
+        if handle is None or not self._global_rect(self).contains(pointer):
+            return
+        QtWidgets.QApplication.postEvent(
+            handle,
+            QtGui.QMouseEvent(
+                QtCore.QEvent.MouseMove,
+                QtCore.QPointF(window.mapFromGlobal(pointer)),
+                QtCore.QPointF(pointer),
+                QtCore.Qt.NoButton,
+                QtWidgets.QApplication.mouseButtons(),
+                QtWidgets.QApplication.keyboardModifiers(),
+            ),
+        )
+
+    def _open_row_under_pointer(self):
+        """Hover the row a scroll arrow covered: its Enter was passed over."""
+        local = self.mapFromGlobal(self._cursor_pos())
+        for slot in self._layout_slots():
+            if slot.isVisible() and slot.geometry().contains(local):
+                self._request_widget_open(self._unwrap_item(slot))
+                return
+
+    def absorb_release(self, pos) -> bool:
+        """Take a release that picked no row of this list; True when it is one.
+
+        On a scroll arrow, or at a pointer that has not moved since this flyout
+        was slid under it (see :attr:`AIM_DISTANCE`). Whoever dispatches a
+        release to a row asks first: this list's own filter, and the marking
+        menu when it holds the mouse grab.
+
+        Parameters:
+            pos (QtCore.QPoint): The release's global position.
+        """
+        if self._scroller is not None and self._scroller.on_arrow(pos):
+            return True
+        rested = self._unaimed_pos
+        if rested is None:
+            return False
+        if (pos - rested).manhattanLength() >= self.AIM_DISTANCE:
+            self._unaimed_pos = None
+            return False
+
+        def aim():
+            if self._unaimed_pos is rested:  # not a later opening's
+                self._unaimed_pos = None
+
+        QtCore.QTimer.singleShot(self.AIM_GRACE_MS, aim)
+        return True
 
     def _begin_click_chain(self):
         """Root list only: mark a click-opened chain live and arm dismissal.
@@ -1293,7 +1539,14 @@ class ExpandableList(QtWidgets.QWidget, AttributesMixin):
         persist across show/hide cycles.
         """
         self._force_hide_all()
+        if self._scroller is not None:
+            self._scroller.pause()
         super().hideEvent(event)
+
+    def wheelEvent(self, event):
+        """Scroll the rows of a flyout taller than its room."""
+        if self._scroller is None or not self._scroller.wheel(event):
+            super().wheelEvent(event)
 
     def _watch_window_hide(self):
         """Collapse sublists when the top-level window hides.
@@ -1338,13 +1591,11 @@ class ExpandableList(QtWidgets.QWidget, AttributesMixin):
         if source is self._hide_signal_source:
             return
         if self._hide_signal_source is not None:
-            try:
-                self._hide_signal_source.on_hide.disconnect(self._force_hide_all)
-            except (RuntimeError, TypeError):
-                pass  # old source deleted, or was never connected
+            # By handle: by method, Maya's Qt (PySide 6.5) often refuses.
+            QtCore.QObject.disconnect(self._hide_connection)
         self._hide_signal_source = source
         if source is not None:
-            source.on_hide.connect(self._force_hide_all)
+            self._hide_connection = source.on_hide.connect(self._force_hide_all)
 
     def _is_cursor_in_hierarchy(self, cursor_pos):
         """Check if cursor is within this list or any visible child sublist.
@@ -1718,7 +1969,8 @@ class ExpandableList(QtWidgets.QWidget, AttributesMixin):
         # appearing as old-still-visible-after-new-shown lag.
         self._close_sibling_sublists(widget)
 
-        if not (hasattr(widget, "sublist") and widget.sublist.get_items()):
+        # A disabled row's flyout stays shut, as a native menu's does.
+        if not (widget.isEnabled() and self._is_branch_row(widget)):
             return
 
         # Re-entering an item with a sublist cancels its own pending hide
@@ -1741,70 +1993,11 @@ class ExpandableList(QtWidgets.QWidget, AttributesMixin):
             # the flyout, and let the menu's hide cascade collapse it.
             self._adopt_into_host_menu(widget.sublist)
 
-        # Ensure correct size before positioning. Every layout sizes the sublist
-        # to its own contents (its sizeHint), except the presets whose first
-        # sublist sits directly on top of the starting list (explicit overlay
-        # positions and expand_up's use_item_height cover): that sublist must be
-        # at least as wide as this list to cover it fully (it may still grow
-        # wider for longer content). ``self`` is the list that owns the trigger
-        # and only a root list carries ``_first_sublist_overlays_root``, so this
-        # widens only the *first* covering sublist; deeper fan-out sublists
-        # (child position "right"/"left") keep sizing to content.
-        hint = widget.sublist.sizeHint()
-        target_width = hint.width()
-        if self.position.startswith("overlay") or getattr(
-            self, "_first_sublist_overlays_root", False
-        ):
-            target_width = max(target_width, self.width())
-        widget.sublist.resize(target_width, hint.height())
-        widget.updateGeometry()
-
-        # Get dimensions.  Measured from the layout slot, not the raw row: an
-        # option-box wrap puts a container in the slot and the row inside it
-        # (see _anchor_item).
-        anchor = self._anchor_item(widget)
-        parent_list_width = self.width()
-        parent_list_height = self.height()
-        child_widget_width = anchor.width()
-        child_widget_height = anchor.height()
-        new_list_width = widget.sublist.width()
-        new_list_height = widget.sublist.height()
-
-        # Calculate position
-        x, y = self._calculate_sublist_position(
-            widget,
-            parent_list_width,
-            parent_list_height,
-            child_widget_width,
-            child_widget_height,
-            new_list_width,
-            new_list_height,
-        )
-
-        # Compute base position using widget's top-left, then apply offsets.
-        # A click-mode flyout is a top-level window (isWindow) — its move()
-        # takes GLOBAL coordinates, so the parent-origin subtraction must be
-        # skipped. Hover-mode sublists are window children and keep the
-        # parent-relative math.
-        parent = widget.sublist.parent()
-        base_point = anchor.mapToGlobal(QtCore.QPoint(0, 0))
-
-        if parent and not widget.sublist.isWindow():
-            parent_origin = parent.mapToGlobal(QtCore.QPoint(0, 0))
-            base_point -= parent_origin
-
-        pos = base_point + QtCore.QPoint(x, y)
-        widget.sublist.move(pos)
-
         # Show AFTER positioning to prevent a flash at the wrong location
+        self._seat_sublist(widget)
+        self._opened_row = widget
         widget.sublist.show()
         widget.sublist.raise_()
-
-        # Top-level flyouts can land partially off-screen (the embedded root
-        # can sit anywhere, unlike the fullscreen overlay) — clamp into the
-        # screen's available area.
-        if widget.sublist.isWindow():
-            self._ensure_sublist_on_screen(widget.sublist)
 
     def eventFilter(self, widget, event):
         """Filter events for the ExpandableList.
@@ -1853,7 +2046,12 @@ class ExpandableList(QtWidgets.QWidget, AttributesMixin):
             # Click mode: hover only *navigates* an already-open chain
             # (menubar behavior — sibling switch, nested fan-out); it never
             # opens one from idle. The chain flag lives on the root.
-            if not self._auto_open_suppressed():
+            # A row passing under a scroll arrow is not hovered either (see
+            # _open_row_under_pointer).
+            on_arrow = self._scroller is not None and self._scroller.on_arrow(
+                self._cursor_pos()
+            )
+            if not on_arrow and not self._auto_open_suppressed():
                 if not self._click_mode() or self._get_root_list()._click_chain_open:
                     self._request_widget_open(widget)
 
@@ -1896,6 +2094,11 @@ class ExpandableList(QtWidgets.QWidget, AttributesMixin):
                 # emitting. Harmless no-op on non-button items (QLabel rows).
                 if hasattr(widget, "setDown"):
                     widget.setDown(False)
+
+                if not widget.isEnabled() or self.absorb_release(
+                    self._cursor_pos()
+                ):
+                    return True  # picked nothing: the list stays as it is
 
                 # Click mode: a release drives open/close instead of hover.
                 # Items are filtered by their OWNING list (installEventFilter

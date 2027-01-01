@@ -6,6 +6,7 @@ from unittest.mock import MagicMock, patch
 from qtpy import QtCore, QtWidgets, QtGui
 from conftest import QtBaseTestCase, setup_qt_application
 from uitk.themes.style_sheet import StyleSheet
+from uitk.widgets.mixins.attributes import AttributesMixin
 
 # Ensure QApplication exists
 app = setup_qt_application()
@@ -287,6 +288,14 @@ class TestStyleSheetTemplateEngine(QtBaseTestCase):
             self.assertEqual(StyleSheet._alpha(ground), 255.0, f"{theme}: opaque")
             self.assertLess(max(ground[:3]), 100, f"{theme}: dark")
 
+    def test_contrast_is_wcags(self):
+        """WCAG 2.1's own figures: black on white 21:1, and #767676 the palest
+        gray that passes 4.5:1 on white."""
+        ratio = StyleSheet._contrast
+        self.assertAlmostEqual(ratio("#000000", "#ffffff"), 21.0)
+        self.assertAlmostEqual(ratio((118, 118, 118), (255, 255, 255)), 4.542, places=3)
+        self.assertLess(ratio("#777777", "#ffffff"), 4.5)
+
     def test_chrome_background_is_translucent_except_high_contrast(self):
         """The shipped chrome is semi-transparent in the standard themes;
         high-contrast stays opaque (translucency hurts legibility there)."""
@@ -329,6 +338,105 @@ class TestStyleSheetTemplateEngine(QtBaseTestCase):
                 missing,
                 f"theme '{theme_name}' is missing tokens used in style.qss: {sorted(missing)}",
             )
+
+    @staticmethod
+    def _ground(widget):
+        """The color *widget* paints behind its text, by its bottom-right corner."""
+        QtWidgets.QApplication.processEvents()
+        image = widget.grab().toImage()
+        return image.pixelColor(image.width() - 4, image.height() - 4).getRgb()[:3]
+
+    def _tinted_pair(self, cls, theme, **overrides):
+        """A styled host's plain and tinted *cls*, shown."""
+        host = self.track_widget(QtWidgets.QWidget())
+        layout = QtWidgets.QVBoxLayout(host)
+        pair = []
+        for tinted in (False, True):
+            w = cls("x")
+            w.setFixedSize(80, 20)
+            AttributesMixin().set_attributes(w, set_tinted=tinted)
+            layout.addWidget(w)
+            pair.append(w)
+        StyleSheet().set(widget=host, theme=theme, **overrides)
+        host.show()
+        return pair
+
+    def test_a_tint_is_the_users_own_ground_moved_toward_the_text(self):
+        """``set_tinted``: derived from whatever ground and text the style has,
+        so it holds on any theme, on a user's colors, and on a pale ground."""
+        self.assertTrue(StyleSheet._is_derived_token("TINTED_BACKGROUND"))
+        cases = [(theme, {}) for theme in StyleSheet.themes]
+        cases.append(("dark", {"WIDGET_BACKGROUND": "rgb(20,60,30)"}))
+        cases.append(
+            (
+                "light",
+                {"WIDGET_BACKGROUND": "rgb(250,250,250)", "TEXT_COLOR": "rgb(0,0,0)"},
+            )
+        )
+        for theme, overrides in cases:
+            for cls in (QtWidgets.QLabel, QtWidgets.QPushButton):
+                with self.subTest(theme=theme, overrides=overrides, cls=cls.__name__):
+                    plain, tinted = map(
+                        self._ground, self._tinted_pair(cls, theme, **overrides)
+                    )
+                    style = {**StyleSheet.themes[theme], **overrides}
+                    text = StyleSheet._parse_color(style["TEXT_COLOR"])[:3]
+                    for ground, moved, goal in zip(plain, tinted, text):
+                        self.assertAlmostEqual(
+                            moved, ground + (goal - ground) * 0.10, delta=1
+                        )
+                    self.assertNotEqual(plain, tinted)
+
+    def test_the_tint_offset_is_a_setting(self):
+        plain, tinted = self._tinted_pair(QtWidgets.QLabel, "dark", TINT_OFFSET="0%")
+        self.assertEqual(self._ground(plain), self._ground(tinted))
+        plain, tinted = self._tinted_pair(QtWidgets.QLabel, "dark", TINT_OFFSET="50%")
+        self.assertGreater(self._ground(tinted)[0], self._ground(plain)[0] + 60)
+
+    def test_a_tint_set_on_a_shown_widget_takes_hold_and_lets_go(self):
+        plain, tinted = self._tinted_pair(QtWidgets.QLabel, "dark")
+        before, tint = self._ground(plain), self._ground(tinted)
+        AttributesMixin().set_attributes(plain, set_tinted=True)
+        AttributesMixin().set_attributes(tinted, set_tinted=False)
+        self.assertEqual((self._ground(plain), self._ground(tinted)), (tint, before))
+
+    def test_a_control_is_as_solid_in_every_state_as_at_rest(self):
+        """The dark theme's hover and checked colors were a little see-through on
+        an opaque control: what lay behind a list showed through the hovered row.
+        Fixed: 2026-12-22
+        """
+        states = (
+            "BUTTON_HOVER",
+            "BUTTON_HOVER_TINT",
+            "BUTTON_CHECKED",
+            "BUTTON_CHECKED_TINT",
+            "WIDGET_BACKGROUND_HOVER",
+            "WIDGET_BACKGROUND_HOVER_TINT",
+            "TINTED_BACKGROUND",
+            "DISABLED_BACKGROUND",
+            "DISABLED_CHECKED_BACKGROUND",
+        )
+        for theme, palette in StyleSheet.themes.items():
+            colors = dict(palette)
+            StyleSheet._derive_internal_vars(colors)
+            for token in ("WIDGET_BACKGROUND", *states):
+                with self.subTest(theme=theme, token=token):
+                    alpha = StyleSheet._parse_color(colors[token])[3]
+                    self.assertIsNone(alpha, colors[token])
+
+    def test_a_tinted_control_still_shows_its_states(self):
+        """The tint is the resting ground: disabled and checked paint over it."""
+        for cls, change in (
+            (QtWidgets.QLabel, lambda w: w.setEnabled(False)),
+            (QtWidgets.QPushButton, lambda w: w.setEnabled(False)),
+            (
+                QtWidgets.QPushButton,
+                lambda w: (w.setCheckable(True), w.setChecked(True)),
+            ),
+        ):
+            plain, tinted = self._tinted_pair(cls, "dark")
+            change(plain), change(tinted)
+            self.assertEqual(self._ground(plain), self._ground(tinted), cls.__name__)
 
     def test_an_off_icon_is_the_ground_lifted_toward_the_icon_color(self):
         """``ICON_OFF``: derived, so it follows the theme's icon color and

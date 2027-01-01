@@ -146,6 +146,8 @@ sb.register_ui("editor", EditorWidget)
 sb.loaded_ui.editor.show(app_exec=True)
 ```
 
+A Slots class can bring its window instead: one that states a `UI_NAME` and a classmethod `build_ui(switchboard)` needs no `register_ui` line ([parameter panels](reference/bridge.md#the-panels-window) work this way).
+
 A `.ui` file of the same name wins. A name with neither a file nor a builder still resolves to its slot class, as an empty window the slot class fills in its constructor. For forms, `sb.form_panel(fields)` builds the rows from plain dicts.
 
 ---
@@ -349,6 +351,8 @@ icon = sb.get_icon("save")                # raw registered QIcon (no recoloring)
 
 Which drawing a name shows is the user's to change, across the application or on one button: see [Icon Editor](reference/widgets.md#icon-editor).
 
+`TINT_OFFSET` (a percent; `"10%"` by default) is how far a tinted label or button (`set_tinted=True`) moves from `WIDGET_BACKGROUND` toward `TEXT_COLOR`. There is no tint color to set: it follows whatever colors the theme has, lighter on a dark theme and darker where the text is dark, and `"0%"` turns it off. Hover, checked and disabled look as they do untinted. The Style Editor lists it with the basic settings; `StyleSheet.set_variable("TINT_OFFSET", "20%", theme="dark")` sets it in code.
+
 `WINDOW_BLUR` (`"on"`/`"off"`; on by default, except in the opaque `high-contrast` theme) blurs the desktop seen through a translucent window background — frosted glass instead of see-through — for every window `style.set` styles and the popups they open (Windows 10+, macOS, and KDE Plasma on X11 while its blur effect is on; elsewhere the background stays translucent, and `Bootstrap.blurs()` says which). It is a theme token like any other: the Style Editor shows it as a check box under *Effects*, and `StyleSheet.set_variable("WINDOW_BLUR", "off", theme="dark")` sets the same persisted override.
 
 `WINDOW_BLUR_OPACITY` (a percent; `"60%"` by default) is how much of `WINDOW_BACKGROUND`'s alpha a window keeps while it is blurred: lower shows more of the frosted desktop. The blur's own strength is the desktop's and cannot be set. Where nothing blurs (`WINDOW_BLUR` off, or a desktop without blur) the background keeps its full alpha, so an unblurred window never turns more see-through; context menus (`QMenu`, `ContextMenu`) are opaque, on `MENU_BACKGROUND`. It follows the theme, not each window: a window a caller keeps opaque, or a panel docked into a host, paints the thinner fill over its own ground. The Style Editor shows it as a `%` spin box under *Effects*, grayed out while `WINDOW_BLUR` is off or the desktop can't blur; `StyleSheet.set_variable("WINDOW_BLUR_OPACITY", "65%", theme="dark")` sets it in code.
@@ -376,6 +380,8 @@ sb.message_box("Proceed?", "Yes", "No", "Cancel")            # a prompt: "Yes", 
 
 name = sb.input_dialog("Rename", "New name:", "cube_01")     # None on cancel
 names = sb.list_input_dialog(["red", "blue"], "Pick", "Materials:")  # [] on cancel
+mode = sb.choice_dialog([("rig", "Transfer the rig", "Rebuilt there."), ("bake", "Bake to keys", "Every frame keyed.")],
+                        "Send", current="rig", ok_text="Send")  # the value; None on cancel
 if sb.confirm("Delete 3 items?", yes="Delete", no="Cancel"):  # True or False
     ...
 
@@ -509,7 +515,7 @@ See `MainWindow.sync_widget_values` in [mainWindow.py](../uitk/widgets/mainWindo
 
 ### Live preview
 
-A panel whose operation changes a scene can preview it: a check box runs the operation on the selection as a throwaway pass, each option change rolls it back and runs it again, unchecking rolls it back for good, and the commit button keeps the result as one undo step. With no preview running, the commit button runs the operation once, as one undo step too (`require_preview=True` keeps it dead until a preview runs); a failure is reported and switches the preview off.
+A panel whose operation changes a scene can preview it: a check box runs the operation on the selection as a throwaway pass, each option change rolls it back and runs it again (a typed number is one change, made when it is entered), unchecking rolls it back for good, and the commit button keeps the result as one undo step. With no preview running, the commit button runs the operation once, as one undo step too (`require_preview=True` keeps it dead until a preview runs); a failure is reported and switches the preview off.
 
 ```python
 # in a Slots class's __init__; tk is the host library (mayatk or blendertk)

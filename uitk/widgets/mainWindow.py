@@ -721,13 +721,9 @@ class MainWindow(
         """
         state = self._relative_states.get(ui_name)
         if state is None:
-            # Host-namespaced to match add_ui's branch naming (see
-            # _Shortcuts.host_namespaced_branch) -- a sibling
-            # branch built here must resolve to the SAME key a loaded sibling
-            # would use, or a value written via this fallback would silently
-            # land in the wrong host's store.
-            branch = self.sb._host_namespaced_branch(ui_name)
-            state = StateManager(self.sb.settings.branch(branch))
+            # The settings a loaded sibling would keep: a value written here
+            # must land in the same store.
+            state = StateManager(self.sb.ui_settings(ui_name))
             self._relative_states[ui_name] = state
         return state
 
@@ -893,9 +889,9 @@ class MainWindow(
         if self.property("_header_minimized") or self.property("_header_collapsed"):
             return
 
-        geometry = self.saveGeometry()
-        # Store QByteArray directly using the clean API
-        self.settings.setByteArray("window_geometry", geometry)
+        # Saved now, so not again later: a closed window's timer would write over a newer window's size.
+        self._geometry_save_timer.stop()
+        self.settings.setByteArray("window_geometry", self.saveGeometry())
         self.logger.debug(
             f"[save_window_geometry]: Saved window geometry for {self.objectName()}"
         )

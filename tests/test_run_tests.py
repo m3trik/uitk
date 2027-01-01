@@ -296,6 +296,37 @@ class TestRunLogFidelity(RunnerTestCase):
         self.assertNotIn("PROBE-PRINTED-EXPLANATION", text)
 
 
+class TestRunLogIsTheRunsOwn(RunnerTestCase):
+    """Two runs started in the same second appended to one log, named for the
+    second alone. Added: 2026-12-24."""
+
+    def setUp(self):
+        self.artifacts = ptk.TempArtifacts("uitk_run_log", policy="scoped")
+        self.addCleanup(self.artifacts.cleanup)
+        # The runner's logger is the running suite's own: put it back as it was.
+        self.logger = logging.getLogger("UITK.TestRunner")
+        self.addCleanup(self._restore, self.logger.handlers[:])
+        self.logger.handlers.clear()
+
+    def _restore(self, handlers):
+        for handler in self.logger.handlers:
+            handler.close()
+        self.logger.handlers[:] = handlers
+
+    def test_runs_of_the_same_second_log_apart(self):
+        paths = set()
+        for pid in (1, 2):
+            with mock.patch.object(
+                self.runner, "LOG_DIR", Path(self.artifacts.dir_path("logs"))
+            ), mock.patch.object(self.runner, "datetime") as clock, mock.patch.object(
+                self.runner.os, "getpid", return_value=pid
+            ):
+                clock.now.return_value = datetime(2026, 1, 1)
+                runner = self.runner.TestSuiteRunner(verbosity=0, log_to_file=True)
+            paths.add(runner.log_file_path)
+        self.assertEqual(len(paths), 2)
+
+
 class TestBadgeWiring(RunnerTestCase):
     """The gate is wired into the badge write, not merely importable."""
 

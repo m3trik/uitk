@@ -18,6 +18,7 @@ from qtpy import QtCore, QtWidgets  # noqa: E402
 from uitk.managers.icon_manager import IconManager  # noqa: E402
 from uitk.managers.settings_manager import SettingsManager  # noqa: E402
 from uitk.switchboard import Switchboard  # noqa: E402
+from uitk.widgets.footer import Footer  # noqa: E402
 
 #: A panel of two buttons; what they show is its Slots class's to say.
 UI = (
@@ -78,12 +79,23 @@ class TardySlots(_Slots):
         pass
 
 
+class FootedSlots(_Slots):
+    """Its icon buttons are rows its footer builds."""
+
+    def central_init(self, widget):
+        rows = (("b007", "save", "Save It", "Keeps the work."),)
+        Footer(widget).add_slot_buttons(rows)
+
+    def b007(self):
+        pass
+
+
 def _set_elsewhere(widget):
     IconManager.set_icon(widget, "link")
 
 
 class _EditorCase(QtBaseTestCase):
-    NAMES = ("outside", "plainer", "spinner", "spinner#submenu", "tardy")
+    NAMES = ("footed", "outside", "plainer", "spinner", "spinner#submenu", "tardy")
 
     def setUp(self):
         super().setUp()
@@ -103,7 +115,7 @@ class _EditorCase(QtBaseTestCase):
             Path(folder.name, f"{name}.ui").write_text(UI, encoding="utf-8")
         self.sb = Switchboard(
             ui_source=folder.name,
-            slot_source=[SpinnerSlots, PlainerSlots, OutsideSlots, TardySlots],
+            slot_source=[SpinnerSlots, PlainerSlots, OutsideSlots, TardySlots, FootedSlots],
             log_level="WARNING",
         )
         self.editor = self.track_widget(self.sb.editors.get("icon_editor"))
@@ -277,15 +289,23 @@ class TestTheUis(_EditorCase):
         self.assertEqual(self.loaded(), [])
 
     def test_a_ui_that_sets_icons_is_listed_once_and_the_others_are_hidden(self):
-        self.assertEqual(self.targets(), ["Application", "spinner", "tardy"])
+        self.assertEqual(self.targets(), ["Application", "footed", "spinner", "tardy"])
         self.assertTrue(self.editor.chk_hide_empty.isChecked())
 
     def test_the_hidden_ones_can_be_listed_and_stay_listed(self):
         self.editor.chk_hide_empty.setChecked(False)
-        self.assertEqual(self.targets(), ["Application", "outside", "plainer", "spinner", "tardy"])
+        self.assertEqual(self.targets(), ["Application", "footed", "outside", "plainer", "spinner", "tardy"])
         self.assertEqual(self.loaded(), [])
         again = self.track_widget(type(self.editor)(self.sb))
         self.assertFalse(again.chk_hide_empty.isChecked())
+
+    def test_a_ui_whose_footer_builds_its_icon_buttons_is_listed(self):
+        """Materials was missing until it had been opened once. Added: 2026-12-30"""
+        self.assertIn("footed", self.targets())
+        self.assertEqual(self.loaded(), [])
+        self.editor.show_ui("footed")
+        app.processEvents()
+        self.assertEqual(self.row("save", "footed/b007"), ("save", False))
 
     def test_picking_a_ui_never_opened_lists_its_buttons(self):
         self.assertTrue(self.editor.show_ui("spinner"))
@@ -305,7 +325,7 @@ class TestTheUis(_EditorCase):
         self.editor.show_ui("outside")
         self.assertEqual(self.shown(), ["b000"])
         self.editor.chk_hide_empty.setChecked(True)
-        self.assertEqual(self.targets(), ["Application", "outside", "spinner", "tardy"])
+        self.assertEqual(self.targets(), ["Application", "footed", "outside", "spinner", "tardy"])
         self.assertEqual(self.editor.ui_name, "outside")
 
     def test_a_ui_with_none_says_so(self):
@@ -324,7 +344,7 @@ class TestTheUis(_EditorCase):
     def test_a_ui_of_another_application_s_is_listed_while_its_button_is_changed(self):
         IconManager.icon_map.set("save", "check", button="elsewhere/b007")
         self.editor.refresh()
-        self.assertEqual(self.targets(), ["Application", "elsewhere", "spinner", "tardy"])
+        self.assertEqual(self.targets(), ["Application", "elsewhere", "footed", "spinner", "tardy"])
         self.editor.show_ui("elsewhere")
         self.assertEqual(self.shown(), ["b007"])
         self.assertEqual(self.row("save", "elsewhere/b007"), ("check", True))
@@ -334,7 +354,7 @@ class TestTheUis(_EditorCase):
         self.editor.select("undo", "spinner/b000")
         self.panel_button("newcomer/b000", "save", text="Save")
         app.sendEvent(self.editor, QtCore.QEvent(QtCore.QEvent.WindowActivate))
-        self.assertEqual(self.targets(), ["Application", "newcomer", "spinner", "tardy"])
+        self.assertEqual(self.targets(), ["Application", "footed", "newcomer", "spinner", "tardy"])
         self.assertEqual(self.editor.selected(), ("undo", "spinner/b000"))
 
     def test_showing_the_window_keeps_the_ui_and_the_selection(self):

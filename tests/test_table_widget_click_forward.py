@@ -3,8 +3,8 @@
 """Unit tests for ``TableWidget`` cell-widget click-forwarding.
 
 A cell widget installed via ``setCellWidget`` can be narrower than its cell —
-e.g. a combobox with ``AdjustToContents`` self-resizes to its content width
-after the view's layout and isn't re-stretched until the next relayout. The
+e.g. a plain ``QComboBox`` with ``AdjustToContents`` self-resizes to its content
+width after the view's layout and isn't re-stretched until the next relayout. The
 rest of the cell then reads as inert dead space: a click there reaches the
 table, not the widget.
 

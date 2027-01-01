@@ -186,7 +186,7 @@ The adapters that ship: `mayatk.MayaMarkingMenuHost` (Maya's main window, `MayaU
 | Mouse button pressed (while held) | `mousePressEvent` — a lone **Left** press over an interactive item of the current menu is classified as a click (`_is_menu_item_press`) and left for the release to dispatch; any other press re-syncs the chord and switches menus |
 | Secondary key pressed (while held) | `keyPressEvent` — resolved as an `extra_key` chord part; a non-default match shows that menu |
 | Hover over a nav `MenuButton` | `child_enterEvent` → `_set_submenu` — transition to the button's `submenu_name()`, overlay path grows |
-| Mouse released over an owned item | `mouseReleaseEvent` / `child_mouseButtonReleaseEvent` → `_handle_menu_item_release` — the click dispatches **immediately on the first release** of a chord; the per-gesture `_action_dispatched` latch swallows the trailing release so it fires exactly once |
+| Mouse released over an owned item | `mouseReleaseEvent` / `child_mouseButtonReleaseEvent` → `_handle_menu_item_release` — the click dispatches **immediately on the first release** of a chord; the per-gesture `_action_dispatched` latch swallows the trailing release so it fires exactly once. A disabled item picks nothing and the menu stays |
 | Mouse released over empty overlay | Chord **navigation** — `_defer_partial_or_settle` + `_sync_menu_to_state` switch to the menu the remaining state resolves to |
 | Activation key released | `_on_activation_release` — `request_hide()` visible standalone windows, hide menu (the hide restores the dim) |
 

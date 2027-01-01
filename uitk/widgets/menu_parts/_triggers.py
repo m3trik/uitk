@@ -11,7 +11,6 @@ items is released on (per-item overrides via ``set_hide_on_trigger``).
 One part of :class:`~uitk.widgets.menu.Menu` (see ``menu_parts``).
 """
 
-import warnings
 from typing import TYPE_CHECKING, Optional, Tuple, Union
 
 from qtpy import QtCore, QtWidgets
@@ -39,6 +38,7 @@ class _MenuTrigger:
         self.filter_target: Optional[QtWidgets.QWidget] = None
         self.pending_event_filter_install = False
         self.parent_signal_source: Optional[Tuple[QtWidgets.QWidget, str]] = None
+        self.parent_connection: Optional[QtCore.QMetaObject.Connection] = None
         self.pending_trigger_hook = False
         # Deferred hide used by hide_on_trigger (parented to the menu so it
         # dies with it instead of firing into a deleted widget).
@@ -174,26 +174,13 @@ class _MenuTrigger:
         """Get the effective anchor widget (parent or filter target)."""
         return self._menu.parent() or self.filter_target
 
-    def get_parent_signal_slot(self, signal_name: str):
-        """Get the appropriate slot for a parent signal name."""
-        if signal_name in ("clicked", "pressed"):
-            return self._menu._on_parent_triggered
-        return None
-
     def disconnect_parent_signal(self) -> None:
         if not self.parent_signal_source:
             return
 
         parent, signal_name = self.parent_signal_source
-        slot = self.get_parent_signal_slot(signal_name)
-        if parent and slot:
-            # Use warnings filter to suppress PyQt's RuntimeWarning when slot wasn't connected
-            with warnings.catch_warnings():
-                warnings.simplefilter("ignore", RuntimeWarning)
-                try:
-                    getattr(parent, signal_name).disconnect(slot)
-                except (TypeError, RuntimeError):
-                    pass
+        # By handle: by method, Maya's Qt (PySide 6.5) often refuses.
+        QtCore.QObject.disconnect(self.parent_connection)
         self._menu.logger.debug(
             f"Menu._disconnect_parent_signal: Disconnected {signal_name} from {parent}"
         )
@@ -216,19 +203,8 @@ class _MenuTrigger:
         # The menu's own slot (not this part's): a QObject receiver, so the
         # connection drops when the menu is destroyed.
         slot = self._menu._on_parent_triggered
-        signal = getattr(parent, signal_name)
-
-        # Disconnect any existing connection and connect the slot
-        # Use warnings filter to suppress PyQt's RuntimeWarning when slot wasn't connected
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore", RuntimeWarning)
-            try:
-                signal.disconnect(slot)
-            except (TypeError, RuntimeError):
-                pass
-
         try:
-            signal.connect(slot)
+            self.parent_connection = getattr(parent, signal_name).connect(slot)
         except (TypeError, RuntimeError):
             return False
 

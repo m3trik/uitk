@@ -1086,7 +1086,7 @@ class TestOneSelectorOnARealMenu(QtBaseTestCase):
 
     ``setup`` used to add a selector of its own among the menu's items while
     the menu still built its own on first show: two rows, one preset store
-    (the LOD Groups and Mesh Converter header menus, 2026-12-13).
+    (the LOD Groups and File Converter header menus, 2026-12-13).
     """
 
     def setUp(self):
@@ -1317,6 +1317,14 @@ class TestUncoveredKeyWarning(BaseTestCase):
     def tearDown(self):
         shutil.rmtree(self._tmp, ignore_errors=True)
         super().tearDown()
+
+    def test_save_keeps_the_number_the_field_shows(self):
+        """Typed and not entered: the save button takes no focus from the field."""
+        self.spn.setKeyboardTracking(False)
+        self.spn.lineEdit().setText("7")
+        self.mgr.save("full")
+        kept = json.loads((self._tmp / "full.json").read_text(encoding="utf-8"))
+        self.assertEqual(kept["spn_b"], 7)
 
     def test_load_warns_on_uncovered_widgets(self):
         self.mgr.save("full")
@@ -1679,6 +1687,12 @@ class TestBuiltinTier(QtBaseTestCase):
 
         combo.setCurrentIndex(combo.findText("custom"))  # user
         self.assertEqual(self._menu_labels(combo), ["Rename", "Open Folder", "Delete"])
+
+    def test_open_folder_opens_the_preset_folder(self):
+        combo = self._wire_combo()
+        with mock.patch("pythontk.FileUtils.open_explorer") as opened:
+            self._menu_callback(combo, "Open Folder")()
+        opened.assert_called_once_with(str(self.mgr.preset_dir), logger=self.mgr.logger)
 
     @staticmethod
     def _toolbar_buttons(combo):

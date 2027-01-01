@@ -27,8 +27,12 @@ preview runs), for state the rollback must not undo.
 The widgets are duck-typed: the checkbox needs ``toggled.connect`` /
 ``setChecked`` / ``isChecked``, the button ``clicked.connect`` /
 ``setEnabled``, and either one's ``window()`` may offer ``on_show`` /
-``on_hide`` signals (uitk's ``MainWindow`` does). Nothing here imports Qt, so a
-headless host drives a preview with stand-ins.
+``on_hide`` signals (uitk's ``MainWindow`` does). Qt is imported for a real
+window alone, so a headless host drives a preview with stand-ins.
+
+While a preview runs, a number typed into the panel is one change, made when it is
+entered (Enter, Tab, a click elsewhere, the commit): a field that reports each key
+would run the operation on the ``0`` of ``0.2``.
 """
 
 import logging
@@ -185,7 +189,9 @@ class PreviewController(_PreviewControllerInternal):
         finalize_func: Called after a commit, inside its undo step.
         message_func: Shows a message (a selection refused, an operation
             failed); ``None`` logs it.
-        enable_on_show: Start the preview each time the panel's window shows.
+        enable_on_show: Start the preview each time the panel's window shows,
+            where it can run: a start nobody asked for that is refused or
+            fails leaves the box unchecked and says why in the log alone.
         disable_on_hide: Discard the preview when the panel's window hides.
         validation_func: ``(objects) -> bool``; False refuses a preview or a
             commit on that selection.
@@ -292,6 +298,10 @@ class PreviewController(_PreviewControllerInternal):
         # not start a second pass over the one being built or undone.
         self._refresh_in_progress = False
         self._in_recovery = False
+        # Set while the panel, not the person, starts the preview.
+        self._unasked = False
+        # The number fields that reported each key before the preview ran.
+        self._keyed: List[Any] = []
 
         # The tools' .ui files ship the commit button disabled (the old gated
         # contract); previewing is optional, so the state is asserted here.
@@ -347,8 +357,13 @@ class PreviewController(_PreviewControllerInternal):
 
     def conditionally_enable(self) -> None:
         """Start the preview if :attr:`enable_on_show` (the window showed)."""
-        if self.enable_on_show:
+        if not self.enable_on_show:
+            return
+        self._unasked = True
+        try:
             self.enable()
+        finally:
+            self._unasked = False
 
     def conditionally_disable(self) -> None:
         """Discard the preview if :attr:`disable_on_hide` (the window hid)."""
@@ -383,6 +398,7 @@ class PreviewController(_PreviewControllerInternal):
         """Start the preview on the selection (running: a no-op)."""
         if self._enabled:
             return
+        self._take_typed()
         objects = self._gated_selection()
         # The precondition runs before the capture, so the capture holds the
         # state the preview starts from; a failed one aborts the enable.
@@ -391,6 +407,7 @@ class PreviewController(_PreviewControllerInternal):
             return
         self.session.begin(objects)
         self._enabled = True
+        self._wait_for_whole_numbers(True)
         if self._refresh_in_progress:
             # Re-entered from inside another step, which owns the critical
             # section: the state is set, its pass is that step's.
@@ -415,6 +432,8 @@ class PreviewController(_PreviewControllerInternal):
             return
         self._refresh_in_progress = True
         try:
+            # What another field still being typed in shows is what this pass uses.
+            self._take_typed()
             self.session.rollback()
             self._run_pass()
         finally:
@@ -443,6 +462,9 @@ class PreviewController(_PreviewControllerInternal):
         if self._refresh_in_progress:
             return
         previewing = self._enabled
+        self._take_typed()
+        if previewing and not self._enabled:
+            return  # what was typed failed, and was reported
         if not previewing and self.require_preview:
             return
         objects = None if previewing else self._gated_selection()
@@ -496,6 +518,36 @@ class PreviewController(_PreviewControllerInternal):
         self.cleanup()
 
     # ---------------------------------------------------------------- internals
+    def _number_fields(self) -> List[Any]:
+        """The panel's number fields; none on a stand-in's window."""
+        window = self.window() if self.window else None
+        if window is None or not hasattr(window, "findChildren"):
+            return []
+        from qtpy import QtWidgets
+
+        return window.findChildren(QtWidgets.QAbstractSpinBox)
+
+    def _take_typed(self) -> None:
+        """Have the panel's number fields hold what is typed in them."""
+        for field in self._number_fields():
+            field.interpretText()
+
+    def _wait_for_whole_numbers(self, wait: bool) -> None:
+        """Have the number fields report a typed number once it is entered, or
+        (*wait* off) each key again: those that did before."""
+        if wait:
+            self._keyed = [f for f in self._number_fields() if f.keyboardTracking()]
+            for field in self._keyed:
+                field.setKeyboardTracking(False)
+            return
+        fields, self._keyed = self._keyed, []
+        for field in fields:
+            try:
+                field.interpretText()
+                field.setKeyboardTracking(True)
+            except RuntimeError:  # deleted with its panel
+                pass
+
     def _undo_name(self) -> str:
         return (
             self.undo_message
@@ -508,12 +560,22 @@ class PreviewController(_PreviewControllerInternal):
         must not run on it. Gates a preview and a commit alike."""
         objects = list(self.session.selection() or [])
         if not objects:
-            self.message_func("No objects selected.")
+            self._refuse("No objects selected.")
             return None
         if not self.validate_operation(objects):
-            self.message_func("Operation validation failed.")
+            self._refuse("Operation validation failed.")
             return None
         return objects
+
+    def _refuse(self, message: str, fault: str = "") -> None:
+        """Tell the person why their preview or commit did not run (*fault*: the
+        exception behind it, for the log); one they did not ask for, the log alone."""
+        if self._unasked:
+            self.logger.info(f"No preview as the panel opened: {fault or message}")
+            return
+        if fault:
+            self.logger.exception(fault)
+        self.message_func(message)
 
     def _prepare(self, objects: Sequence[Any]) -> bool:
         """Run the operation's ``prepare_operation``; False (reported) when it
@@ -524,8 +586,7 @@ class PreviewController(_PreviewControllerInternal):
         try:
             prepare(list(objects))
         except Exception as e:
-            self.logger.exception(f"prepare_operation raised: {e}")
-            self.message_func(self._format_op_error(e))
+            self._refuse(self._format_op_error(e), f"prepare_operation raised: {e}")
             return False
         return True
 
@@ -537,8 +598,7 @@ class PreviewController(_PreviewControllerInternal):
         try:
             self.session.run()
         except Exception as e:
-            self.logger.exception(f"perform_operation raised: {e}")
-            self.message_func(self._format_op_error(e))
+            self._refuse(self._format_op_error(e), f"perform_operation raised: {e}")
             # A failed pass is no preview: left on, the checked box claimed a
             # preview that is not there, over what the pass left behind.
             try:
@@ -559,6 +619,7 @@ class PreviewController(_PreviewControllerInternal):
 
     def _set_off(self) -> None:
         self._enabled = False
+        self._wait_for_whole_numbers(False)
         self._set_checkbox(False)
         self._sync_commit_enabled(False)
 

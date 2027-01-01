@@ -27,6 +27,7 @@ from __future__ import annotations
 
 from qtpy import QtCore, QtGui, QtWidgets
 
+from uitk.widgets.delegates._cell_capture import _CellCaptureDelegate
 from uitk.widgets.delegates.row_selection import RowSelectionBorderDelegate
 from uitk.widgets.mixins.convert import ConvertMixin
 
@@ -106,25 +107,17 @@ class ShortcutCaptureEdit(QtWidgets.QLineEdit):
         self.chordCaptured.emit()
 
 
-class ShortcutCaptureDelegate(QtWidgets.QStyledItemDelegate):
+class ShortcutCaptureDelegate(_CellCaptureDelegate):
     """Item delegate that edits a cell via in-cell key capture.
 
-    Emits ``captured(row, col, sequence)`` when the user commits a chord.
-    The emit is deferred one event-loop tick so a slot may safely rebuild
-    the view (e.g. ``setRowCount(0)``) without the editor being torn down
-    mid-commit.
+    Emits ``captured(row, col, sequence)`` when the user commits a chord,
+    one event-loop tick later: a slot may rebuild the view.
     """
-
-    captured = QtCore.Signal(int, int, str)
 
     def createEditor(self, parent, option, index):
         editor = ShortcutCaptureEdit(parent)
         editor.chordCaptured.connect(lambda e=editor: self._commit(e))
         return editor
-
-    def _commit(self, editor):
-        self.commitData.emit(editor)
-        self.closeEditor.emit(editor, QtWidgets.QAbstractItemDelegate.NoHint)
 
     def setEditorData(self, editor, index):
         editor.setText(index.data() or "")
@@ -133,12 +126,7 @@ class ShortcutCaptureDelegate(QtWidgets.QStyledItemDelegate):
         seq = editor.sequence()
         if seq is None:  # closed without capturing (Esc / focus loss)
             return
-        # Defer one event-loop tick (2-arg singleShot — supported on every
-        # Qt binding incl. Maya's bundled PySide6) so the emit lands at top
-        # level: an on_capture slot may rebuild the view (setRowCount(0))
-        # without the editor being torn down mid-commit.
-        row, col = index.row(), index.column()
-        QtCore.QTimer.singleShot(0, lambda: self.captured.emit(row, col, seq))
+        self._emit_captured(index, seq)
 
     @staticmethod
     def install_shortcut_capture(
@@ -179,17 +167,7 @@ class ShortcutCaptureDelegate(QtWidgets.QStyledItemDelegate):
             BorderedShortcutCaptureDelegate if bordered else ShortcutCaptureDelegate
         )
         delegate = delegate_cls(table)
-        delegate.captured.connect(on_capture)
-        table.setItemDelegateForColumn(column, delegate)
-
-        def _open(row, col):
-            if col != column:
-                return
-            item = table.item(row, col)
-            if item is not None and (item.flags() & QtCore.Qt.ItemIsEditable):
-                table.editItem(item)
-
-        table.cellDoubleClicked.connect(_open)
+        delegate._install(table, column, on_capture)
         return delegate
 
 

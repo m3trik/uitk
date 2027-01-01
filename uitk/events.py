@@ -189,6 +189,7 @@ class MouseTracking(QtCore.QObject, ptk.LoggingMixin):
         eventFilter(self, widget, event): Filters events to track mouse move events and button press/release events.
         should_capture_mouse(self, widget): Checks if a widget should capture the mouse.
         track(self): Updates tracking data and sends enter, leave, and release events to widgets.
+        follow(self): Does what a mouse move does, for content that moved under a still pointer.
 
     Parameters:
         parent (QWidget): Parent widget for the MouseTracking object.
@@ -231,6 +232,8 @@ class MouseTracking(QtCore.QObject, ptk.LoggingMixin):
         self._viewport_by_type: dict[type, bool] = {}
         self._extra_widgets: "weakref.WeakSet[QtWidgets.QWidget]" = weakref.WeakSet()
         self._mouse_owner: QtWidgets.QWidget | None = None
+        # The parent held the mouse when this drag took it. See _hand_back.
+        self._from_parent = False
         # Gated by MarkingMenu.enable_input_logging — keeps the grab-handoff debug
         # records (and their objectName lookups) off the hot path unless a repro
         # is being recorded.
@@ -349,6 +352,17 @@ class MouseTracking(QtCore.QObject, ptk.LoggingMixin):
         # enters the tracking set — not per MouseMove.
         self._filter_viewport_widgets()
 
+    def follow(self):
+        """Take in where the pointer is, as each mouse move does: :meth:`track`
+        during a drag, let go of everything outside one.
+
+        For a widget whose content moved under a pointer that did not.
+        """
+        if self.track_on_drag_only and not self._buttons_held():
+            self._flush_hover_state()
+        else:
+            self.track()
+
     def track(self):
         """Drive enter/leave + grab handoff for whatever's under the cursor.
 
@@ -372,6 +386,14 @@ class MouseTracking(QtCore.QObject, ptk.LoggingMixin):
         breaks QSS ``:hover`` during a parent-grab drag (the marking-menu
         failure mode).
         """
+        if (
+            self._mouse_owner is not None
+            and QtWidgets.QWidget.mouseGrabber() is not self._mouse_owner
+        ):
+            # Let go of behind us: that drag is over.
+            self._mouse_owner = None
+            self._from_parent = False
+
         cursor_pos = QtGui.QCursor.pos()
         top_widget = QtWidgets.QApplication.widgetAt(cursor_pos)
 
@@ -403,6 +425,8 @@ class MouseTracking(QtCore.QObject, ptk.LoggingMixin):
         # window) from stealing the grab from the parent's drag tracking.
         if is_tracked and self.is_widget_valid(top_widget):
             self._handle_mouse_grab(top_widget)
+        else:
+            self._hand_back()
 
         self._prev_mouse_over = set(self._mouse_over)
 
@@ -417,12 +441,19 @@ class MouseTracking(QtCore.QObject, ptk.LoggingMixin):
             return False
         return True
 
+    @staticmethod
+    def _let_go(widget):
+        """Release *widget*'s grab, if it holds one: Qt's ``releaseMouse`` drops
+        the grab whoever holds it, the parent's for a new drag included."""
+        if QtWidgets.QWidget.mouseGrabber() is widget:
+            widget.releaseMouse()
+
     def _release_mouse_for_widgets(self, widgets):
         """Releases mouse for given widgets if still valid."""
         for widget in widgets:
             if self.is_widget_valid(widget):
                 try:
-                    widget.releaseMouse()
+                    self._let_go(widget)
                 except RuntimeError:
                     continue
                 if widget is self._mouse_owner:
@@ -501,8 +532,15 @@ class MouseTracking(QtCore.QObject, ptk.LoggingMixin):
         ``mouseMoveEvent`` ignores → propagates up to the parent.
         That's what keeps :meth:`track` firing as the cursor drags
         across sibling buttons.
+
+        A disabled button does not ignore them, it swallows them, so its
+        nearest enabled parent takes the grab for it. Somebody must: while
+        nobody holds it, Qt drops every move of a drag whose press it never
+        saw (a button held before the menu came up).
         """
         try:
+            while top_widget is not None and not top_widget.isEnabled():
+                top_widget = top_widget.parentWidget()
             if (
                 top_widget
                 and top_widget.isVisible()
@@ -517,7 +555,7 @@ class MouseTracking(QtCore.QObject, ptk.LoggingMixin):
                 # Keep the current owner if dragging
                 pass
             else:
-                self._release_mouse_owner()
+                self._hand_back()
         except RuntimeError:
             self.logger.debug("Could not grab mouse: widget may have been deleted.")
 
@@ -531,11 +569,27 @@ class MouseTracking(QtCore.QObject, ptk.LoggingMixin):
         if widget is self._mouse_owner or not self.is_widget_valid(widget):
             return
 
+        if QtWidgets.QWidget.mouseGrabber() is self.parent():
+            self._from_parent = True
         self._release_mouse_owner()
         widget.grabMouse()
         self._mouse_owner = widget
         if self._input_logging_on:
             self.logger.debug(f"[handoff] grab migrated to {widget.objectName()!r}")
+
+    def _hand_back(self):
+        """Let go of the mouse over what does not take it: to the parent, while
+        the drag it was taken from the parent in goes on, else to nobody.
+
+        Qt never saw the press of such a drag (a chord's, made before the menu
+        came up), so it drops every move while nobody holds the mouse, and the
+        drag would be dead from there on. A press Qt did see needs no holder,
+        and one here would take a slider's own drag, or an open popup's, away.
+        """
+        if self._from_parent and self._buttons_held():
+            self._grab_widget(self.parent())
+        else:
+            self._release_mouse_owner()
 
     def _release_mouse_owner(self):
         """Release the currently grabbed widget, if any."""
@@ -546,7 +600,7 @@ class MouseTracking(QtCore.QObject, ptk.LoggingMixin):
                     self.logger.debug(
                         f"[handoff] releasing grab owner {self._mouse_owner.objectName()!r}"
                     )
-                self._mouse_owner.releaseMouse()
+                self._let_go(self._mouse_owner)
             except RuntimeError:
                 pass
         self._mouse_owner = None
@@ -614,12 +668,10 @@ class MouseTracking(QtCore.QObject, ptk.LoggingMixin):
                 self.update_child_widgets()
 
         if etype == QtCore.QEvent.Type.MouseMove:
-            if self.track_on_drag_only and not self._buttons_held():
-                self._flush_hover_state()
-                return False
-            self.track()
+            self.follow()
+            return False  # a move is watched, never taken
 
-        elif etype == QtCore.QEvent.Type.MouseButtonRelease:
+        if etype == QtCore.QEvent.Type.MouseButtonRelease:
             top_widget = QtWidgets.QApplication.widgetAt(QtGui.QCursor.pos())
             if (
                 isinstance(top_widget, QtWidgets.QAbstractButton)
@@ -651,6 +703,8 @@ class MouseTracking(QtCore.QObject, ptk.LoggingMixin):
 
     def _flush_hover_state(self):
         """Release grabbed widgets and emit leave events when tracking pauses."""
+        self._release_mouse_owner()  # not always one of the widgets below
+        self._from_parent = False
 
         if not (self._mouse_over or self._prev_mouse_over):
             return

@@ -222,10 +222,11 @@ class BinaryToggleOption(GatingMixin, PersistedOption, ButtonOption):
         SwitchLook.set_checked(self._widget, self._is_on == self.CHECKED_WHEN_ON)
 
     def _save_state(self):
+        """A hook. Keep the state for the next session."""
         self._store(self._STATE_KEY, bool(self._is_on))
 
     def _load_state(self):
-        """Open at the last session's state; failing that, at the default
+        """A hook. Open at the last session's state; failing that, at the default
         (a saved one, else the constructed ``initial`` already in place)."""
         saved = self._stored_bool(self._STATE_KEY)
         if saved is None:

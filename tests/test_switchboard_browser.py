@@ -23,7 +23,7 @@ from conftest import QtBaseTestCase, QtWait, setup_qt_application, write_ui_file
 
 app = setup_qt_application()
 
-from qtpy import QtCore, QtWidgets
+from qtpy import QtCore, QtGui, QtWidgets
 from uitk.handlers.ui_handler import UiHandler
 from uitk.switchboard import Switchboard
 from uitk.widgets.editors.switchboard_browser import (
@@ -1507,6 +1507,14 @@ class ChipStrip(BrowserBase):
     """The clickable tag strip auto-hides: it shows while the search row or
     the strip is hovered, or while a tag filter is on, and never when it has
     no tags to offer."""
+
+    def setUp(self):
+        super().setUp()
+        # The window may have opened under the cursor, wherever an earlier test left it.
+        self.browser.move(QtGui.QCursor.pos() + QtCore.QPoint(40, 40))
+        for widget in (self._search_row(), self.browser._search, self._strip()):
+            self._hover(widget, inside=False)
+        self._outlast_the_hide_delay()
 
     def _strip(self):
         return self.browser._chip_scroll

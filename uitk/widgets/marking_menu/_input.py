@@ -301,8 +301,8 @@ class _InputMixin:
 
     def _is_menu_item_press(self, event) -> bool:
         """True if *event* is a lone-button press over an interactive item
-        (a button) of the current start/submenu — i.e. a click to dispatch on
-        release, not a chord to resolve.
+        (a button, or a list's row) of the current start/submenu — i.e. a click
+        to dispatch on release, not a chord to resolve.
 
         Uses the event's own global position (not the live cursor) so it is
         immune to cursor drift under a pumped host event loop (Blender), and
@@ -324,7 +324,10 @@ class _InputMixin:
         if not (current_ui and current_ui.has_tags(_MARKING_MENU_TAGS)):
             return False
         target = self._owned_item_at(event.globalPos(), current_ui)
-        return isinstance(target, QtWidgets.QAbstractButton)
+        # What _handle_widget_action dispatches; a list's row is mostly a label.
+        return isinstance(target, QtWidgets.QAbstractButton) or hasattr(
+            target, "item_text"
+        )
 
     # ---------------------------------------------------------------------------------------------
     #   Stacked Widget Event handling:
@@ -562,6 +565,17 @@ class _InputMixin:
                 except RuntimeError:
                     continue  # underlying C++ object already deleted
 
+    @staticmethod
+    def _list_absorbs_release(pos, widget) -> bool:
+        """Whether the list holding *widget* takes the release at *pos* itself
+        (``ExpandableList.absorb_release``, found by name up the parents)."""
+        while widget is not None:
+            absorb = getattr(widget, "absorb_release", None)
+            if absorb is not None:
+                return absorb(pos)
+            widget = widget.parentWidget()
+        return False
+
     def _handle_menu_item_release(self, pos, widget) -> bool:
         """Dispatch a release that landed on an owned interactive item of the
         current start/submenu — the shared core of :meth:`mouseReleaseEvent`
@@ -603,6 +617,16 @@ class _InputMixin:
             # Trailing release of the chord — swallow it (consume; no second
             # action, and crucially do NOT fall through to sync, which would
             # navigate/hide the menu the first release just settled on).
+            self._clear_button_down(widget)
+            return True
+        disabled = not widget.isEnabled() and (
+            hasattr(widget, "clicked") or hasattr(widget, "item_text")
+        )
+        if disabled or self._list_absorbs_release(pos, widget):
+            # On a disabled item, on a long list's scroll arrow, or on a row
+            # slid under a pointer that never moved: nothing was picked, so
+            # nothing is dispatched and the latch stays open for the release
+            # that does pick.
             self._clear_button_down(widget)
             return True
         # Set BEFORE dispatching so a re-entrant release during _handle_widget_action

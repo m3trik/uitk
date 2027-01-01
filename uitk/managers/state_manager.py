@@ -858,6 +858,7 @@ class StateManager(ptk.LoggingMixin):
         saved = 0
         for widget in self._reset_targets(widgets):
             key = self._saved_default_key(widget)
+            ValueManager.take_typed(widget)
             if key and self.save_value(key, self._get_current_value(widget)):
                 saved += 1
             saved += self._option_box_call(widget, "save_option_defaults")

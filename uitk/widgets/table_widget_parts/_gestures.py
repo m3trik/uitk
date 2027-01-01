@@ -409,10 +409,10 @@ class _CellClicks:
         # Cell-widget click-forwarding (opt-in via
         # ``set_cell_widget_click_columns``): a bare LMB click on the empty
         # part of a cell hosting an embedded widget is forwarded to that
-        # widget. A cell widget can be narrower than its cell — e.g. a combo
-        # with ``AdjustToContents`` self-resizes to its content width after
-        # the view's layout and isn't re-stretched until the next relayout —
-        # leaving the rest of the cell interactive-looking but inert.
+        # widget. A cell widget can be narrower than its cell — the style pads
+        # the cell's text rect the view gives it, and a plain ``QComboBox``
+        # with ``AdjustToContents`` self-resizes to its content width until the
+        # next relayout — leaving the rest interactive-looking but inert.
         self.widget_columns: set = set()
         # Latched over the release that ends a drag — see ``suppressed``.
         self._suppress = False

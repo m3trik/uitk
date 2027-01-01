@@ -452,6 +452,8 @@ class UiCompiler(_UiCompilerInternal):
             subprocess.CalledProcessError: uic failed on the .ui file.
             subprocess.TimeoutExpired: uic exceeded UIC_TIMEOUT_SECONDS.
         """
+        import pythontk as ptk
+
         ui_path = Path(ui_path)
         out_path = Path(out_path) if out_path else UiCompiler.compiled_path_for(ui_path)
 
@@ -480,13 +482,13 @@ class UiCompiler(_UiCompilerInternal):
         # Unique per-call tmp suffix so concurrent writes (e.g. background
         # precompile racing the lazy load path) don't collide on the same
         # filename. Both calls produce identical content for the same .ui;
-        # whichever os.replace lands second wins, and the result is convergent.
+        # whichever rename lands second wins, and the result is convergent.
         # Use ``with_name`` (not ``with_suffix``) so the .py suffix is preserved:
         # ``foo_ui.py`` -> ``foo_ui.py.{uuid}.tmp`` rather than ``foo_ui.{uuid}.tmp``.
         tmp_path = out_path.with_name(f"{out_path.name}.{uuid.uuid4().hex}.tmp")
         try:
             tmp_path.write_text(header + body, encoding="utf-8")
-            os.replace(str(tmp_path), str(out_path))
+            ptk.FileUtils.replace_file(str(tmp_path), str(out_path))
         except Exception:
             # Best-effort cleanup of orphan tmp on failure.
             try:

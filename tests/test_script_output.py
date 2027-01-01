@@ -483,6 +483,14 @@ class TestScriptOutput(QtBaseTestCase):
         texts = [a.text() for a in self._menu_for(w).actions()]
         self.assertNotIn("Paste", texts)
 
+    def test_the_font_is_the_log_panels_at_the_size_asked_for(self):
+        """One stack for code and logs: a box drawn for one lines up in the other."""
+        from uitk.widgets._monospace_font import _MonospaceFont
+
+        w = self.track_widget(ScriptOutput(point_size=11))
+        self.assertEqual(tuple(w.font().families()), _MonospaceFont.FAMILIES)
+        self.assertEqual(w.font().pointSize(), 11)
+
     def test_select_all_shortcut_works_in_read_only(self):
         """Ctrl+A must reach QTextEdit's own handling — keyPressEvent only claims Copy."""
         w = self.track_widget(ScriptOutput())

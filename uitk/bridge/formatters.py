@@ -27,9 +27,11 @@ class _FormattersInternal(object):
     @staticmethod
     def _strip_trailing_zeros(spec, value: float) -> str:
         """Float renderer used by every dialect -- honors ``spec.decimals``."""
-        if spec.decimals:
-            return f"{value:.{spec.decimals}f}".rstrip("0").rstrip(".") or "0"
-        return repr(value)
+        if spec.decimals is None:
+            return repr(value)
+        whole, _, places = f"{value:.{spec.decimals}f}".partition(".")
+        places = places.rstrip("0")
+        return f"{whole}.{places}" if places else whole
 
 
 class Formatters(_FormattersInternal):

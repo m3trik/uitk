@@ -238,10 +238,13 @@ class OptionBoxContainer(QtWidgets.QWidget):
             pass  # underlying C++ object already deleted
 
     def eventFilter(self, obj, event):
-        """Watch the wrapped widget for enabled/visibility and height changes."""
+        """Watch the wrapped widget for enabled/tint/visibility and height changes."""
         etype = event.type()
         if etype == QtCore.QEvent.EnabledChange:
             self._sync_option_buttons_enabled()
+        elif etype == QtCore.QEvent.DynamicPropertyChange:
+            if event.propertyName() == b"tinted":
+                self._sync_option_buttons_tint()
         elif etype in _VISIBILITY_EVENTS:
             # A panel toggling one of its fields calls setVisible on the
             # WIDGET; wrap() put this container in the widget's place in the
@@ -359,6 +362,22 @@ class OptionBoxContainer(QtWidgets.QWidget):
             if btn.property("keepEnabledWhenWrappedDisabled"):
                 continue
             btn.setEnabled(enabled)
+
+    def _sync_option_buttons_tint(self):
+        """Tint the option buttons as the wrapped widget is (``set_tinted``)."""
+        layout = self.layout()
+        if not layout or layout.count() < 2:
+            return
+        wrapped = _LayoutItems.widget_at(layout, 0)
+        if not wrapped:
+            return
+        tinted = bool(wrapped.property("tinted"))
+        for btn in _LayoutItems.widgets(layout):
+            if btn is not wrapped and bool(btn.property("tinted")) != tinted:
+                btn.setProperty("tinted", tinted)
+                style = QtWidgets.QWidget.style(btn)
+                style.unpolish(btn)
+                style.polish(btn)
 
 
 class OptionBox:
@@ -510,6 +529,7 @@ class OptionBox:
 
         self._update_sizing()
         self.container._sync_option_buttons_enabled()
+        self.container._sync_option_buttons_tint()
 
     def _sort_options(self):
         """Sort options based on explicit order or type-based option_order.
@@ -909,10 +929,11 @@ class OptionBox:
             container._option_box = self
             # Render icons at their display size now that final geometry is known.
             self._update_sizing()
-            # Propagate wrapped widget disabled state + height changes to the
-            # option buttons.
+            # Propagate the wrapped widget's disabled state, tint and height
+            # changes to the option buttons.
             wrapped_widget.installEventFilter(container)
             container._sync_option_buttons_enabled()
+            container._sync_option_buttons_tint()
             if FieldVisibility.is_hidden_field(wrapped_widget):
                 # A visibility rule hid the field before this box existed, so
                 # the event filter never saw the hide: start down, carrying the

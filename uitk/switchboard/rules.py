@@ -416,66 +416,16 @@ class _Rules:
             Union[Callable[[Any], Any], Dict[str, Callable[[Any], Any]]]
         ] = None,
     ) -> Callable[[], None]:
-        source_refs = list(sources) if isinstance(sources, (list, tuple)) else [sources]
-        target_refs = list(targets) if isinstance(targets, (list, tuple)) else [targets]
-
-        key = (
-            tuple(map(self._rule_ref_name, source_refs)),
-            tuple(map(self._rule_ref_name, target_refs)),
-        )
-        rules = ui.__dict__.setdefault("_text_from_rules", {})
-        if key in rules:
-            # Re-wiring the same pair is a deliberate no-op so an ``_init`` slot that
-            # re-runs cannot stack rules. No conflict warning like enable_when's: a
-            # formatter is a fresh callable every run, so a genuine difference is
-            # never provable and the check could only cry wolf.
-            return rules[key]
-
-        resolve_sources = self._rule_source_resolver(ui, source_refs, unpack=True)
-
-        def resolve_targets():
-            return self._resolve_rule_refs(ui, target_refs)
-
-        read = self._rule_value_reader(value)
-
-        # A target that is ALSO a source (a line edit that reformats itself) would
-        # have setText re-enter apply through textChanged and never stop. A hang is
-        # the one failure mode a UI helper must not have, so the write is fenced.
-        writing = []
-
-        def apply(*_):
-            if writing:
-                return
-            widgets = resolve_sources()
-            if not widgets:
-                return
-            try:
-                text = formatter(*[read(w) for w in widgets])
-            except Exception as e:  # a half-built source; try again on the next signal
-                self._logger().debug(f"[text_from] formatter raised: {e}")
-                return
-            writing.append(True)
-            try:
-                for widget in resolve_targets():
-                    setter = getattr(widget, "setText", None)
-                    if callable(setter):
-                        setter(text)
-                    else:
-                        self._logger().warning(
-                            f"[text_from] {widget.objectName()!r} has no setText"
-                        )
-            finally:
-                writing.clear()
-
-        return self._wire_rule(
+        return self._derive_from(
             ui,
-            "text_from",
-            "_text_from_rules",
-            key,
-            resolve_sources,
-            resolve_targets,
-            apply,
+            targets,
+            sources,
+            formatter,
             signal,
+            value,
+            rule="text_from",
+            registry="_text_from_rules",
+            write=self._write_text,
         )
 
     def value_from(
@@ -489,6 +439,62 @@ class _Rules:
             Union[Callable[[Any], Any], Dict[str, Callable[[Any], Any]]]
         ] = None,
     ) -> Callable[[], None]:
+        return self._derive_from(
+            ui,
+            targets,
+            sources,
+            resolver,
+            signal,
+            value,
+            rule="value_from",
+            registry="_value_from_rules",
+            write=self._write_value,
+        )
+
+    def _write_text(self, widget, text) -> None:
+        """:meth:`text_from`'s write."""
+        setter = getattr(widget, "setText", None)
+        if callable(setter):
+            setter(text)
+        else:
+            self._logger().warning(
+                f"[text_from] {widget.objectName()!r} has no setText"
+            )
+
+    def _write_value(self, widget, value) -> None:
+        """:meth:`value_from`'s write; ``None`` is the resolver declining, and
+        leaves the widget as it is."""
+        if value is None:
+            return
+        writer = self._values.widget_value_writer(widget)
+        if writer is None:
+            self._logger().warning(
+                f"[value_from] no value setter for "
+                f"{widget.objectName()!r} ({type(widget).__name__})"
+            )
+            return
+        try:
+            writer(widget, value)
+        except Exception as e:
+            self._logger().warning(
+                f"[value_from] {widget.objectName()!r} rejected {value!r}: {e}"
+            )
+
+    def _derive_from(
+        self,
+        ui,
+        targets,
+        sources,
+        derive,
+        signal,
+        value,
+        *,
+        rule: str,
+        registry: str,
+        write: Callable[[Any, Any], None],
+    ) -> Callable[[], None]:
+        """The rule :meth:`text_from` and :meth:`value_from` share: read the
+        sources, derive one result, *write* it to each target."""
         source_refs = list(sources) if isinstance(sources, (list, tuple)) else [sources]
         target_refs = list(targets) if isinstance(targets, (list, tuple)) else [targets]
 
@@ -496,11 +502,12 @@ class _Rules:
             tuple(map(self._rule_ref_name, source_refs)),
             tuple(map(self._rule_ref_name, target_refs)),
         )
-        rules = ui.__dict__.setdefault("_value_from_rules", {})
+        rules = ui.__dict__.setdefault(registry, {})
         if key in rules:
-            # Re-wiring the same pair is a deliberate no-op so an ``_init`` slot
-            # that re-runs cannot stack rules (no conflict warning, for the same
-            # reason as text_from's: a resolver is a fresh callable every run).
+            # Re-wiring the same pair is a deliberate no-op so an ``_init`` slot that
+            # re-runs cannot stack rules. No conflict warning like enable_when's: the
+            # callable is a fresh one every run, so a genuine difference is never
+            # provable and the check could only cry wolf.
             return rules[key]
 
         resolve_sources = self._rule_source_resolver(ui, source_refs, unpack=True)
@@ -510,9 +517,11 @@ class _Rules:
 
         read = self._rule_value_reader(value)
 
-        # A target is very often ALSO the thing whose change re-enters here (a
-        # preset combo that writes its dials back), and writes are deliberately
-        # not signal-blocked — so the fence, not silence, is what bounds it.
+        # A target is often ALSO a source (a line edit that reformats itself, a
+        # preset combo that writes its dials back): its write would re-enter apply
+        # through its own change signal and never stop. A hang is the one failure
+        # mode a UI helper must not have, so the write is fenced -- not silenced: a
+        # derived value is a real change, and its own slot is entitled to see it.
         writing = []
 
         def apply(*_):
@@ -522,36 +531,21 @@ class _Rules:
             if not widgets:
                 return
             try:
-                derived = resolver(*[read(w) for w in widgets])
-            except Exception as e:  # a half-built source; retry on the next signal
-                self._logger().debug(f"[value_from] resolver raised: {e}")
-                return
-            if derived is None:  # the resolver declined — leave the target alone
+                derived = derive(*[read(w) for w in widgets])
+            except Exception as e:  # a half-built source; try again on the next signal
+                self._logger().debug(f"[{rule}] {derive!r} raised: {e}")
                 return
             writing.append(True)
             try:
                 for widget in resolve_targets():
-                    writer = self._values.widget_value_writer(widget)
-                    if writer is None:
-                        self._logger().warning(
-                            f"[value_from] no value setter for "
-                            f"{widget.objectName()!r} ({type(widget).__name__})"
-                        )
-                        continue
-                    try:
-                        writer(widget, derived)
-                    except Exception as e:
-                        self._logger().warning(
-                            f"[value_from] {widget.objectName()!r} rejected "
-                            f"{derived!r}: {e}"
-                        )
+                    write(widget, derived)
             finally:
                 writing.clear()
 
         return self._wire_rule(
             ui,
-            "value_from",
-            "_value_from_rules",
+            rule,
+            registry,
             key,
             resolve_sources,
             resolve_targets,

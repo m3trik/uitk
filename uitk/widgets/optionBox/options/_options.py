@@ -296,7 +296,7 @@ class ButtonOption(BaseOption, ptk.LoggingMixin):
             self._widget.clicked.connect(self._handle_click)
 
     def _handle_click(self):
-        """Handle click with debounce for checkable buttons."""
+        """A hook. Handle click with debounce for checkable buttons."""
         if self._ignore_next_click:
             self._ignore_next_click = False
             # Restore the checked state since we're ignoring this click

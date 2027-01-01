@@ -12,7 +12,7 @@ still has a working selector.
 
 from typing import Optional
 
-from qtpy import QtCore, QtGui
+from qtpy import QtGui
 import pythontk as ptk
 
 
@@ -291,8 +291,7 @@ class _PresetComboWiring:
 
         def on_open_folder():
             """Open the preset directory in the system file explorer."""
-            preset_dir = mgr.preset_dir
-            QtGui.QDesktopServices.openUrl(QtCore.QUrl.fromLocalFile(str(preset_dir)))
+            ptk.FileUtils.open_explorer(str(mgr.preset_dir), logger=mgr.logger)
 
         def build_menu_items(_widget):
             """Menu items, rebuilt per open so read-only presets hide Rename/Delete.

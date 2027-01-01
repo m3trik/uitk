@@ -48,7 +48,7 @@ A widget named `btn_save` calls the method `btn_save`, whether the panel comes f
 | `themes` | The style-sheet template, the theme files, blur and drop shadows |
 | `bridge` | [Parameter forms and panels](https://github.com/m3trik/uitk/blob/main/docs/reference/bridge.md): the specs, the rows built from them, the panel that runs a job |
 | `designer` | `python -m uitk.designer`: Qt Designer with uitk's widgets, or another package's |
-| `testing` | The sandbox a test suite runs in, off the user's live state |
+| `testing` | A sandbox off the user's settings, and a stage that opens a tool's real panel unseen, works it and takes its picture; for tests and agents, no product code imports it |
 <!-- /map -->
 
 ## Install

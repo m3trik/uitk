@@ -1,6 +1,6 @@
 # !/usr/bin/python
 # coding=utf-8
-"""Tests for ``conftest.QtWait`` — the shared bounded wait-then-FAIL helper.
+"""Tests for ``uitk.testing.QtWait`` — the shared bounded wait-then-FAIL helper.
 
 Why this module exists: a Qt test that ends in a runtime ``self.skipTest(...)``
 when a popup/menu/table "did not materialize" cannot tell a *busy machine* from

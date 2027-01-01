@@ -1902,6 +1902,27 @@ class TestMainWindowGeometryPinned(QtBaseTestCase):
         # Cleanup
         window2.clear_saved_geometry()
 
+    def test_a_closed_window_saves_no_more(self):
+        """Bug: a window closed within the debounce saved again when the timer
+        ran out, over the size a newer window of its name had saved.
+        Fixed: 2026-12-31"""
+        from uitk.widgets.mainWindow import MainWindow
+
+        sizes = ((400, 300), (600, 450))
+        for ends in ("close", "hide"):
+            with self.subTest(ends):
+                for size in sizes:
+                    window = self.track_widget(
+                        MainWindow("TestClosedGeom", self.sb, central_widget=QtWidgets.QWidget())
+                    )
+                    window.show()
+                    QtWidgets.QApplication.processEvents()
+                    window.resize(*size)
+                    QtWidgets.QApplication.processEvents()
+                    getattr(window, ends)()
+                    self.assertFalse(window._geometry_save_timer.isActive())
+                window.clear_saved_geometry()
+
 
 class TestStateLoadFiresConnectedSlots(QtBaseTestCase):
     """Regression: state.load() must fire connected slots so controllers
@@ -2092,7 +2113,7 @@ class TestRunWhenReady(QtBaseTestCase):
 
     def _show_hiding_page_b(self, window):
         """Show *window*, its first-show wiring hiding page_b (a picker binding
-        its pages: the Mesh Converter's From)."""
+        its pages: the File Converter's From)."""
         page_b = window.centralWidget().findChild(QtWidgets.QLabel, "page_b")
         window.run_when_ready(lambda: page_b.setVisible(False))
         window.show()
@@ -2103,7 +2124,7 @@ class TestRunWhenReady(QtBaseTestCase):
         wiring leaves showing, not the content before it.
 
         Bug: a page hidden by the wiring left the window at the height of
-        both pages (the Mesh Converter opened stretched) until the footer's
+        both pages (the File Converter opened stretched) until the footer's
         grip was pressed.
         """
         from uitk.widgets.mainWindow import MainWindow

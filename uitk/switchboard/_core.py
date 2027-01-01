@@ -289,6 +289,7 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
             "widgets", base_dir=_UITK_DIR, recursive=True
         )
         self.registry.icon_registry.extend("icons", base_dir=_UITK_DIR)
+        self._widgets.register_brought_uis()
 
         self.loaded_ui = ptk.NamespaceHandler(
             self,
@@ -544,11 +545,13 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
             self.current_ui = ui
             return ui
 
-        # If only one UI file exists but hasn't been loaded yet, load and set it
-        # (by name, so it loads as every UI does and is announced).
-        filepaths = self.registry.ui_registry.get("filepath")
-        if filepaths and len(filepaths) == 1:
-            ui = self.loaded_ui[ptk.format_path(filepaths[0], "name")]
+        # Nothing loaded: the one ``.ui`` file, whatever else is built in code,
+        # else the one registered UI (by name, so it loads as every UI does and
+        # is announced).
+        files = self.registry.ui_registry.get("filename") or []
+        names = files if len(files) == 1 else self.ui_names()
+        if len(names) == 1:
+            ui = self.loaded_ui[names[0]]
             self.current_ui = ui
             return ui
 
@@ -686,17 +689,22 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
     def _resolve_built_ui(self, name: str) -> QtWidgets.QWidget:
         """Build the UI :meth:`register_ui` registered as *name* and add it as a
         loaded ``.ui`` is added."""
-        widget = self._widgets.builders[name]()
+        built = self._widgets.builders[name]
+        widget = built.build()
         if not isinstance(widget, QtWidgets.QWidget):
             raise TypeError(
                 f"register_ui({name!r}): the builder returned "
                 f"{type(widget).__name__}, not a QWidget"
             )
-        return self._loaded(name, widget)
+        return self._loaded(
+            name, widget, tags=self.get_tags_from_name(name) | built.tags
+        )
 
-    def _loaded(self, name: str, widget, path: str = None) -> QtWidgets.QWidget:
+    def _loaded(
+        self, name: str, widget, path: str = None, tags: set = None
+    ) -> QtWidgets.QWidget:
         """Add a freshly built *widget* as the UI *name*."""
-        ui = self.add_ui(name, widget=widget, path=path)
+        ui = self.add_ui(name, widget=widget, path=path, tags=tags)
         self.logger.debug(f"[{name}] UI loaded{f' from {path}' if path else ''}")
         return ui
 
@@ -710,13 +718,25 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
                 self.logger.debug(
                     f"[{attr_name}] No slot class found during resolution"
                 )
-                raise AttributeError(f"Slot class '{attr_name}' not found.")
+                raise AttributeError(
+                    f"Slot class '{attr_name}' not found{self._why_no_slots(attr_name)}."
+                )
 
             ui = self.add_ui(name=attr_name)
             self.get_slots_instance(ui)
             return ui
         finally:
             self._resolving_ui = None
+
+    def _why_no_slots(self, name: str) -> str:
+        """``": <file> could not be imported (<error>)"`` for each Slots module of
+        *name* that failed to import, ``""`` when none did."""
+        stems = self.get_slot_file_names(name)
+        return "".join(
+            f": {path} could not be imported ({error})"
+            for path, error in self.registry.import_errors.items()
+            if os.path.splitext(os.path.basename(path))[0] in stems
+        )
 
     def _get_registry_config(
         self, ui_source, slot_source, widget_source, icon_source
@@ -777,7 +797,11 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
 
         Args:
             ui_location: Path(s) or module(s) containing .ui files.
-            slot_location: Path(s) or module(s) containing slot classes.
+            slot_location: Path(s) or module(s) containing slot classes. One that
+                builds its own window, stating a ``UI_NAME`` and a ``build_ui``
+                classmethod that takes the Switchboard and returns the window,
+                registers that UI too (:meth:`register_ui`), with its
+                ``UI_DESCRIPTION`` and ``UI_LAYOUT``: it needs no ``.ui`` file.
             widget_location: Path(s) or module(s) containing custom widgets.
             icon_location: Path(s) or module(s) containing icons.
             base_dir: Base directory for relative paths. Defaults to caller's directory.
@@ -787,7 +811,9 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
                 survivable: one is always skipped rather than registered, at every level.
             tags: Optional set/list of tags to apply to UIs loaded from ui_location.
                   When a UI file from this location is loaded via add_ui(), these
-                  tags are automatically merged into its tag set.
+                  tags are automatically merged into its tag set. A UI that
+                  slot_location's classes build themselves takes them too, one an
+                  earlier call registered included.
             exclude: File-name pattern(s) (shell wildcards) this call leaves out of
                   every location it registers, on top of each registry's own
                   exclusions: a host registering a shared folder minus the files it
@@ -797,18 +823,10 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
         source_tags_changed = False
         if tags and ui_location:
             tag_set = set(ptk.make_iterable(tags))
-            for loc in ptk.make_iterable(ui_location):
-                if inspect.ismodule(loc) and hasattr(loc, "__file__"):
-                    loc = os.path.dirname(loc.__file__)
-                if isinstance(loc, str):
-                    # Where extend finds the files: variables expanded, a
-                    # relative path anchored on base_dir.
-                    resolved = self.registry.resolve_path(
-                        loc, base_dir=base_dir, validate=0, path_type="UI"
-                    )
-                    if resolved and self._source_tags.get(resolved) != tag_set:
-                        self._source_tags[resolved] = tag_set
-                        source_tags_changed = True
+            for resolved in self._location_paths(ui_location, base_dir):
+                if self._source_tags.get(resolved) != tag_set:
+                    self._source_tags[resolved] = tag_set
+                    source_tags_changed = True
         locations = {
             "ui_registry": (ui_location, "UI"),
             "slot_registry": (slot_location, "Slot"),
@@ -911,6 +929,29 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
                 # entries and pick up the updated inherited_tags.
                 if source_tags_changed:
                     self.on_handler_entries_changed.emit("ui")
+
+        if slot_location:  # after the files: a ``.ui`` of the same name wins
+            sources = self._location_paths(slot_location, base_dir) if tags else ()
+            self._widgets.register_brought_uis(tags, sources)
+
+    def _location_paths(self, locations, base_dir) -> list:
+        """Where :meth:`register` finds each of its *locations*: a module's
+        folder, a class's file, a path with its variables expanded and a relative
+        one anchored on *base_dir*. One with no file gives nothing."""
+        paths = []
+        for loc in ptk.make_iterable(locations):
+            if inspect.ismodule(loc):
+                loc = os.path.dirname(getattr(loc, "__file__", None) or "")
+            elif inspect.isclass(loc):
+                try:
+                    loc = inspect.getfile(loc)
+                except (TypeError, OSError):
+                    loc = ""
+            if loc and isinstance(loc, str):
+                paths.append(
+                    self.registry.resolve_path(loc, base_dir=base_dir, validate=0)
+                )
+        return paths
 
     def load_ui(self, file: str) -> QtWidgets.QMainWindow:
         """Load a UI from the given .ui path via the configured loader delegate."""
@@ -1046,7 +1087,14 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
             old.close()
             old.deleteLater()
 
-    def register_ui(self, name: str, build) -> None:
+    def register_ui(
+        self,
+        name: str,
+        build,
+        tags: Optional[Iterable[str]] = None,
+        description: str = "",
+        layout: Optional[Union[str, os.PathLike]] = None,
+    ) -> None:
         """Register a UI built in code, as a ``.ui`` file registers one built in
         Qt Designer.
 
@@ -1056,11 +1104,18 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
         what it returns is added exactly as a loaded ``.ui`` is: wrapped in a
         ``MainWindow``, its widgets bound by ``objectName`` to the ``<Name>Slots``
         class, their state saved and restored, ``name#tag`` names stacking as
-        tagged files do. A ``.ui`` file of the same name wins.
+        tagged files do. A ``.ui`` file of the same name wins. A Slots class that
+        builds its own window needs no call: :meth:`register` makes it.
 
         Parameters:
             name: The UI's name (``"editor"``, ``"editor#submenu"``).
             build: A callable returning a ``QWidget``.
+            tags: Tags the window takes beside its name's, as a file takes its
+                folder's (:meth:`register`).
+            description: What the UI does, for a list of UIs; a file says it in
+                its root's ``accessibleDescription``.
+            layout: The ``.ui`` file *build* starts from, if any: its widget names
+                are read without building the UI (the shortcut editor's list).
 
         Example::
 
@@ -1068,7 +1123,7 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
             sb.register_ui("editor", EditorWidget)  # its widgets carry objectNames
             sb.loaded_ui.editor.show()
         """
-        self._widgets.register_builder(name, build)
+        self._widgets.register_builder(name, build, tags, description, layout)
         self.on_ui_registered.emit(name)
 
     def add_ui(
@@ -1142,13 +1197,7 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
             tags=tags,
             path=path,
             log_level=self.logger.level,
-            # Host-namespaced (see _Shortcuts.host_namespaced_branch):
-            # QSettings is shared across processes by (org, app), so without this a
-            # Maya and a Blender session loading a same-named panel (e.g. "mirror")
-            # would read/write the SAME widget-state keys and collide -- mirrors the
-            # fix already applied to shortcuts/marking-menu bindings so all three
-            # can't drift apart.
-            settings=self.settings.branch(self._shortcuts.host_namespaced_branch(name)),
+            settings=self.ui_settings(name),
             **kwargs,
         )
         self.loaded_ui[name] = main_window
@@ -1159,6 +1208,18 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
             f"[{main_window.objectName()}] MainWindow added with Tags={main_window.tags}, Path={main_window.path}"
         )
         return main_window
+
+    def ui_settings(self, name: str) -> SettingsManager:
+        """The settings the window *name* keeps, loaded or not: its widgets' saved state, and what its slots store.
+
+        Host-namespaced (``_Shortcuts.host_namespaced_branch``): QSettings is shared across processes by
+        (org, app), so without this a Maya and a Blender session loading a same-named panel (e.g. "mirror")
+        would read and write the same keys.
+
+        Parameters:
+            name: The UI's name.
+        """
+        return self.settings.branch(self._shortcuts.host_namespaced_branch(name))
 
     def get_ui(self, ui=None) -> QtWidgets.QWidget:
         """Get a dynamic UI using its string name, or if no argument is given, return the current UI."""
@@ -1325,6 +1386,21 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
         tags = self._loader.read_ui_tags(path)
         self._ui_tags[name] = tags
         return tags
+
+    def _built_ui(self, name: str):
+        """What :meth:`register_ui` was told of the UI *name*; None for a name
+        no builder has, or one its ``.ui`` file gives."""
+        ui_registry = getattr(self.registry, "ui_registry", None)
+        if ui_registry is not None and ui_registry.get(filename=name):
+            return None
+        return self._widgets.builders.get(name)
+
+    def _ui_files(self) -> List[str]:
+        """Every ``.ui`` a registered UI loads: its own, or the layout a UI built
+        in code starts from (once, however many share it)."""
+        files = [entry.filepath for entry in self.registry.ui_registry.named_tuples]
+        layouts = (built.layout for built in self._widgets.builders.values())
+        return list(dict.fromkeys([*files, *filter(None, layouts)]))
 
     def _source_tags_for(self, path: Optional[str]) -> set:
         """The tags :meth:`register` gave the folder *path* (a ``.ui`` file or
@@ -2872,6 +2948,30 @@ class Switchboard(QtCore.QObject, ptk.HelpMixin, ptk.LoggingMixin):
                 canceled or nothing was picked.
         """
         return _Dialogs.list_input_dialog(items, title, label, parent, multi, selected)
+
+    @staticmethod
+    def choice_dialog(
+        choices,
+        title: str = "Choose",
+        label: str = "",
+        parent: QtWidgets.QWidget = None,
+        current=None,
+        ok_text: str = "",
+    ):
+        """Show a modal choice of one of *choices* and return its value.
+
+        The choice twin of :meth:`input_dialog`: a combobox with the chosen
+        one's words under it (:meth:`InputDialog.for_choice`).
+
+        Parameters:
+            choices: ``(value, text, what it does)`` each.
+            current: The value it opens on (else the first).
+            ok_text: OK's name for the act ("Send").
+
+        Returns:
+            The chosen value, or ``None`` if the dialog was canceled.
+        """
+        return _Dialogs.choice_dialog(choices, title, label, parent, current, ok_text)
 
     @staticmethod
     def form_dialog(

@@ -5,6 +5,7 @@ from qtpy import QtWidgets, QtCore, QtGui
 import logging
 from pythontk.core_utils.logging_mixin import LoggerExt
 from uitk.managers.cancel_manager import CancelManager
+from uitk.widgets._monospace_font import _MonospaceFont
 from uitk.widgets.mixins.text import RichTextFormatter
 
 
@@ -58,7 +59,7 @@ class TextEditLogHandler(logging.Handler):
         link = StyleSheet.link_color(widget)
         widget.document().setDefaultStyleSheet(f"a {{ color: {link}; }}")
 
-        mono = self._get_monospace_font()
+        mono = _MonospaceFont.get()
         if monospace:
             self.widget.setFont(mono)
 
@@ -126,14 +127,6 @@ class TextEditLogHandler(logging.Handler):
             pass
         return False
 
-    #: Monospace families, first installed wins: read from the stack pythontk's
-    #: ``log_box`` pins its tinted rows to, so those rows render in the family
-    #: available_columns() counts in. The trailing generic resolves through
-    #: fontconfig on Linux.
-    _MONOSPACE_FAMILIES = tuple(
-        family.strip("'\" ") for family in LoggerExt.MONOSPACE_FAMILIES.split(",")
-    )
-
     #: Every glyph pythontk's boxes, dividers, groups and tables draw (and the
     #: space they are padded with): available_columns() counts in the widest,
     #: so a glyph a fallback font supplies wider cannot overrun.
@@ -145,15 +138,6 @@ class TextEditLogHandler(logging.Handler):
     #: sized to the bare count wrapped wherever the slack was under a pixel
     #: (313, 472 and 631 px in CI); DirectWrite (Windows) takes none.
     _LINE_OVERHEAD_PX = 1.5
-
-    @classmethod
-    def _get_monospace_font(cls) -> QtGui.QFont:
-        """The monospace font, resolved the way Qt resolves a CSS
-        ``font-family`` list."""
-        font = QtGui.QFont()
-        font.setFamilies(list(cls._MONOSPACE_FAMILIES))
-        font.setStyleHint(QtGui.QFont.Monospace)
-        return font
 
     @staticmethod
     def _resolved_family(font: QtGui.QFont) -> str:

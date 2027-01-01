@@ -227,8 +227,8 @@ class TextValidationMixin:
         self._validator_deferred = deferred
         self._validator_pending_tooltip = pending_tooltip
         self._validator_revert = revert_on_commit
-        self._validator_commit = commit
         self._deferred_generation = 0
+        connections = self._validator_connections = []
         if deferred is not None:
             emitter = getattr(self, "deferred_validated", None)
             if emitter is None or not hasattr(emitter, "connect"):
@@ -236,15 +236,15 @@ class TextValidationMixin:
                     "a deferred validator needs a host that declares "
                     "`deferred_validated = QtCore.Signal(int, bool, object)`"
                 )
-            emitter.connect(self._on_deferred_validated)
+            connections.append(emitter.connect(self._on_deferred_validated))
         if commit is not None:
-            commit.connect(self._on_commit_validate)
+            connections.append(commit.connect(self._on_commit_validate))
         self._last_validation_text = None
         self._last_validation_result = None
         self._last_validation_message = None
         self._last_accepted_value = None
 
-        self.textChanged.connect(self._on_text_changed_validate)
+        connections.append(self.textChanged.connect(self._on_text_changed_validate))
 
         # Run once now so the initial color/tooltip reflect current state
         self._run_validation()
@@ -255,26 +255,13 @@ class TextValidationMixin:
         if timer is not None:
             timer.stop()
             timer.deleteLater()
-        if getattr(self, "_validator_callable", None) is not None:
-            try:
-                self.textChanged.disconnect(self._on_text_changed_validate)
-            except (TypeError, RuntimeError):
-                pass
+        # By handle: by method, Maya's Qt (PySide 6.5) often refuses.
+        for connection in getattr(self, "_validator_connections", ()):
+            QtCore.QObject.disconnect(connection)
+        self._validator_connections = []
         # Retire any in-flight deferred check; its answer must not land on
         # a field that no longer validates.
         self._deferred_generation = getattr(self, "_deferred_generation", 0) + 1
-        if getattr(self, "_validator_deferred", None) is not None:
-            try:
-                self.deferred_validated.disconnect(self._on_deferred_validated)
-            except (TypeError, RuntimeError):
-                pass
-        commit = getattr(self, "_validator_commit", None)
-        if commit is not None:
-            try:
-                commit.disconnect(self._on_commit_validate)
-            except (TypeError, RuntimeError):
-                pass
-        self._validator_commit = None
         self._validator_revert = False
         self._validator_deferred = None
         self._validator_callable = None
@@ -409,7 +396,7 @@ class TextValidationMixin:
         self.validate_now(run_deferred=False)
 
     def _set_validation_value(self, value):
-        """Put *value* back in the field (the revert on commit)."""
+        """A hook. Put *value* back in the field (the revert on commit)."""
         self.setText(str(value))
 
     def _show_valid(self, value):

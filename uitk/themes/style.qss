@@ -252,6 +252,11 @@ QAbstractButton:disabled {
     background-color: {DISABLED_BACKGROUND};
     border: {BORDER_W} solid {DISABLED_BACKGROUND};
 }
+/* A tinted button or label (the `tinted` property, `set_tinted=True`): its
+   resting ground alone, so every state paints over it as over a plain one. */
+QAbstractButton[tinted="true"]:enabled:!hover:!checked {
+    background-color: {TINTED_BACKGROUND};
+}
 QAbstractButton:checked {
     background-color: {BUTTON_CHECKED};
     color: {TEXT_CHECKED};
@@ -636,6 +641,9 @@ QLabel:hover {
     border-style: none;
     border-radius: {RADIUS};
     border: {BORDER_W} solid {BORDER_COLOR};
+}
+QLabel[tinted="true"]:enabled {
+    background-color: {TINTED_BACKGROUND};
 }
 QLabel[clickable="true"]:hover {
     background-color: {BUTTON_HOVER};

@@ -26,6 +26,7 @@ BASIC_TOKENS = frozenset(
         "CHROME_BACKGROUND",
         "WINDOW_BACKGROUND",
         "WIDGET_BACKGROUND",
+        "TINT_OFFSET",
         "DISABLED_BACKGROUND",
         # Text
         "TEXT_COLOR",
@@ -92,6 +93,7 @@ EFFECT_TOKENS = tuple(
 # Percent tokens (see ``StyleSheet.percent``), mapped to their spinbox
 # ``(min, max)`` range.
 PERCENT_TOKENS = {
+    "TINT_OFFSET": (0, 100),
     "WINDOW_BLUR_OPACITY": (0, 100),
     "WINDOW_SHADOW_OPACITY": (0, 100),
 }

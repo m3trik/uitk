@@ -62,6 +62,7 @@ class ValueOption(BaseOption):
         # connected). Tracked so re-wiring is idempotent and we never attempt a
         # disconnect on a signal we never connected (PySide6 warns on that).
         self._connected_to = None
+        self._connection = None
 
     # ------------------------------------------------------------------
     # BaseOption overrides
@@ -138,11 +139,9 @@ class ValueOption(BaseOption):
         if self._connected_to is w:
             return  # already wired to this widget — no double-connect
         if self._connected_to is not None:
-            try:
-                self._connected_to.valueChanged.disconnect(self._on_wrapped_changed)
-            except (TypeError, RuntimeError):
-                pass  # old widget already gone
-        w.valueChanged.connect(self._on_wrapped_changed)
+            # By handle: by method, Maya's Qt (PySide 6.5) often refuses.
+            QtCore.QObject.disconnect(self._connection)
+        self._connection = w.valueChanged.connect(self._on_wrapped_changed)
         self._connected_to = w
 
     def _sync_field_from_wrapped(self):

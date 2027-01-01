@@ -753,6 +753,25 @@ class TestFormPanelRunInPlace(FormPanelTestCase):
         panel._on_accept()
         self.assertTrue(panel.isVisible())
 
+    def test_the_output_is_the_shared_log_pane(self):
+        """One log pane in uitk, under the names a caller already reads."""
+        from uitk.widgets.log_pane import LogPane
+
+        panel = self._running(lambda values: None)
+        pane = panel.findChild(LogPane, "output_grp")
+        self.assertIs(panel.output, pane.output)
+        self.assertEqual(panel.output.objectName(), "output")
+        self.assertIs(panel.logger, pane.logger)
+        panel.logger.info("noted")
+        panel.clear_output()
+        self.assertEqual(panel.output.toPlainText(), "")
+
+    def test_without_a_pane_the_logger_writes_nowhere(self):
+        panel = self._panel(output=False)
+        self.assertIsNone(panel.output)
+        panel.logger.info("unheard")
+        panel.clear_output()
+
     def test_the_handler_logs_into_the_one_output_pane(self):
         panel = self._running(lambda values: panel.logger.info("did the thing"))
         panel._on_accept()

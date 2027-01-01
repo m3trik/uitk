@@ -8,16 +8,19 @@ before show, and _logical_ancestor integration for marking menu hit-testing.
 
 import sys
 from pathlib import Path
+from unittest import mock
 
 # Add package root to path
 PACKAGE_ROOT = Path(__file__).parent.parent.absolute()
 if str(PACKAGE_ROOT) not in sys.path:
     sys.path.insert(0, str(PACKAGE_ROOT))
 
-from conftest import QtBaseTestCase
+from conftest import QtBaseTestCase, QtWait
 from qtpy import QtWidgets, QtCore, QtGui
+from uitk.events import MouseTracking
 from uitk.widgets.expandableList import ExpandableList
 from uitk.widgets.mainWindow import MainWindow
+from uitk.widgets.overflow_indicator import OverflowIndicator
 
 
 class _BareSwitchboard:
@@ -318,7 +321,7 @@ class TestExpandableList(QtBaseTestCase):
         """``expand_overlay_up_left`` anchors the first sublist's BOTTOM-right
         corner to the trigger's bottom-right, so it covers the starting list and
         grows upward; deeper sublists fan LEFT off that stable right edge."""
-        self.window.resize(500, 400)
+        self.window.resize(790, 400)
         self.window.show()
         lw = ExpandableList(self.window, fixed_item_height=21)
         self.track_widget(lw)
@@ -327,6 +330,7 @@ class TestExpandableList(QtBaseTestCase):
         root = lw.add("Tools")
         for label in ("A", "B", "C", "D"):  # tall enough to prove upward growth
             root.sublist.add(label)
+        lw.move(100, 200)  # room on every side: nothing slides it
 
         lw._handle_widget_enter_event(root)
         sub = root.sublist
@@ -863,6 +867,27 @@ class TestExpandableList(QtBaseTestCase):
             "the submenu UI's on_hide must collapse the sublist",
         )
 
+    def test_a_ui_it_has_left_no_longer_collapses_it(self):
+        """Maya's Qt kept the connection to the UI before. Added: 2026-12-30"""
+        heard = []
+
+        class _List(ExpandableList):
+            def _force_hide_all(self):
+                heard.append(1)
+
+        class _Ui(QtWidgets.QWidget):
+            on_hide = QtCore.Signal()
+
+        lw = self.track_widget(_List())
+        first, second = (self.track_widget(_Ui()) for _ in range(2))
+        for ui in (first, second):
+            with mock.patch.object(lw, "_find_host_with", return_value=ui):
+                lw._watch_ui_hide()
+        first.on_hide.emit()
+        self.assertEqual(heard, [])
+        second.on_hide.emit()
+        self.assertEqual(heard, [1])
+
     def test_toplevel_window_hide_collapses_through_nonwindow_ui(self):
         """A dismiss of the top-level menu window collapses sublists even with a
         non-window submenu UI between the list and the window.
@@ -1311,20 +1336,14 @@ class TestClickActivation(QtBaseTestCase):
         self.assertFalse(lw._click_chain_open)
         self.assertIsNone(lw._dismiss_filter)
 
-    def test_ensure_sublist_on_screen_clamps_into_available_geometry(self):
-        """A flyout pushed past the screen edge must be slid fully back into
-        the screen's available area."""
+    def test_a_flyout_past_the_corner_opens_inside_the_available_area(self):
         lw, (root_item,) = self._make_click_list()
+        available = QtWidgets.QApplication.primaryScreen().availableGeometry()
+        self.window.move(available.bottomRight() - QtCore.QPoint(20, 20))
+        QtWidgets.QApplication.processEvents()
         lw.eventFilter(root_item, self._release_event())
-        sub = root_item.sublist
-        screen = QtWidgets.QApplication.primaryScreen()
-        available = screen.availableGeometry()
-        sub.move(available.right() + 500, available.bottom() + 500)
-        lw._ensure_sublist_on_screen(sub)
-        self.assertTrue(
-            available.contains(sub.frameGeometry()),
-            f"flyout {sub.frameGeometry()} must be clamped into {available}",
-        )
+        frame = root_item.sublist.frameGeometry()
+        self.assertTrue(available.contains(frame), f"{frame} not in {available}")
 
 
 class TestHoverIntentDwell(QtBaseTestCase):
@@ -1734,3 +1753,353 @@ if __name__ == "__main__":
     import unittest
 
     unittest.main()
+
+
+class TestFlyoutsStayOnScreen(QtBaseTestCase):
+    """A flyout is slid into view, and one taller than the screen scrolls.
+
+    Bug: a marking-menu flyout (a child of the fullscreen overlay) was never
+    kept on screen -- only an embedded list's was -- so a long list, or one
+    opened near an edge, was cut off there.
+    Fixed: 2026-12-22
+    """
+
+    ROW = 18
+
+    def setUp(self):
+        super().setUp()
+        # The overlay: a frameless window over the whole available area.
+        self.area = QtWidgets.QApplication.primaryScreen().availableGeometry()
+        self.window = QtWidgets.QWidget(None, QtCore.Qt.FramelessWindowHint)
+        self.window.setGeometry(self.area)
+        self.track_widget(self.window)
+        self.picked = []
+
+    def _list(self, preset, rows, y, **switches):
+        """A list at *y* down the overlay, its flyout of *rows* rows not open yet."""
+        lw = ExpandableList(self.window, fixed_item_height=self.ROW)
+        self.track_widget(lw)
+        lw.apply_preset(preset)
+        for name, value in switches.items():
+            setattr(lw, name, value)
+        root = lw.add("Root")
+        root.sublist.add([f"row {i:03d}" for i in range(rows)])
+        lw.on_item_interacted.connect(lambda w: self.picked.append(w.text()))
+        lw.move(300, y)
+        self.window.show()
+        QtWidgets.QApplication.processEvents()
+        self._point(lw, root)
+        return lw, root
+
+    def _point(self, lw, target, dy=0):
+        """Rest the pointer on *target*, a widget's center or a global point."""
+        if isinstance(target, QtWidgets.QWidget):
+            target = target.mapToGlobal(target.rect().center())
+        pos = target + QtCore.QPoint(0, dy)
+        patcher = mock.patch.object(
+            ExpandableList, "_cursor_pos", staticmethod(lambda: QtCore.QPoint(pos))
+        )
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        return pos
+
+    @staticmethod
+    def _open(lw, root):
+        lw._handle_widget_enter_event(root)
+        QtWidgets.QApplication.processEvents()
+        return root.sublist
+
+    @staticmethod
+    def _rect(widget):
+        return QtCore.QRect(widget.mapToGlobal(QtCore.QPoint(0, 0)), widget.size())
+
+    def _release(self, sub, row):
+        event = QtGui.QMouseEvent(
+            QtCore.QEvent.MouseButtonRelease,
+            QtCore.QPointF(2, 2),
+            QtCore.Qt.LeftButton,
+            QtCore.Qt.LeftButton,
+            QtCore.Qt.NoModifier,
+        )
+        return sub.eventFilter(row, event)
+
+    def _wheel(self, sub, notches):
+        event = QtGui.QWheelEvent(
+            QtCore.QPointF(5, 5),
+            QtCore.QPointF(sub.mapToGlobal(QtCore.QPoint(5, 5))),
+            QtCore.QPoint(),
+            QtCore.QPoint(0, 120 * notches),
+            QtCore.Qt.NoButton,
+            QtCore.Qt.NoModifier,
+            QtCore.Qt.NoScrollPhase,
+            False,
+        )
+        QtWidgets.QApplication.sendEvent(sub, event)
+        return event
+
+    # -- sliding -------------------------------------------------------------
+    def test_a_flyout_past_the_bottom_slides_up_beside_its_row(self):
+        lw, root = self._list("expand_right", 20, self.area.height() - 60)
+        sub = self._open(lw, root)
+        rect = self._rect(sub)
+        self.assertTrue(self.area.contains(rect), rect)
+        self.assertEqual(rect.bottom(), self.area.bottom(), "only as far as it must")
+        row = self._rect(root)
+        self.assertEqual(rect.left(), row.right() + 1, "still beside its row")
+        self.assertTrue(rect.top() <= row.top() and row.bottom() <= rect.bottom())
+
+    def test_a_flyout_past_the_top_slides_down(self):
+        lw, root = self._list("expand_up", 20, 40)
+        rect = self._rect(self._open(lw, root))
+        self.assertEqual(rect.top(), self.area.top())
+        self.assertEqual(rect.height(), 20 * self.ROW)
+
+    def test_a_flyout_that_fits_is_left_where_it_opens(self):
+        lw, root = self._list("expand_overlay", 5, 100)
+        sub = self._open(lw, root)
+        self.assertEqual(self._rect(sub).topLeft(), self._rect(root).topLeft())
+        self.assertIsNone(sub.verticalScrollBar())
+
+    def test_it_stays_on_the_monitor_of_its_row(self):
+        """An upward list near the top of a monitor has its center on the one
+        above, where the overlay does not reach."""
+        half = self.area.height() // 2
+        above = QtCore.QRect(self.area.x(), self.area.y(), self.area.width(), half)
+        below = above.translated(0, half)
+
+        class Screen:
+            def __init__(self, rect):
+                self.rect = rect
+
+            def geometry(self):
+                return QtCore.QRect(self.rect)
+
+            availableGeometry = geometry
+
+        screens = [Screen(above), Screen(below)]
+
+        def screen_at(pos):
+            return next((s for s in screens if s.rect.contains(pos)), None)
+
+        self.window.setGeometry(below)
+        lw, root = self._list("expand_up", 15, 30)
+        with (
+            mock.patch.object(QtWidgets.QApplication, "screenAt", side_effect=screen_at),
+            mock.patch.object(QtWidgets.QApplication, "screens", return_value=screens),
+        ):
+            rect = self._rect(self._open(lw, root))
+        self.assertEqual(rect.top(), below.top())
+
+    def test_a_release_on_a_row_slid_under_the_pointer_is_ignored_once(self):
+        """The slide puts another row under a pointer that has not moved."""
+        lw, root = self._list("expand_overlay", 20, self.area.height() - 30)
+        sub = self._open(lw, root)
+        pos = lw._cursor_pos()
+        row = sub.childAt(sub.mapFromGlobal(pos))
+        self.assertNotEqual(row.text(), "row 000", "the slide moved the rows")
+        self.assertTrue(self._release(sub, row), "consumed")
+        self.assertTrue(self._release(sub, row), "a chord's other button")
+        self.assertEqual(self.picked, [])
+        QtWait.until(lambda: sub._unaimed_pos is None, "the grace never ended")
+        self._release(sub, row)
+        self.assertEqual(self.picked, [row.text()], "a second click is meant")
+
+    def test_a_release_after_the_pointer_moved_runs_its_row(self):
+        lw, root = self._list("expand_overlay", 20, self.area.height() - 30)
+        sub = self._open(lw, root)
+        pos = self._point(lw, lw._cursor_pos(), dy=-self.ROW)
+        row = sub.childAt(sub.mapFromGlobal(pos))
+        self._release(sub, row)
+        self.assertEqual(self.picked, [row.text()])
+
+    def test_a_flyout_that_did_not_move_takes_a_release_at_once(self):
+        lw, root = self._list("expand_overlay", 5, 100)
+        sub = self._open(lw, root)
+        self._release(sub, sub._row_widgets()[0])
+        self.assertEqual(self.picked, ["row 000"])
+
+    # -- scrolling -----------------------------------------------------------
+    def _tall(self, preset="expand_right", rows=200, **switches):
+        lw, root = self._list(preset, rows, self.area.height() // 2, **switches)
+        return lw, root, self._open(lw, root)
+
+    def _shown(self, sub):
+        """The rows wholly inside the flyout, top to bottom."""
+        return [
+            w.text()
+            for w in sub._row_widgets()
+            if sub.rect().contains(w.geometry())
+        ]
+
+    def test_a_list_taller_than_the_screen_fills_it_and_scrolls_to_its_end(self):
+        lw, root, sub = self._tall()
+        rect = self._rect(sub)
+        self.assertEqual((rect.top(), rect.height()), (self.area.top(), self.area.height()))
+        self.assertEqual(self._shown(sub)[0], "row 000")
+        self.assertNotIn("row 199", self._shown(sub))
+        bar = sub.verticalScrollBar()
+        bar.setValue(bar.maximum())
+        self.assertEqual(self._shown(sub)[-1], "row 199")
+        heights = {w.height() for w in sub._row_widgets()}
+        self.assertEqual(heights, {self.ROW}, "no row is squeezed")
+
+    def test_the_wheel_scrolls_and_goes_no_further_than_the_list(self):
+        lw, root, sub = self._tall()
+        event = self._wheel(sub, -1)
+        self.assertGreater(sub.verticalScrollBar().value(), 0)
+        self.assertNotIn("row 000", self._shown(sub))
+        self.assertTrue(event.isAccepted())
+        self._wheel(sub, 5)
+        self.assertEqual(self._shown(sub)[0], "row 000")
+        self.assertTrue(self._wheel(sub, 1).isAccepted(), "at its end too")
+
+    def test_the_mouse_grab_follows_the_rows_that_scroll(self):
+        """In a drag the row under the pointer holds the mouse, and so gets the
+        release: scrolled away from it, that is the row that came there. The
+        gesture's tracker knows a button is held where Qt does not."""
+        lw, root = self._list("expand_right", 200, 200)
+        sub = self._open(lw, root)
+        tracker = MouseTracking(
+            self.window, auto_update=False, buttons_provider=lambda: True
+        )
+        self.window.mouse_tracking = tracker
+        tracker.update_child_widgets()
+        pos = self._rect(sub).center()
+        with mock.patch.object(QtGui.QCursor, "pos", staticmethod(lambda: pos)):
+            tracker.follow()
+            before = tracker._mouse_owner
+            sub.verticalScrollBar().setValue(5 * self.ROW)
+            after = tracker._mouse_owner
+        rows = sub.get_items()
+        self.assertEqual(rows.index(after) - rows.index(before), 5)
+
+    def test_an_upward_list_opens_at_the_rows_by_its_trigger(self):
+        lw, root, sub = self._tall("expand_up")
+        self.assertEqual(self._shown(sub)[-1], "row 199")
+
+    def test_arrows_mark_the_ends_with_more_rows(self):
+        lw, root, sub = self._tall()
+        arrows = OverflowIndicator.of(sub)
+        self.assertEqual(arrows.shown_edges, ("bottom",))
+        bar = sub.verticalScrollBar()
+        bar.setValue(bar.maximum() // 2)
+        self.assertEqual(arrows.shown_edges, ("top", "bottom"))
+        self.assertEqual(arrows.geometry(), sub.rect())
+
+    def test_the_pointer_on_an_arrow_scrolls_until_it_leaves(self):
+        lw, root, sub = self._tall()
+        bar = sub.verticalScrollBar()
+        QtWait.pump(80)
+        self.assertEqual(bar.value(), 0, "off the arrows nothing moves")
+        self._point(lw, self._rect(sub).bottomLeft() + QtCore.QPoint(20, -2))
+        QtWait.until(lambda: bar.value() > 40, "the bottom arrow did not scroll")
+        self._point(lw, self._rect(sub).center())
+        QtWait.pump(40)
+        stopped = bar.value()
+        QtWait.pump(80)
+        self.assertEqual(bar.value(), stopped)
+
+    def test_a_release_on_an_arrow_runs_nothing(self):
+        lw, root, sub = self._tall()
+        pos = self._point(lw, self._rect(sub).bottomLeft() + QtCore.QPoint(20, -2))
+        row = sub.childAt(sub.mapFromGlobal(pos))
+        for _ in range(2):
+            self.assertTrue(self._release(sub, row))
+        self.assertEqual(self.picked, [])
+
+    def test_scrolling_closes_the_flyout_of_a_row_it_moves(self):
+        lw, root = self._list("expand_right", 200, 200)
+        branch = root.sublist._row_widgets()[5]
+        branch.sublist.add(["a", "b"])
+        sub = self._open(lw, root)
+        sub._handle_widget_enter_event(branch)
+        self.assertTrue(branch.sublist.isVisible())
+        self.assertEqual(self._rect(branch.sublist).top(), self._rect(branch).top())
+        self._wheel(sub, -1)
+        self.assertFalse(branch.sublist.isVisible())
+
+    def test_a_row_passing_under_an_arrow_opens_nothing(self):
+        lw, root = self._list("expand_right", 200, 200)
+        for row in root.sublist._row_widgets():
+            row.sublist.add("child")
+        sub = self._open(lw, root)
+        pos = self._point(lw, self._rect(sub).bottomLeft() + QtCore.QPoint(20, -2))
+        row = sub.childAt(sub.mapFromGlobal(pos))
+        sub.eventFilter(row, QtCore.QEvent(QtCore.QEvent.Enter))
+        self.assertFalse(row.sublist.isVisible())
+        QtWait.until(
+            lambda: sub.verticalScrollBar().value() > 0, "the arrow did not scroll"
+        )
+        # The pointer rests on the arrow until the list ends and the arrow
+        # goes: the row it uncovers then opens.
+        bar = sub.verticalScrollBar()
+        bar.setValue(bar.maximum())
+        last = sub._row_widgets()[-1]
+        QtWait.until(last.sublist.isVisible, "the row under the pointer never opened")
+
+    def test_it_opens_at_its_start_again(self):
+        lw, root, sub = self._tall()
+        sub.verticalScrollBar().setValue(300)
+        lw._force_hide_all()
+        self._open(lw, root)
+        self.assertEqual(self._shown(sub)[0], "row 000")
+
+    def test_a_list_that_shrank_stands_as_any_other(self):
+        lw, root, sub = self._tall()
+        lw._force_hide_all()
+        sub.clear()
+        sub.add(["one", "two"])
+        self._open(lw, root)
+        self.assertEqual(sub.height(), 2 * self.ROW)
+        self.assertEqual([w.y() for w in sub._row_widgets()], [0, self.ROW])
+        self.assertEqual(OverflowIndicator.of(sub).shown_edges, ())
+        self.assertFalse(self._wheel(sub, -1).isAccepted())
+
+    def test_rows_added_while_it_is_open_are_reached_too(self):
+        lw, root, sub = self._tall()
+        sub.add("late")
+        QtWait.pump()
+        self.assertEqual(self._rect(sub).height(), self.area.height())
+        bar = sub.verticalScrollBar()
+        bar.setValue(bar.maximum())
+        self.assertEqual(self._shown(sub)[-1], "late")
+
+    def test_a_panel_list_scrolls_too(self):
+        lw, root, sub = self._tall("hover_menu")
+        self.assertTrue(sub.isWindow())
+        self.assertEqual(self._rect(sub).height(), self.area.height())
+        bar = sub.verticalScrollBar()
+        bar.setValue(bar.maximum())
+        self.assertEqual(self._shown(sub)[-1], "row 199")
+
+    # -- the switches --------------------------------------------------------
+    def test_sliding_off_scrolls_from_where_it_opens(self):
+        lw, root, sub = self._tall(ensure_on_screen=False)
+        rect = self._rect(sub)
+        self.assertEqual(rect.top(), self._rect(root).top())
+        self.assertEqual(rect.bottom(), self.area.bottom())
+        bar = sub.verticalScrollBar()
+        bar.setValue(bar.maximum())
+        self.assertEqual(self._shown(sub)[-1], "row 199")
+
+    def test_scrolling_off_keeps_the_whole_list_from_its_first_row(self):
+        lw, root, sub = self._tall(scroll_overflow=False)
+        self.assertEqual(self._rect(sub).top(), self.area.top())
+        self.assertEqual(sub.height(), 200 * self.ROW)
+        self.assertIsNone(sub.verticalScrollBar())
+
+    def test_both_off_leaves_it_where_it_opens(self):
+        lw, root, sub = self._tall(ensure_on_screen=False, scroll_overflow=False)
+        self.assertEqual(self._rect(sub).top(), self._rect(root).top())
+        self.assertEqual(sub.height(), 200 * self.ROW)
+
+    def test_the_switches_are_designer_properties(self):
+        lw = ExpandableList(self.window)
+        self.track_widget(lw)
+        for name, attr in (
+            ("ensureOnScreen", "ensure_on_screen"),
+            ("scrollOverflow", "scroll_overflow"),
+        ):
+            self.assertIs(lw.property(name), True, name)
+            lw.setProperty(name, False)
+            self.assertIs(getattr(lw, attr), False, attr)

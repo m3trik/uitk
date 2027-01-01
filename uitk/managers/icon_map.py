@@ -120,6 +120,11 @@ class IconMap:
             self._settings = SettingsManager(org="uitk", app="IconMap")
         return self._settings
 
+    def _forget_store(self) -> None:
+        """Read the map again at the next use: another store has taken the place of
+        the one it came from (:class:`uitk.testing.TestSandbox`)."""
+        self._settings = self._data = None
+
     def _load(self) -> dict:
         if self._data is None:
             self._data = self._clean(self.settings.value(self.KEY, {}))

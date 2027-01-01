@@ -10,6 +10,7 @@ from conftest import QtBaseTestCase, QtWait, setup_qt_application
 app = setup_qt_application()
 
 from qtpy import QtWidgets, QtCore  # noqa: E402
+from qtpy.QtTest import QTest  # noqa: E402
 
 
 class SetEditableNoneSafety(QtBaseTestCase):
@@ -1710,6 +1711,26 @@ class CellRows(QtBaseTestCase):
         combo._end_cell_edit()
         self.assertFalse(combo.cell_editing)
 
+    def test_the_focus_is_watched_only_while_a_row_is_edited(self):
+        """Maya's Qt kept one watch on the application for every edit.
+        Added: 2026-12-30"""
+        combo = self._combo()
+        combo.show()
+        for _ in range(2):
+            combo._begin_cell_edit()
+            combo._end_cell_edit()
+        heard = []
+
+        class Editor:  # what a watch still there would ask
+            def isAncestorOf(self, new):
+                heard.append(new)
+                return True
+
+        combo._cell_editor = Editor()
+        QtWidgets.QApplication.instance().focusChanged.emit(None, combo)
+        combo._cell_editor = None
+        self.assertEqual(heard, [])
+
     def test_commit_reports_only_the_changed_cells(self):
         combo = self._combo()
         combo.show()
@@ -1880,6 +1901,173 @@ class TouchedItemsNeverDangle(QtBaseTestCase):
         )
         combo.clear()
         self.assertEqual(self._registered_items(), before)
+
+
+class SizedToItsContentsKeepsTheSizeItIsGiven(QtBaseTestCase):
+    """A combo sized to its contents (``AdjustToContents``) fills the room its
+    layout or its table cell gives it.
+
+    20 ms after it is shown, and after each change of its items, Qt calls
+    ``adjustSize()`` on it (``QComboBoxPrivateContainer::timerEvent``), whoever
+    owns its width. A layout gave the width back only on its next
+    ``LayoutRequest``, which Maya delivers up to half a second late: Telescope
+    Rig, Substance Bridge and Game Shader opened with their combos cut to their
+    text. In a table cell nothing gave it back until a column moved.
+    Added: 2026-12-24
+    """
+
+    class _HoldLayoutRequests(QtCore.QObject):
+        """Maya's late ``LayoutRequest``: here it never comes. On the
+        application: a widget's layout reads the event before the widget's own
+        filters do."""
+
+        def eventFilter(self, obj, event):
+            return event.type() == QtCore.QEvent.LayoutRequest
+
+    CLASSES = ("ComboBox", "WidgetComboBox")
+
+    @staticmethod
+    def _settle():
+        """Let Qt's own 20 ms resize come and go."""
+        QTest.qWait(80)
+
+    def _combo(self, name):
+        import uitk
+
+        combo = getattr(uitk, name)()
+        combo.setSizeAdjustPolicy(QtWidgets.QComboBox.AdjustToContents)
+        combo.addItems(["X", "Y"])
+        return combo
+
+    def test_a_layout_owns_its_width(self):
+        for name in self.CLASSES:
+            with self.subTest(name):
+                row = self.track_widget(QtWidgets.QWidget())
+                box = QtWidgets.QHBoxLayout(row)
+                box.setContentsMargins(0, 0, 0, 0)
+                combo = self._combo(name)
+                box.addWidget(combo)
+                row.resize(300, 30)
+                row.show()
+                hold = self._HoldLayoutRequests()
+                app.installEventFilter(hold)
+                self.addCleanup(app.removeEventFilter, hold)
+                self._settle()
+                self.assertLess(combo.sizeHint().width(), 200)
+                self.assertEqual(combo.width(), 300, "as shown")
+                combo.addItem("a longer item")
+                self._settle()
+                self.assertEqual(combo.width(), 300, "after its items changed")
+                row.resize(260, 30)
+                self.assertEqual(combo.width(), 260, "after its panel's resize")
+
+    class _Flow(QtWidgets.QFrame):
+        """A widget whose height follows its width, asked for from its
+        ``resizeEvent``, in the middle of its layout's pass (a square
+        ``ColorSwatch``, a ``DoubleSpinBox``)."""
+
+        def __init__(self):
+            super().__init__()
+            self._height = 20
+
+        def sizeHint(self):
+            return QtCore.QSize(20, self._height)
+
+        minimumSizeHint = sizeHint
+
+        def resizeEvent(self, event):
+            height = max(20, 12000 // max(1, self.width()))
+            if height != self._height:
+                self._height = height
+                self.updateGeometry()
+
+    def test_the_widgets_after_it_are_placed_where_their_layout_wants_them(self):
+        """A widget above that asks for another height as it is resized makes the
+        layout stale in the middle of its pass; the combo then asked for a pass
+        inside that one, after which the first went on with the old places, and
+        nothing was left to mend them. The first width gives the combo exactly
+        its size hint, as Qt's own resize does."""
+        for name in self.CLASSES:
+            with self.subTest(name):
+                page = self.track_widget(QtWidgets.QWidget())
+                box = QtWidgets.QVBoxLayout(page)
+                box.setContentsMargins(0, 0, 0, 0)
+                combo = self._combo(name)
+                after = QtWidgets.QPushButton("after")
+                for widget in (self._Flow(), combo, after, QtWidgets.QTextEdit()):
+                    box.addWidget(widget)
+                    widget.setMinimumWidth(1)
+                page.resize(300, 400)
+                page.show()
+                self._settle()
+                fits = combo.sizeHint().width()
+                self.assertLess(fits, 200)
+                for width in (fits, 600, fits, 200, 420, 150, 151, 480):
+                    page.resize(width, 400)
+                    self._settle()
+                    self.assertEqual(combo.width(), width)
+                    placed = [w.geometry() for w in (combo, after)]
+                    box.invalidate()
+                    box.activate()
+                    self.assertEqual(
+                        placed, [w.geometry() for w in (combo, after)], f"{width} wide"
+                    )
+
+    def test_a_pass_of_its_layouts_own_is_left_alone(self):
+        """Until the late ``LayoutRequest`` the widgets stand as the pass under
+        way placed them, as around any other combo: a second pass inside it
+        moved some of them only, which left a gap or put one over the other."""
+        page = self.track_widget(QtWidgets.QWidget())
+        box = QtWidgets.QVBoxLayout(page)
+        combo, after = self._combo("ComboBox"), QtWidgets.QPushButton("after")
+        for widget in (self._Flow(), combo, after, QtWidgets.QTextEdit()):
+            box.addWidget(widget)
+        page.resize(300, 400)
+        page.show()
+        self._settle()
+        hold = self._HoldLayoutRequests()
+        app.installEventFilter(hold)
+        self.addCleanup(app.removeEventFilter, hold)
+        for width in (600, 200):
+            page.resize(width, 400)
+            gap = after.y() - combo.geometry().bottom() - 1
+            self.assertEqual(gap, box.spacing(), f"{width} wide")
+
+    def test_a_table_cell_owns_its_width(self):
+        for name in self.CLASSES:
+            with self.subTest(name):
+                table = self.track_widget(QtWidgets.QTableWidget(3, 2))
+                table.setColumnWidth(0, 240)
+                combos = [self._combo(name) for _ in range(3)]
+                for row, combo in enumerate(combos):
+                    table.setCellWidget(row, 0, combo)
+                table.resize(500, 300)
+                table.show()
+                cell = table.visualRect(table.model().index(0, 0)).width()
+                self._settle()
+                self.assertLess(combos[0].sizeHint().width(), 200)
+                self.assertEqual([c.width() for c in combos], [cell] * 3, "as shown")
+                combos[1].addItem("a longer item")
+                self._settle()
+                self.assertEqual([c.width() for c in combos], [cell] * 3, "items")
+
+    def test_on_its_own_it_still_fits_its_contents(self):
+        """Placed by hand (a marking-menu page has no layout), Qt sizes it."""
+        for name in self.CLASSES:
+            with self.subTest(name):
+                page = self.track_widget(QtWidgets.QWidget())
+                page.resize(400, 100)
+                combo = self._combo(name)
+                combo.setParent(page)
+                combo.setGeometry(10, 10, 300, 21)
+                page.show()
+                self._settle()
+                self.assertEqual(combo.width(), combo.sizeHint().width())
+                before = combo.width()
+                combo.addItem("a much longer item than the others")
+                self._settle()
+                self.assertGreater(combo.width(), before)
+                self.assertEqual(combo.width(), combo.sizeHint().width())
 
 
 if __name__ == "__main__":

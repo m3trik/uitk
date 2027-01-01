@@ -2,11 +2,12 @@
 # coding=utf-8
 import math
 from typing import Dict, Union
-from qtpy import QtWidgets, QtGui
+from qtpy import QtCore, QtGui, QtWidgets
 from uitk.widgets.mixins.attributes import AttributesMixin
 from uitk.widgets.mixins.feedback import FeedbackMixin
 from uitk.widgets.mixins.menu_mixin import MenuMixin
 from uitk.widgets.mixins.option_box_mixin import OptionBoxMixin
+from uitk.widgets.mixins.spin_box_display import CompactFieldMixin
 from uitk.widgets.mixins.spin_box_display import PrefixColumnMixin
 from uitk.widgets.mixins.spin_box_display import SpinBoxTextColorMixin
 from uitk.widgets.mixins.wheel_step import SpinBoxAdjustingMixin
@@ -19,6 +20,7 @@ class SpinBox(
     FeedbackMixin,
     SpinBoxTextColorMixin,
     PrefixColumnMixin,
+    CompactFieldMixin,
     QtWidgets.QDoubleSpinBox,
     MenuMixin,
     OptionBoxMixin,
@@ -37,10 +39,17 @@ class SpinBox(
       :class:`uitk.widgets.mixins.wheel_step.SpinBoxAdjustingMixin`)
     - Tab-aligned prefix label that collapses on a narrow field (see
       :class:`uitk.widgets.mixins.spin_box_display.PrefixColumnMixin`)
+    - ``compact``, the look of a panel's row (see
+      :class:`uitk.widgets.mixins.spin_box_display.CompactFieldMixin`)
     - Themed HUD feedback popup (see
       :class:`uitk.widgets.mixins.feedback.FeedbackMixin`)
-    - Lazy float/int behavior (using decimals)
+    - Lazy float/int behavior (using decimals): ``value()`` and ``valueChanged``
+      give an int at 0 decimals
     """
+
+    #: Tells what :meth:`value` answers. Qt's own signal of this name, which it hides
+    #: from Python, tells a float at 0 decimals too.
+    valueChanged = QtCore.Signal(object)
 
     # Qt Designer widget-box entry. ``s`` matches the ecosystem's spin-box
     # naming (s000, s001 ...) so a dropped box needs no rename.
@@ -55,12 +64,21 @@ class SpinBox(
         self._custom_display_map: Dict[float, str] = {}
         self._custom_value_map: Dict[str, float] = {}
 
+        # By its signature: ``super().valueChanged`` is this class's again.
+        QtCore.QObject.connect(
+            self, QtCore.SIGNAL("valueChanged(double)"), self._tell_value
+        )
+
         # Default behavior: behave like QSpinBox (0 decimals) if no kwargs suggest otherwise
         if "decimals" not in kwargs:
             self.setDecimals(0)
 
         self.setProperty("class", self.__class__.__name__)
         self.set_attributes(**kwargs)
+
+    def _tell_value(self, _value: float) -> None:
+        """Hand Qt's word of a change on, with the number as this class gives it."""
+        self.valueChanged.emit(self.value())
 
     def value(self) -> Union[float, int]:
         """Return integer if decimals is 0, else float."""
@@ -123,6 +141,7 @@ class SpinBox(
         to the nearest grid-aligned value in the stepping direction instead of
         blindly adding the step size to the off-grid value.
         """
+        self._take_typed()
         step = self.singleStep()
         if step <= 0:
             return super().stepBy(steps)

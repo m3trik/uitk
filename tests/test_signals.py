@@ -11,8 +11,10 @@ This module tests the Signals functionality including:
 Run standalone: python -m tests.test_signals
 """
 
+import gc
 import unittest
-from functools import wraps
+import weakref
+from functools import partial, wraps
 
 from conftest import BaseTestCase, QtBaseTestCase, setup_qt_application
 
@@ -386,6 +388,147 @@ class TestSignalsEdgeCases(BaseTestCase):
 
         self.assertEqual(my_func(), "original modified")
         self.assertEqual(my_func.signals, ("clicked",))
+
+
+class TestRewire(QtBaseTestCase):
+    """``Signals.rewire``: a widget outlives the slots instance that wired it."""
+
+    def test_a_receiver_already_deleted_is_passed_over(self):
+        """PySide raises ``SystemError`` as it disconnects a receiver whose C++
+        half is gone, which left the new handler unconnected. Added: 2026-12-23"""
+        import shiboken6
+
+        class Receiver(QtWidgets.QWidget):
+            def hit(self):
+                hits.append(self)
+
+        hits = []
+        button, first, second = self._button(), Receiver(), Receiver()
+        Signals.rewire(button, clicked=first.hit)
+        shiboken6.delete(first)
+        Signals.rewire(button, clicked=second.hit)
+        button.click()
+        self.assertEqual(hits, [second])
+
+    def test_a_receiver_with_a_plain_base_is_dropped_too(self):
+        """Maya's Qt (PySide 6.5) cannot disconnect the method of a ``QObject``
+        that also has a plain Python base, as most slots classes do: it raises,
+        so after a reload the dead instance answered beside the new one.
+        Added: 2026-12-30"""
+
+        class Plain:
+            pass
+
+        class Receiver(QtWidgets.QWidget, Plain):
+            def hit(self, *_):
+                hits.append(self)
+
+        hits = []
+        button = self._button()
+        first, second = (self.track_widget(Receiver()) for _ in range(2))
+        Signals.rewire(button, clicked=first.hit)
+        Signals.rewire(button, clicked=second.hit)
+        button.click()
+        self.assertEqual(hits, [second])
+
+    def _button(self):
+        return self.track_widget(QtWidgets.QPushButton())
+
+    def test_a_later_handler_takes_the_earlier_ones_place(self):
+        button, heard = self._button(), []
+        Signals.rewire(button, clicked=lambda *_: heard.append("first"))
+        button.click()
+        Signals.rewire(button, clicked=lambda *_: heard.append("second"))
+        button.click()
+        self.assertEqual(heard, ["first", "second"])
+
+    def test_the_same_handler_twice_is_connected_once(self):
+        button, heard = self._button(), []
+
+        def hear(*_):
+            heard.append(1)
+
+        Signals.rewire(button, clicked=hear)
+        Signals.rewire(button, clicked=hear)
+        button.click()
+        self.assertEqual(heard, [1])
+
+    def test_only_the_handler_it_connected_is_dropped(self):
+        """A blanket ``disconnect()`` took the widget's own connections too."""
+        button, heard = self._button(), []
+        button.clicked.connect(lambda *_: heard.append("own"))
+        Signals.rewire(button, clicked=lambda *_: heard.append("first"))
+        Signals.rewire(button, clicked=lambda *_: heard.append("second"))
+        button.click()
+        self.assertEqual(heard, ["own", "second"])
+
+    def test_each_signal_is_kept_apart_and_a_missing_one_is_skipped(self):
+        button, heard = self._button(), []
+        Signals.rewire(
+            button,
+            pressed=lambda: heard.append("pressed"),
+            released=lambda: heard.append("released"),
+            no_such_signal=lambda: heard.append("never"),
+        )
+        Signals.rewire(button, released=lambda: heard.append("let go"))
+        button.click()
+        self.assertEqual(heard, ["pressed", "let go"])
+
+    def test_what_a_replaced_function_holds_is_let_go(self):
+        """Maya's Qt (PySide 6.5) stops a function's connection dropped by its handle
+        but keeps the function, and so the reloaded slots instance it closes over,
+        whose other connections then went on answering. Added: 2026-12-30"""
+
+        class Slots:
+            def refresh(self, *_):
+                pass
+
+        def nested(slots):
+            def hear(*_):
+                slots.refresh()
+
+            return hear
+
+        ways = {
+            "a lambda": lambda slots: lambda *_: slots.refresh(),
+            "a nested function": nested,
+            "a partial": lambda slots: partial(slots.refresh, 1),
+            "a method": lambda slots: slots.refresh,
+        }
+        for name, way in ways.items():
+            with self.subTest(name):
+                button, slots = self._button(), Slots()
+                held = weakref.ref(slots)
+                Signals.rewire(button, clicked=way(slots))
+                del slots
+                Signals.rewire(button, clicked=lambda *_: None)
+                gc.collect()
+                self.assertIsNone(held())
+
+
+class TestConnectionsAreDroppedByHandle(unittest.TestCase):
+    """Maya's Qt (PySide 6.5) often refuses ``signal.disconnect(self.method)`` on a
+    ``QObject``, and this suite's newer Qt never does, so the source is read.
+    Added: 2026-12-30"""
+
+    def test_no_module_disconnects_a_method_of_its_own(self):
+        import re
+        from pathlib import Path
+
+        root = Path(__file__).resolve().parent.parent / "uitk"
+        found = [
+            f"{path.relative_to(root)}:{number}"
+            for path in sorted(root.rglob("*.py"))
+            for number, line in enumerate(
+                path.read_text(encoding="utf-8").splitlines(), 1
+            )
+            if re.search(r"(?<!QObject)\.disconnect\(self\.", line)
+        ]
+        self.assertEqual(
+            found,
+            [],
+            "keep what connect() returned and pass it to QtCore.QObject.disconnect",
+        )
 
 
 # -----------------------------------------------------------------------------

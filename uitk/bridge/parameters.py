@@ -129,7 +129,7 @@ class Parameters(_ParametersInternal):
         )
 
     @staticmethod
-    def rig_mode_spec(default: str = "auto", section: str = "") -> AttributeSpec:
+    def rig_mode_spec(default: Optional[str] = None, section: str = "") -> AttributeSpec:
         """The shared **Rig** parameter: how a hand-off treats the rig logic that
         drives what it carries -- constraints, IK, drivers, expressions, which
         neither carrier has a form for.
@@ -138,8 +138,8 @@ class Parameters(_ParametersInternal):
         lives here: one label, one vocabulary, one tooltip across every bridge
         and both DCCs. The vocabulary is pythontk's
         :data:`~pythontk.core_utils.handoff.app_handoff.RIG_MODES` verbatim, and the
-        engine is what enforces it. Order is append-only: combos persist by
-        INDEX, and ``auto`` leads because it is what an undecided request gets.
+        engine is what enforces it. Its first is what an undecided request gets,
+        so it is the default here.
 
         Like :meth:`carrier_spec`, *section* defaults to EMPTY so the spec can
         drop into an unsectioned registry, and a FRESH spec is returned per
@@ -148,7 +148,6 @@ class Parameters(_ParametersInternal):
         import pythontk as ptk
 
         labels = {
-            "auto": "Auto",
             "bake": "Bake to keys",
             "rig": "Transfer rig",
             "raw": "Raw",
@@ -157,12 +156,11 @@ class Parameters(_ParametersInternal):
             key=ptk.RIG_MODE_PARAM,
             label="Rig",
             kind="choice",
-            default=default,
+            default=default or ptk.RIG_MODES[0],
             choices=[(labels.get(mode, mode), mode) for mode in ptk.RIG_MODES],
             section=section,
             tooltip=(
                 "How the rig logic driving the selection travels. "
-                "Auto: bake driven animation to keys only when the scene has some (constraints, IK, driven keys), else import raw. "
                 "Bake to keys: always bake every driven channel. "
                 "Transfer rig: rebuild each rig (a control chain down to what it deforms) as editable relationships when the target can build and verify ALL of it; a rig it cannot complete is baked exactly as Bake would, and the log names the link that stopped it. "
                 "Raw: touch nothing; driven animation is lost. "

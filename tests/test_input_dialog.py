@@ -224,6 +224,37 @@ class TestListInputCard(_AskCase):
         self.assertEqual(result, ["material_1"])
 
 
+class TestChoiceInputCard(_AskCase):
+    """One of several choices, each saying what it does, under an OK named for the act."""
+
+    CHOICES = (
+        ("rig", "Transfer the rig", "Rebuilt there; keys as set."),
+        ("bake", "Bake to keys", "Every frame keyed."),
+        ("raw", "Send raw", "The nodes, their logic lost."),
+    )
+
+    def _ask_choice(self, during=None, accept=True, **kwargs):
+        return self._ask(
+            lambda: InputDialog.for_choice(self.CHOICES, "Send", "Rig:", **kwargs).ask(),
+            during,
+            accept,
+        )[0]
+
+    def test_it_opens_on_the_current_choice_and_says_what_it_does(self):
+        def during(dialog):
+            self.assertEqual(dialog.editor.currentText(), "Bake to keys")
+            self.assertEqual(dialog.note_label.text(), "Every frame keyed.")
+            dialog.editor.setCurrentIndex(2)
+            self.assertEqual(dialog.note_label.text(), "The nodes, their logic lost.")
+            self.assertEqual(self._ok(dialog).text(), "Send")
+
+        self.assertEqual(self._ask_choice(during, current="bake", ok_text="Send"), "raw")
+
+    def test_it_opens_on_the_first_and_cancel_is_none(self):
+        self.assertEqual(self._ask_choice(current="gone"), "rig")
+        self.assertIsNone(self._ask_choice(accept=False))
+
+
 class TestNumberInputCard(_AskCase):
     """The number twin, and ``ask`` itself, for a widget with no Switchboard."""
 

@@ -73,6 +73,25 @@ class PopupPlacement:
             return 16777215  # QWIDGETSIZE_MAX
         return screen.availableGeometry().width() * 2 // 3
 
+    @staticmethod
+    def slide_into(rect: QtCore.QRect, area: QtCore.QRect) -> QtCore.QRect:
+        """*rect* moved the least that stands it inside *area*, its size kept.
+
+        One larger than the area starts at the area's left or top edge.
+
+        Parameters:
+            rect: The surface's geometry.
+            area: Where it may stand, in the same coordinates.
+        """
+        # The first column and row past the area: QRect's right() and bottom()
+        # are its last pixel, inclusive, and measured against them a surface
+        # flush with a corner moved 1 px at every check.
+        right = area.x() + area.width()
+        bottom = area.y() + area.height()
+        x = max(area.x(), min(rect.x(), right - rect.width()))
+        y = max(area.y(), min(rect.y(), bottom - rect.height()))
+        return QtCore.QRect(QtCore.QPoint(x, y), rect.size())
+
     @classmethod
     def clamp_to_screen(cls, widget: QtWidgets.QWidget) -> None:
         """Slide a top-level *widget* fully into its screen's available area.
@@ -90,27 +109,6 @@ class PopupPlacement:
             return
 
         # Available geometry excludes taskbars and docks.
-        screen_geo = screen.availableGeometry()
-
-        x = frame_geo.x()
-        y = frame_geo.y()
-        width = frame_geo.width()
-        height = frame_geo.height()
-
-        # The first column and row past the area: QRect's right() and bottom()
-        # are its last pixel, inclusive, and measured against them a surface
-        # flush with a corner moved 1 px at every check.
-        right = screen_geo.x() + screen_geo.width()
-        bottom = screen_geo.y() + screen_geo.height()
-        if x + width > right:
-            x = right - width
-        if x < screen_geo.left():
-            x = screen_geo.left()
-
-        if y + height > bottom:
-            y = bottom - height
-        if y < screen_geo.top():
-            y = screen_geo.top()
-
-        if x != frame_geo.x() or y != frame_geo.y():
-            widget.move(x, y)
+        spot = cls.slide_into(frame_geo, screen.availableGeometry()).topLeft()
+        if spot != frame_geo.topLeft():
+            widget.move(spot)

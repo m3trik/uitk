@@ -9,6 +9,7 @@ import pythontk as ptk
 from qtpy import QtWidgets, QtCore, QtGui, QtSvg
 from uitk.themes.style_sheet import StyleSheet
 from uitk.widgets._layout_items import _LayoutItems
+from uitk.widgets._window_bar import _WindowBar
 from uitk.widgets.mixins.attributes import AttributesMixin
 from uitk.widgets.mixins.size_grip import SizeGripMixin
 from uitk.widgets.mixins.text import RichText, TextOverlay
@@ -1701,25 +1702,10 @@ class Header(
 
     def attach_to(self, widget: QtWidgets.QWidget) -> None:
         """Attach this header to the top of a QWidget or QMainWindow's centralWidget if appropriate."""
-        # Avoid double-attachment
-        if hasattr(widget, "header") and getattr(widget, "header") is self:
-            return
-
-        # If passed a QMainWindow (or subclass), redirect to its central widget.
-        if isinstance(widget, QtWidgets.QMainWindow) and widget.centralWidget():
-            widget = widget.centralWidget()
-
-        # Attach to the widget's layout
-        layout = widget.layout()
-        if not isinstance(layout, QtWidgets.QLayout):
-            layout = QtWidgets.QVBoxLayout(widget)
-            layout.setContentsMargins(0, 0, 0, 0)
-            widget.setLayout(layout)
-        layout.insertWidget(0, self)
-        self.setParent(widget)
-        setattr(widget, "header", self)
-
-        self._follow_window_pin(always=True)
+        if _WindowBar.attach(
+            self, "header", widget, lambda layout: layout.insertWidget(0, self)
+        ):
+            self._follow_window_pin(always=True)
 
     def _follow_window_pin(self, always: bool = False) -> None:
         """Follow the pin of the window this header sits in (its
@@ -1738,18 +1724,18 @@ class Header(
             return
         # Only disconnect the connection WE made previously (tracked in
         # _pin_signal_source) — blindly disconnecting on a fresh window makes
-        # libpyside emit a "Failed to disconnect" RuntimeWarning. The disconnect
+        # libpyside emit a "Failed to disconnect" RuntimeWarning, and Maya's Qt
+        # (PySide 6.5) often refuses one by method, so it goes by handle. It
         # runs regardless of whether the NEW window has the signal: re-attaching
         # to a signal-less window must not leave the header reacting to the old
         # window's pin toggles.
         if previous is not None:
-            try:
-                previous.on_pinned_changed.disconnect(self._on_window_pinned_changed)
-            except (TypeError, RuntimeError):
-                pass  # previous window already deleted / connection gone
+            QtCore.QObject.disconnect(self._pin_connection)
             self._pin_signal_source = None
         if hasattr(window, "on_pinned_changed"):
-            window.on_pinned_changed.connect(self._on_window_pinned_changed)
+            self._pin_connection = window.on_pinned_changed.connect(
+                self._on_window_pinned_changed
+            )
             self._pin_signal_source = window
 
             # Sync initial state from window to header

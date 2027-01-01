@@ -172,6 +172,57 @@ class TestFitToContent(WindowHeightTestCase):
         self.assertEqual(win.height(), before)
 
 
+class TestFitToTable(WindowHeightTestCase):
+    """The snap of a window whose growable child is a table: the table's rows
+    are the height it wants, which no layout hint states."""
+
+    def _window_of(self, rows):
+        win = self.track_widget(QtWidgets.QWidget())
+        layout = QtWidgets.QVBoxLayout(win)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.addWidget(QtWidgets.QLabel("Title"))
+        table = QtWidgets.QTableWidget(rows, 2)
+        layout.addWidget(table, 1)
+        win.resize(300, 500)
+        win.show()
+        QtWidgets.QApplication.processEvents()
+        return win, table
+
+    def test_the_window_is_as_tall_as_its_rows_and_what_surrounds_them(self):
+        from uitk import WindowHeight
+
+        win, table = self._window_of(rows=3)
+        around = win.height() - table.height()
+
+        WindowHeight.fit_to_table(win)
+
+        rows = sum(table.rowHeight(r) for r in range(3))
+        border = 2
+        self.assertEqual(win.width(), 300)
+        self.assertEqual(
+            win.height(), table.horizontalHeader().height() + border + rows + around
+        )
+
+    def test_a_long_table_stops_at_85_percent_of_the_screen(self):
+        from uitk import WindowHeight
+
+        win, _table = self._window_of(rows=400)
+
+        WindowHeight.fit_to_table(win)
+
+        available = win.screen().availableGeometry().height()
+        self.assertEqual(win.height(), int(available * 0.85))
+
+    def test_with_no_rows_the_window_takes_its_own_size(self):
+        from uitk import WindowHeight
+
+        win, _table = self._window_of(rows=0)
+
+        WindowHeight.fit_to_table(win)
+
+        self.assertEqual(win.size(), win.sizeHint())
+
+
 class TestRestore(WindowHeightTestCase):
     """The shape that RETURNS, for content that takes turns in one window:
     each turn has a height of its own."""

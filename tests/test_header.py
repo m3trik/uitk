@@ -2168,6 +2168,22 @@ class TestHeaderPinOnTap(QtBaseTestCase):
         header._set_pin_state(True)  # what a header drag does
         self.assertEqual(self._icon_name(header), "radio")
 
+    def test_a_window_it_has_left_no_longer_pins_it(self):
+        """Maya's Qt kept the connection to the window before. Added: 2026-12-30"""
+
+        class _Win(QtWidgets.QWidget):
+            on_pinned_changed = QtCore.Signal(bool)
+            pinned = False
+
+        first, second = (self.track_widget(_Win()) for _ in range(2))
+        header = Header(parent=first, config_buttons=["pin"])
+        header.attach_to(first)
+        header.attach_to(second)
+        first.on_pinned_changed.emit(True)
+        self.assertFalse(header.pinned)
+        second.on_pinned_changed.emit(True)
+        self.assertTrue(header.pinned)
+
     def test_claim_syncs_the_window(self):
         """The claim must land on the window too — that's what makes the
         follow-up request (both auto-hide paths fire) a no-op."""

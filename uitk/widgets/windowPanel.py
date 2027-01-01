@@ -25,11 +25,11 @@ preset-enabled subclass. Keeping presets out of the base makes
 surfaces without dragging in editor-specific machinery.
 """
 
-import logging
 from typing import TYPE_CHECKING, Dict, Optional, Union
 
 from qtpy import QtWidgets, QtCore, QtGui
 from uitk._bootstrap import Bootstrap
+from uitk.managers.window_height import WindowHeight
 from uitk.widgets._layout_items import _LayoutItems
 from uitk.widgets.header import Header
 from uitk.widgets.footer import Footer
@@ -40,8 +40,6 @@ from uitk.widgets.popup.placement import PopupPlacement
 
 if TYPE_CHECKING:  # pragma: no cover
     from uitk.themes.style_sheet import StyleSheet
-
-_logger = logging.getLogger(__name__)
 
 
 class WindowPanel(QtWidgets.QWidget, AttributesMixin):
@@ -297,31 +295,13 @@ class WindowPanel(QtWidgets.QWidget, AttributesMixin):
             PopupPlacement.clamp_to_screen(self)
 
     def _fit_to_content(self):
-        """Resize the window to snugly fit its primary content.
-
-        Computes the ideal height from a contained table's row heights
-        plus chrome when present, otherwise falls back to
-        :meth:`adjustSize`. Caps at 85 % of the available screen height
-        so a scroll bar appears naturally for very long content.
+        """Resize the window to snugly fit its primary content: its table's
+        rows, else its layout (:meth:`WindowHeight.fit_to_table`).
 
         Override in subclasses that have a different "primary content"
         metric (e.g. text-area-based windows).
         """
-        table = self.findChild(QtWidgets.QTableWidget)
-        if table is None or table.rowCount() == 0:
-            self.adjustSize()
-            return
-
-        table_h = table.horizontalHeader().height() + 2  # border
-        for r in range(table.rowCount()):
-            table_h += table.rowHeight(r)
-
-        chrome = self.height() - table.height()
-
-        screen = self.screen()
-        max_h = int(screen.availableGeometry().height() * 0.85) if screen else 800
-        ideal = table_h + chrome
-        self.resize(self.width(), min(ideal, max_h))
+        WindowHeight.fit_to_table(self)
 
     # ── Geometry persistence (opt-in) ────────────────────────────
 
@@ -564,32 +544,8 @@ class WindowPanel(QtWidgets.QWidget, AttributesMixin):
         self._rows_host._sync_caption_widths()
 
     def _expose_as_attribute(self, widget: QtWidgets.QWidget) -> None:
-        """Expose a widget as ``self.<objectName>`` — Menu's rule, tightened.
-
-        Never clobbers the window's own API. Menu refuses a name whose
-        current value is not a widget; a window also has read-only
-        PROPERTIES that return widgets (``header``, ``footer``), which that
-        test lets through and ``setattr`` then rejects. So the rule here is
-        by ownership: anything the CLASS defines is off limits, and only an
-        instance attribute that is itself an exposed widget (a rebuilt row)
-        may be replaced.
-        """
-        name = widget.objectName()
-        if not name:
-            return
-        existing = self.__dict__.get(name)
-        if hasattr(type(self), name) or not (
-            existing is None or isinstance(existing, QtWidgets.QWidget)
-        ):
-            _logger.warning(
-                "WindowPanel.add: objectName %r collides with an existing "
-                "attribute of %s; skipping attribute exposure.",
-                name,
-                type(self).__name__,
-            )
-            return
-        setattr(self, name, widget)
-        self._exposed_names.add(name)
+        """Expose a widget as ``self.<objectName>`` (:meth:`FormRows._expose_on`)."""
+        FormRows._expose_on(self, widget)
 
     def clear_rows(self) -> None:
         """Drop every row :meth:`add` placed, and the attributes exposing them.

@@ -17,7 +17,7 @@ import threading
 import unittest
 from unittest.mock import patch
 
-from conftest import QtBaseTestCase, setup_qt_application
+from conftest import QtBaseTestCase, QtWait, setup_qt_application
 
 app = setup_qt_application()
 
@@ -116,6 +116,24 @@ class TestValidatorBasics(QtBaseTestCase):
 
             self.assertTrue(captured[-1])
             self.assertTrue(le.is_valid)
+
+    def test_a_validator_set_again_hears_each_change_once(self):
+        """Maya's Qt kept the connection of every validator before.
+        Added: 2026-12-30"""
+        heard = []
+
+        class Field(LineEdit):
+            def _on_text_changed_validate(self, *args):
+                heard.append(args)
+
+        le = self.track_widget(Field())
+        for _ in range(3):
+            le.set_validator(lambda t: True, debounce_ms=0)
+        le.setText("x")
+        self.assertEqual(len(heard), 1)
+        le.clear_validator()
+        le.setText("y")
+        self.assertEqual(len(heard), 1)
 
     def test_clear_validator_disconnects_and_resets(self):
         le = self.track_widget(LineEdit())
@@ -294,7 +312,8 @@ class TestValidatorDebounce(QtBaseTestCase):
         # Pre-pump, no validation should have fired
         self.assertEqual(count, [])
 
-        _pump(120)
+        QtWait.until(lambda: count, "the validation never ran")
+        _pump(120)  # time for a second one
 
         # Debounce should have fired exactly once for the final text
         self.assertEqual(count, ["abcde"])

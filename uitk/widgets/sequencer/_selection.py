@@ -6,7 +6,9 @@ box: parts the widget holds and publishes (``_sequencer.py``)."""
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, List, Optional
+from collections import Counter
+from contextlib import contextmanager
+from typing import TYPE_CHECKING, Iterator, List, Optional, Tuple
 
 from qtpy import QtWidgets
 
@@ -81,6 +83,46 @@ class _Selection:
             sq._selection_suppressed -= 1
         sq._on_scene_selection()
         return n
+
+    def _addressed(self) -> List[Tuple[ClipItem, tuple]]:
+        """Each clip item with what names its row across a rebuild, whose ids
+        are fresh every time: the track's name (as an expansion is put back
+        by) and the sub-row.  A track whose name another one shares is left
+        out: nothing says which of the two came back."""
+        sq = self._sequencer
+        tracks = sq.tracks()
+        shared = Counter(t.name for t in tracks)
+        names = {t.track_id: t.name for t in tracks if shared[t.name] == 1}
+        return [
+            (item, (names[item._data.track_id], item._data.sub_row))
+            for item in sq._clip_items.values()
+            if item._data.track_id in names
+        ]
+
+    @contextmanager
+    def kept(self) -> Iterator[None]:
+        sq = self._sequencer
+        clips, keys = set(), set()
+        for item, row in self._addressed():
+            if item.isSelected():
+                clips.add((row, round(item._data.start, 6)))
+            keys.update(
+                (row, round(k._time, 6)) for k in item._keyframe_items if k.isSelected()
+            )
+        yield
+        if not (clips or keys) or self.clips() or self.keys():
+            return
+        sq._selection_suppressed += 1
+        try:
+            for item, row in self._addressed():
+                if (row, round(item._data.start, 6)) in clips:
+                    item.setSelected(True)
+                for k in item._keyframe_items:
+                    if (row, round(k._time, 6)) in keys:
+                        k.setSelected(True)
+        finally:
+            sq._selection_suppressed -= 1
+        sq.refresh_key_scale_box()
 
     def on_scene_selection(self) -> None:
         """The scene's selection changed: report it, unless a rebuild is

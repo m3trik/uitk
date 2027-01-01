@@ -385,6 +385,101 @@ class LeafDispatchedByTheWidgetItself(QtBaseTestCase):
         self._release_on(self._leaf("Import Blender Scene"))
         self.assertEqual(self.fired, ["Import Blender Scene"])
 
+    def _release_on_menu(self, pos):
+        """A release the MENU receives (it holds the grab), at the global *pos*."""
+        event = QtGui.QMouseEvent(
+            QtCore.QEvent.MouseButtonRelease,
+            QtCore.QPointF(self.mm.mapFromGlobal(pos)),
+            QtCore.QPointF(pos),
+            QtCore.Qt.LeftButton,
+            QtCore.Qt.NoButton,
+            QtCore.Qt.NoModifier,
+        )
+        self.mm._action_dispatched = False  # as a new press leaves it
+        QtWidgets.QApplication.sendEvent(self.mm, event)
+        self._drain_qt_events()
+
+    def test_a_left_press_on_a_plain_row_is_a_click_not_the_chord(self):
+        """A list row is a label, which passes its press on to the menu; read as
+        the F12|LeftButton chord, that jumped to 'cameras' and nothing was picked.
+        Fixed: 2026-12-22
+        """
+        page = self.mm.sb.current_ui.objectName()
+        leaf = self._leaf("Import Blender Scene")
+        pos = leaf.mapToGlobal(leaf.rect().center())
+        press = QtGui.QMouseEvent(
+            QtCore.QEvent.MouseButtonPress,
+            QtCore.QPointF(self.mm.mapFromGlobal(pos)),
+            QtCore.QPointF(pos),
+            QtCore.Qt.LeftButton,
+            QtCore.Qt.LeftButton,
+            QtCore.Qt.NoModifier,
+        )
+        with mock.patch.object(QtWidgets.QApplication, "widgetAt", return_value=leaf):
+            QtWidgets.QApplication.sendEvent(self.mm, press)
+            self._drain_qt_events()
+            self.assertEqual(self.mm.sb.current_ui.objectName(), page)
+            self._release_on_menu(pos)
+        self.assertEqual(self.fired, ["Import Blender Scene"])
+
+    def test_a_release_on_a_disabled_item_picks_nothing_and_keeps_the_menu(self):
+        """A disabled row was picked, and a page's disabled button clicked,
+        whichever of the item and the menu received the release.
+        Fixed: 2026-12-22
+        """
+        button = QtWidgets.QPushButton("Off", self.submenu)
+        button.ui, button.base_name = self.submenu, lambda: "b"
+        button.clicked.connect(lambda *_: self.fired.append("button"))
+        row = self._leaf("Import Blender Scene")
+        for item in (row, button):
+            item.setEnabled(False)
+            pos = item.mapToGlobal(item.rect().center())
+            with mock.patch.object(
+                QtWidgets.QApplication, "widgetAt", return_value=item
+            ):
+                self._release_on_menu(pos)
+                self._release_on(item)
+            self.assertEqual(self.fired, [])
+            self.assertTrue(QtWidgets.QWidget.isVisible(self.mm))
+            self.assertFalse(self.mm._action_dispatched, "the next release may act")
+        self.assertTrue(self.root_item.sublist.isVisible())
+
+        row.setEnabled(True)
+        self._release_on(row)
+        self.assertEqual(self.fired, ["Import Blender Scene"])
+
+    def test_a_disabled_row_keeps_its_flyout_shut_and_closes_its_neighbor_s(self):
+        """As a native menu's: pointing at it leaves the row before it."""
+        sub = self.root_item.sublist
+        near, off = self._leaf("Import File"), self._leaf("Import Blender Scene")
+        near.sublist.add("a")
+        off.sublist.add("b")
+        off.setEnabled(False)
+        sub._request_widget_open(near)
+        self.assertTrue(near.sublist.isVisible())
+        sub._request_widget_open(off)
+        self.assertFalse(near.sublist.isVisible())
+        self.assertFalse(off.sublist.isVisible())
+
+    def test_a_release_the_list_absorbs_picks_nothing_and_keeps_the_menu(self):
+        """A row slid under a pointer that never moved, or one under a scroll
+        arrow, was not picked: the menu asks the list before it dispatches.
+        Fixed: 2026-12-22
+        """
+        sub = self.root_item.sublist
+        leaf = self._leaf("Import Blender Scene")
+        pos = leaf.mapToGlobal(leaf.rect().center())
+        with mock.patch.object(QtWidgets.QApplication, "widgetAt", return_value=leaf):
+            sub._unaimed_pos = QtCore.QPoint(pos)
+            self._release_on_menu(pos)
+            self.assertEqual(self.fired, [])
+            self.assertTrue(sub.isVisible(), "the list stays up to pick from")
+            self.assertFalse(self.mm._action_dispatched, "the next release may act")
+
+            sub._unaimed_pos = None
+            self._release_on_menu(pos)
+        self.assertEqual(self.fired, ["Import Blender Scene"])
+
     def test_sublist_leaf_ends_the_gesture(self):
         """The reported bug: the overlay is stranded over the slot's dialog."""
         self._release_on(self._leaf("Import Blender Scene"))

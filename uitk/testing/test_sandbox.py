@@ -11,9 +11,9 @@ themes. The symptom is never a test failure: it is "my hotkey keeps resetting it
 in a different app, with nothing to grep for.
 
 This lives in the shipped package rather than in one repo's ``conftest.py`` because the stores are
-**process-wide and shared across the whole ecosystem** — uitk, tentacle, mayatk and blendertk all
-write the same ``(org, app)`` — so every downstream suite needs the identical redirect, and a second
-copy is a copy that drifts. Downstream use is one line::
+**process-wide and shared by every package built on uitk** — they all write the same
+``(org, app)`` — so every downstream suite needs the identical redirect, and a second copy is a copy
+that drifts. Downstream use is one line::
 
     from uitk.testing import TestSandbox
     TestSandbox.activate()
@@ -21,8 +21,7 @@ copy is a copy that drifts. Downstream use is one line::
 Call it **before the first ``QSettings`` is constructed** — at import time of a conftest or a test
 runner, not from a fixture — since the redirect works by replacing the ``QSettings`` class.
 
-A host that goes on after the run — the user's own Maya, where mayatk's in-session harness runs a
-suite — takes every guard for the run only: ``with TestSandbox.activated():`` puts them all back on
+A host that goes on after the run — a user's own session, where a harness runs a suite in it — takes every guard for the run only: ``with TestSandbox.activated():`` puts them all back on
 the way out, an exception included.
 
 The Qt-free half — refusing real browser launches, routing the process temp dir into one throwaway
@@ -31,7 +30,9 @@ root — is :class:`pythontk.TestSandbox`, which this extends: ``activate()`` ru
 purpose: downstream suites call ONE sandbox and get every guard the stack has.
 """
 
+import operator
 import os
+import sys
 from contextlib import ExitStack, contextmanager
 
 import pythontk as ptk
@@ -42,6 +43,27 @@ class _TestSandboxInternal:
 
     _qsettings_dir = None
     _presets_dir = None
+    #: What reads a ``QSettings`` store once and keeps it for the process, by module.
+    #: One not imported has kept nothing: an import opens no store.
+    _KEEPERS = (
+        ("uitk.themes.style_sheet", "StyleSheet"),
+        ("uitk.managers.icon_manager", "IconManager.icon_map"),
+    )
+
+    @classmethod
+    def _forget_stores(cls):
+        """Each keeper reads anew: the store under it has been changed for another."""
+        for module, name in cls._KEEPERS:
+            if module in sys.modules:
+                operator.attrgetter(name)(sys.modules[module])._forget_store()
+
+    @staticmethod
+    def _swap_qsettings(old, new):
+        """Each module that names the class *old* ``QSettings`` names *new*: Qt's own,
+        and one that imported it from there."""
+        for module in list(sys.modules.values()):
+            if getattr(module, "__dict__", {}).get("QSettings") is old:
+                module.QSettings = new
 
     @staticmethod
     def _qsettings_snapshot():
@@ -67,31 +89,32 @@ class _TestSandboxInternal:
         from qtpy import QtCore
 
         real, default_format, paths = snapshot
-        QtCore.QSettings = real
+        cls._swap_qsettings(QtCore.QSettings, real)
         real.setDefaultFormat(default_format)
         for scope, path in paths.items():
             real.setPath(real.IniFormat, scope, path)
         cls._qsettings_dir = None
+        cls._forget_stores()
 
     @classmethod
     def _lift_presets(cls, previous):
         """Point the presets root back at *previous* (unset when ``None``)."""
         cls._restore_env(ptk.UserConfig.CONFIG_ROOT_ENV_VAR, previous)
         cls._presets_dir = None
+        ptk.NamingConvention.reload()
 
     @staticmethod
     def _throwaway_dir(name):
         """A temp dir for the life of this process, swept later if the process never exits.
 
         ``ptk.TempArtifacts(policy="session")`` rather than ``tempfile.mkdtemp`` + an ``atexit``
-        ``rmtree``, per the monorepo rule: test runs are hosted inside DCCs and are routinely
+        ``rmtree``: test runs are hosted inside DCCs and are routinely
         *killed* rather than exited, and an exit hook cannot run then — the primitive's sweep
         of same-prefix leftovers reclaims those: at once when their owner has exited (a session
         tag names it), else by age.
 
         ``name`` goes in the PREFIX and the tag is left unique, not the other way round: a fixed
-        tag is deterministic and self-overwriting, so two suites running at once (uitk's and
-        tentacle's, routinely) would share one store and clobber each other's settings.
+        tag is deterministic and self-overwriting, so two suites running at once would share one store and clobber each other's settings.
         """
         import pythontk as ptk
 
@@ -164,8 +187,9 @@ class TestSandbox(_TestSandboxInternal, ptk.TestSandbox):
                 else:
                     super().__init__(*args, **kwargs)
 
-        QtCore.QSettings = _SandboxedQSettings
+        cls._swap_qsettings(real, _SandboxedQSettings)
         cls._qsettings_dir = tmp
+        cls._forget_stores()
         return tmp
 
     @classmethod
@@ -186,6 +210,7 @@ class TestSandbox(_TestSandboxInternal, ptk.TestSandbox):
         # Through the shared ledger, so a detached app launched from here gets
         # the developer's root back (``ptk.TestSandbox.host_environ``).
         cls._redirect_env(ptk.UserConfig.CONFIG_ROOT_ENV_VAR, cls._presets_dir)
+        ptk.NamingConvention.reload()  # kept by its class once read
         return cls._presets_dir
 
     @classmethod
@@ -206,9 +231,9 @@ class TestSandbox(_TestSandboxInternal, ptk.TestSandbox):
     def activated(cls):
         """Every guard for the ``with`` block only; yields ``(qsettings_dir, presets_dir)``.
 
-        :meth:`activate` for a host that goes on after the run: mayatk's in-session harness runs
-        a suite inside the user's own Maya, which :meth:`activate` would leave constructing its
-        stores into temp files deleted when it exits. On the way out, an exception included, the
+        :meth:`activate` for a host that goes on after the run: a suite run inside a user's own
+        session, which :meth:`activate` would leave constructing its stores into temp files
+        deleted when it exits. On the way out, an exception included, the
         ``QSettings`` class, its default format and ini paths and the presets root are put back,
         then pythontk's guards (:meth:`pythontk.TestSandbox.activated`). A guard standing on entry
         (an :meth:`activate` before the block) stays standing. A store built inside the block

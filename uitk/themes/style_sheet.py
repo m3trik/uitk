@@ -116,6 +116,9 @@ class StyleSheet(QtCore.QObject, ptk.LoggingMixin):
             # alpha there reads as see-through instead of glassy.
             "MENU_BACKGROUND": "rgb(80,80,80)",
             "WIDGET_BACKGROUND": "rgb(125,125,125)",
+            # How far a tinted widget's ground (``set_tinted``) moves from
+            # WIDGET_BACKGROUND toward TEXT_COLOR, in percent.
+            "TINT_OFFSET": "10%",
             "WIDGET_BACKGROUND_HOVER": "rgb(140,140,140)",
             "DISABLED_BACKGROUND": "rgb(85,85,85)",
             "ALTERNATE_BACKGROUND": "rgba(255,255,255,10)",
@@ -181,6 +184,7 @@ class StyleSheet(QtCore.QObject, ptk.LoggingMixin):
             # read as one surface; change them together.
             "MENU_BACKGROUND": "rgb(51,51,51)",
             "WIDGET_BACKGROUND": "rgb(60,60,60)",
+            "TINT_OFFSET": "10%",
             "WIDGET_BACKGROUND_HOVER": "rgb(78,78,78)",
             "DISABLED_BACKGROUND": "rgb(85,85,85)",
             "ALTERNATE_BACKGROUND": "rgba(255,255,255,8)",
@@ -191,8 +195,8 @@ class StyleSheet(QtCore.QObject, ptk.LoggingMixin):
             "TEXT_CHECKED": "rgb(255,255,255)",
             "TEXT_DISABLED": "rgb(150,150,150)",
             # Accents
-            "BUTTON_HOVER": "rgba(100,130,150,225)",  # Desaturated blue
-            "BUTTON_CHECKED": "rgba(165,135,100,225)",  # Further desaturated orange
+            "BUTTON_HOVER": "rgb(100,130,150)",  # Desaturated blue
+            "BUTTON_CHECKED": "rgb(165,135,100)",  # Further desaturated orange
             "PROGRESS_BAR_COLOR": "rgb(0,160,208)",
             # Borders + shape
             "BORDER_COLOR": "rgb(40,40,40)",
@@ -235,6 +239,7 @@ class StyleSheet(QtCore.QObject, ptk.LoggingMixin):
             "WINDOW_BACKGROUND": "rgb(0,0,0)",
             "MENU_BACKGROUND": "rgb(0,0,0)",
             "WIDGET_BACKGROUND": "rgb(16,16,16)",
+            "TINT_OFFSET": "10%",
             "WIDGET_BACKGROUND_HOVER": "rgb(48,48,48)",
             "DISABLED_BACKGROUND": "rgb(26,26,26)",
             "ALTERNATE_BACKGROUND": "rgba(255,255,255,24)",
@@ -305,11 +310,15 @@ class StyleSheet(QtCore.QObject, ptk.LoggingMixin):
     # readable on the button's ground (:meth:`readable`); ``ICON_OFF`` while off,
     # the ground lifted toward the icon color (:attr:`_icon_off_mix`), so it
     # stays dim whatever the theme, the icon color or an override of either.
+    # ``TINTED_BACKGROUND`` is a tinted widget's ground: WIDGET_BACKGROUND moved
+    # TINT_OFFSET toward the text drawn on it -- the one direction in which a
+    # shift shows on any ground, where a ``_TINT``'s white is lost on a pale one.
     _derived_token_names = (
         "DISABLED_CHECKED_BACKGROUND",
         "WINDOW_FILL",
         "ICON_CHECKED",
         "ICON_OFF",
+        "TINTED_BACKGROUND",
     )
     _icon_off_mix = 0.45
     # Disabled-but-checked background: the disabled background nudged a little
@@ -426,7 +435,8 @@ class StyleSheet(QtCore.QObject, ptk.LoggingMixin):
         + kwargs): the ``<NAME>_TINT`` hover companions,
         ``DISABLED_CHECKED_BACKGROUND`` (disabled bg nudged toward the checked
         accent — see :attr:`_disabled_checked_mix`), ``ICON_CHECKED`` and
-        ``ICON_OFF`` (see :attr:`_derived_token_names`), and ``WINDOW_FILL``
+        ``ICON_OFF`` and ``TINTED_BACKGROUND`` (see
+        :attr:`_derived_token_names`), and ``WINDOW_FILL``
         (WINDOW_BACKGROUND at WINDOW_BLUR_OPACITY of its alpha while the
         theme blurs on a desktop that can; as authored otherwise).
         """
@@ -445,6 +455,10 @@ class StyleSheet(QtCore.QObject, ptk.LoggingMixin):
             theme_vars["ICON_CHECKED"] = cls.readable(checked, ground)
         if icon and ground:
             theme_vars["ICON_OFF"] = cls._blend(ground, icon, cls._icon_off_mix)
+        text = theme_vars.get("TEXT_COLOR")
+        if ground and text:
+            offset = cls.percent(theme_vars.get("TINT_OFFSET"), default=0.0)
+            theme_vars["TINTED_BACKGROUND"] = cls._blend(ground, text, offset / 100)
         fill = theme_vars.get("WINDOW_BACKGROUND")
         if fill is not None:
             if cls.is_on(theme_vars.get("WINDOW_BLUR")) and Bootstrap.blurs():
@@ -465,16 +479,31 @@ class StyleSheet(QtCore.QObject, ptk.LoggingMixin):
     # Track custom overrides
     _global_overrides: dict = {}
     _widget_overrides: dict = {}
-    _settings = SettingsManager(
-        org="uitk", app="GlobalStyle", namespace="overrides_v3"
-    )  # v3: token-set cleanup (drops + renames + adds). v2 left on disk.
+    _settings = None  # the store, opened on first use (_store)
     _settings_loaded = False
+
+    @classmethod
+    def _store(cls) -> SettingsManager:
+        """Where the overrides are saved."""
+        if StyleSheet._settings is None:
+            # v3: token-set cleanup (drops + renames + adds). v2 left on disk.
+            StyleSheet._settings = SettingsManager(
+                org="uitk", app="GlobalStyle", namespace="overrides_v3"
+            )
+        return StyleSheet._settings
+
+    @classmethod
+    def _forget_store(cls) -> None:
+        """Read the overrides again at the next use: another store has taken the
+        place of the one they came from (:class:`uitk.testing.TestSandbox`)."""
+        StyleSheet._settings, StyleSheet._settings_loaded = None, False
+        StyleSheet._global_overrides = {}
 
     @classmethod
     def _ensure_settings_loaded(cls):
         """Lazy load settings from persistent storage."""
         if not cls._settings_loaded:
-            stored_overrides = cls._settings.value("global", {})
+            stored_overrides = cls._store().value("global", {})
             if stored_overrides and isinstance(stored_overrides, dict):
                 cls._global_overrides.update(stored_overrides)
             # Initialize structure for known themes if missing
@@ -595,13 +624,8 @@ class StyleSheet(QtCore.QObject, ptk.LoggingMixin):
     @staticmethod
     def _luminance(rgb) -> float:
         """WCAG 2.1's relative luminance of an ``(r, g, b)`` in 0-255."""
-
-        def linear(c):
-            c /= 255
-            return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
-
-        r, g, b = (linear(c) for c in rgb[:3])
-        return 0.2126 * r + 0.7152 * g + 0.0722 * b
+        linear = ptk.Color.linear_from_srgb([c / 255 for c in rgb[:3]])
+        return sum(w * c for w, c in zip(ptk.Color.REC709_LUMINANCE, linear))
 
     @classmethod
     def _contrast(cls, a, b) -> float:
@@ -801,7 +825,7 @@ class StyleSheet(QtCore.QObject, ptk.LoggingMixin):
             for k, v in overrides.items()
             if k in cls.themes[theme] and not cls._is_derived_token(k)
         }
-        cls._settings.setValue("global", cls._global_overrides)
+        cls._store().setValue("global", cls._global_overrides)
 
     @classmethod
     def set_theme_overrides(
@@ -957,7 +981,7 @@ class StyleSheet(QtCore.QObject, ptk.LoggingMixin):
                 ):
                     del cls._global_overrides[theme][name]
                     # Update settings
-                    cls._settings.setValue("global", cls._global_overrides)
+                    cls._store().setValue("global", cls._global_overrides)
                     cls.reload()
             return
 
@@ -994,7 +1018,7 @@ class StyleSheet(QtCore.QObject, ptk.LoggingMixin):
                 cls._global_overrides[theme] = {}
             cls._global_overrides[theme][name] = val_str
             # Update settings
-            cls._settings.setValue("global", cls._global_overrides)
+            cls._store().setValue("global", cls._global_overrides)
             cls.reload()
 
     @classmethod
@@ -1098,7 +1122,7 @@ class StyleSheet(QtCore.QObject, ptk.LoggingMixin):
         for theme_name, overrides in data.items():
             if isinstance(overrides, dict):
                 cls._global_overrides[theme_name] = dict(overrides)
-        cls._settings.setValue("global", cls._global_overrides)
+        cls._store().setValue("global", cls._global_overrides)
         cls.reload()
 
     @classmethod
@@ -1118,7 +1142,7 @@ class StyleSheet(QtCore.QObject, ptk.LoggingMixin):
             cls._widget_overrides.clear()
             cls._global_overrides.clear()
             # Clear settings
-            cls._settings.clear("global")
+            cls._store().clear("global")
             cls.reload()
 
     @classmethod
