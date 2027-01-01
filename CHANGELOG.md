@@ -1,6 +1,7 @@
 # uitk — Changelog
 
 ## 2026
+- **2026-12-31 -- Fixed: a window that was closed or hidden saves its size once (`widgets/mainWindow.py` `save_window_geometry`).** Closed within half a second of a resize, it saved again when its timer ran out, over the size a newer window of its name had saved. Test (red first): `test_mainwindow.py`.
 - **2026-12-31 -- Fixed: Cancel Script while the application is still starting stops the script (`bridge/_job_follow.py`).** The panel said that no script was running, and the script ran once the application was up. Tests (red first): `test_bridge_job_follow.py`.
 - **2026-12-31 -- Fixed: with no application, a macro takes the options its host's would (`managers/macro_manager.py` `PureMacroHost.bind`).** `set_macro(..., default=True)` raised there. Test (red first): `test_macro_manager.py`.
 - **2026-12-31 -- Tests: the tag strip's tests start clear of the cursor (`test_switchboard_browser.py`).** An earlier test could leave it on the search row.

@@ -889,9 +889,9 @@ class MainWindow(
         if self.property("_header_minimized") or self.property("_header_collapsed"):
             return
 
-        geometry = self.saveGeometry()
-        # Store QByteArray directly using the clean API
-        self.settings.setByteArray("window_geometry", geometry)
+        # Saved now, so not again later: a closed window's timer would write over a newer window's size.
+        self._geometry_save_timer.stop()
+        self.settings.setByteArray("window_geometry", self.saveGeometry())
         self.logger.debug(
             f"[save_window_geometry]: Saved window geometry for {self.objectName()}"
         )
